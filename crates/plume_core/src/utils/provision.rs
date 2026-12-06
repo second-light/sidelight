@@ -59,6 +59,36 @@ impl MobileProvision {
         Ok(())
     }
 
+    /// Puts `groups` (only this team's) first in keychain-access-groups, so the app still reads
+    /// what an earlier install of it kept in the keychain; the first group is where it writes.
+    pub fn keep_keychain_groups(&mut self, groups: &[String]) {
+        let Some(team) = self
+            .entitlements
+            .get("com.apple.developer.team-identifier")
+            .and_then(Value::as_string)
+            .map(|t| format!("{t}."))
+        else {
+            return;
+        };
+        let mut list: Vec<Value> = groups
+            .iter()
+            .filter(|g| g.starts_with(&team))
+            .map(|g| Value::String(g.clone()))
+            .collect();
+        if list.is_empty() {
+            return;
+        }
+        if let Some(Value::Array(current)) = self.entitlements.get("keychain-access-groups") {
+            for g in current {
+                if !list.contains(g) {
+                    list.push(g.clone());
+                }
+            }
+        }
+        self.entitlements
+            .insert("keychain-access-groups".to_string(), Value::Array(list));
+    }
+
     pub fn entitlements(&self) -> &Dictionary {
         &self.entitlements
     }

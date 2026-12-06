@@ -1,15 +1,23 @@
 mod bundle;
 mod cgbi;
 mod device;
+pub mod device_service_setup;
+mod device_watch;
 mod options;
 mod package;
+pub mod link;
+pub mod remote;
 mod signer;
+mod stage;
 mod tweak;
+mod update;
 
 use std::path::Path;
 
 pub use bundle::{Bundle, BundleType}; // Bundle helper
 pub use device::{Device, get_device_for_id, install_app_mac}; // Device helper
+pub use device_watch::{DeviceEvent, choice_after_leaving, choose_again, follow_devices, on_cable}; // Follows the phones on Apple's device service
+pub use update::app_version; // The build and version of an app folder
 pub use options::{
     SignerApp, // Supported app types
     SignerAppReal,
@@ -21,6 +29,7 @@ pub use options::{
 };
 pub use package::Package; // Package helper
 pub use signer::Signer; // Signer
+pub use stage::remove_left_stages; // Clears work folders left in the temp folder
 pub use tweak::Tweak; // Tweak helper
 
 use thiserror::Error as ThisError;
@@ -57,6 +66,10 @@ pub enum Error {
     Other(String),
     #[error("Image error: {0}")]
     Image(#[from] image::ImageError),
+    #[error("The phone no longer accepts this computer's pairing")]
+    PairingRefused,
+    #[error("{0} bytes would have to be sent")]
+    NeedsFullInstall(u64),
 }
 
 pub trait PlistInfoTrait {
@@ -93,5 +106,22 @@ pub async fn copy_dir_recursively(src: &Path, dst: &Path) -> Result<(), Error> {
         }
     }
 
+    Ok(())
+}
+
+/// Writes `bytes` to `path`, readable and writable only by this user (pairing files, keys).
+pub fn write_private(path: &std::path::Path, bytes: &[u8]) -> Result<(), Error> {
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        options.mode(0o600);
+        if path.exists() {
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+        }
+    }
+    options.open(path)?.write_all(bytes)?;
     Ok(())
 }

@@ -5,9 +5,13 @@ use serde::{Deserialize, Serialize};
 
 use plume_core::Error;
 
-use crate::{GsaAccount, RefreshDevice};
+use crate::{GsaAccount, RefreshDevice, RemoteLink};
 
-#[derive(Debug, Serialize, Deserialize, Default, Clone)]
+fn yes() -> bool {
+    true
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct AccountStore {
     selected_account: Option<String>,      // Email
     accounts: HashMap<String, GsaAccount>, // Email -> GsaAccount
@@ -15,8 +19,26 @@ pub struct AccountStore {
     refreshes: HashMap<String, RefreshDevice>, // UDID -> RefreshDevice (apps?)
     #[serde(default)]
     locale: Option<String>, // None = system locale
+    #[serde(default)]
+    remote_refresh: bool, // Settings' "Refresh from anywhere"
+    #[serde(default = "yes")]
+    remind_on_phone: bool, // the reminder on the phone (Mac only)
     #[serde(skip)]
     path: Option<PathBuf>,
+}
+
+impl Default for AccountStore {
+    fn default() -> Self {
+        Self {
+            selected_account: None,
+            accounts: HashMap::new(),
+            refreshes: HashMap::new(),
+            locale: None,
+            remote_refresh: false,
+            remind_on_phone: true,
+            path: None,
+        }
+    }
 }
 
 impl AccountStore {
@@ -157,6 +179,7 @@ impl AccountStore {
         let first_name = account.get_name().0;
         let s = plume_core::developer::DeveloperSession::using_account(account).await?;
         let teams_response = s.qh_list_teams().await?;
+        s.keep_route().await;
         let adsid = s.adsid().clone();
         let xcode_gs_token = s.xcode_gs_token().clone();
 
@@ -223,5 +246,169 @@ impl AccountStore {
     pub fn remove_refresh_device_sync(&mut self, udid: &str) -> Result<(), Error> {
         self.refreshes.remove(udid);
         self.save_sync()
+    }
+
+    pub fn remote_refresh(&self) -> bool {
+        self.remote_refresh
+    }
+
+    pub fn set_remote_refresh_sync(&mut self, on: bool) -> Result<(), Error> {
+        self.remote_refresh = on;
+        self.save_sync()
+    }
+
+    pub fn remind_on_phone(&self) -> bool {
+        self.remind_on_phone
+    }
+
+    pub fn set_remind_on_phone_sync(&mut self, on: bool) -> Result<(), Error> {
+        self.remind_on_phone = on;
+        self.save_sync()
+    }
+
+    /// After a new certificate: every app of the account must be signed and installed again.
+    pub fn mark_resign_owed_sync(&mut self, account: &str) -> Result<(), Error> {
+        for device in self.refreshes.values_mut().filter(|d| d.account == account) {
+            for app in &mut device.apps {
+                app.resign_owed = true;
+            }
+        }
+        self.save_sync()
+    }
+
+    /// Nothing happens for a phone not in the refresh list.
+    pub fn set_remote_link_sync(&mut self, udid: &str, link: RemoteLink) -> Result<(), Error> {
+        match self.refreshes.get_mut(udid) {
+            Some(device) => {
+                device.remote = link;
+                self.save_sync()
+            }
+            None => Ok(()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::RemoteLink;
+    use chrono::{TimeZone, Utc};
+
+    // A device and its app as Impactor 2.7.3 wrote them: no `remote`, no `remote_refresh`.
+    const OLD_FILE: &str = r#"{
+      "selected_account": null,
+      "accounts": {},
+      "refreshes": {
+        "U1": {
+          "udid": "U1", "name": "My iPad", "account": "a@example.com", "is_mac": false,
+          "apps": [{ "path": "/tmp/App.app", "name": "App", "bundle_id": "com.x",
+                     "scheduled_refresh": "2026-12-09T09:00:00Z" }]
+        }
+      },
+      "locale": null
+    }"#;
+
+    fn scratch(name: &str) -> PathBuf {
+        std::env::temp_dir().join(format!("plume_store_test_{}_{name}.json", std::process::id()))
+    }
+
+    #[test]
+    fn old_file_loads() {
+        let store: AccountStore = serde_json::from_str(OLD_FILE).unwrap();
+        assert!(!store.remote_refresh());
+        assert!(store.remind_on_phone());
+        let device = store.get_refresh_device("U1").unwrap();
+        assert_eq!(device.remote, RemoteLink::default());
+        assert_eq!(device.apps.len(), 1);
+    }
+
+    #[test]
+    fn fresh_store_reminds_on_phone() {
+        let store = AccountStore::load_sync(&Some(scratch("never_written"))).unwrap();
+        assert!(store.remind_on_phone());
+        assert!(!store.remote_refresh());
+    }
+
+    #[test]
+    fn new_file_round_trips() {
+        let path = scratch("round_trip");
+        let mut store: AccountStore = serde_json::from_str(OLD_FILE).unwrap();
+        store.path = Some(path.clone());
+        let link = RemoteLink {
+            address: Some("100.64.0.9".parse().unwrap()),
+            name: Some("ipad148-1".into()),
+            port: Some(49170),
+            last_reached: Some(Utc.with_ymd_and_hms(2026, 12, 5, 6, 0, 0).unwrap()),
+            typed_name: Some("Home-iPad".into()),
+        };
+        store.set_remote_refresh_sync(true).unwrap();
+        store.set_remind_on_phone_sync(false).unwrap();
+        store.set_remote_link_sync("U1", link.clone()).unwrap();
+        store.set_remote_link_sync("unknown", link.clone()).unwrap();
+
+        let loaded = AccountStore::load_sync(&Some(path.clone())).unwrap();
+        std::fs::remove_file(&path).ok();
+        assert!(loaded.remote_refresh());
+        assert!(!loaded.remind_on_phone());
+        assert_eq!(loaded.get_refresh_device("U1").unwrap().remote, link);
+        assert!(loaded.get_refresh_device("unknown").is_none());
+    }
+
+    #[test]
+    fn a_new_certificate_marks_every_app_of_its_account() {
+        let path = scratch("resign_owed");
+        let mut store: AccountStore = serde_json::from_str(OLD_FILE).unwrap();
+        store.path = Some(path.clone());
+        assert!(!store.get_refresh_device("U1").unwrap().apps[0].resign_owed);
+        let mut other = store.get_refresh_device("U1").unwrap().clone();
+        other.udid = "U2".into();
+        other.account = "b@example.com".into();
+        store.refreshes.insert("U2".into(), other);
+
+        store.mark_resign_owed_sync("a@example.com").unwrap();
+
+        let loaded = AccountStore::load_sync(&Some(path.clone())).unwrap();
+        std::fs::remove_file(&path).ok();
+        assert!(loaded.get_refresh_device("U1").unwrap().apps[0].resign_owed);
+        assert!(!loaded.get_refresh_device("U2").unwrap().apps[0].resign_owed);
+    }
+
+    #[test]
+    fn older_reader_reads_new_file() {
+        // RefreshDevice and AccountStore's refresh list as 2.7.3 declares them.
+        #[derive(Deserialize)]
+        struct OldApp {
+            #[allow(dead_code)]
+            path: PathBuf,
+            #[serde(default)]
+            bundle_id: Option<String>,
+            #[allow(dead_code)]
+            scheduled_refresh: chrono::DateTime<Utc>,
+        }
+        #[derive(Deserialize)]
+        struct OldDevice {
+            udid: String,
+            apps: Vec<OldApp>,
+            #[allow(dead_code)]
+            is_mac: bool,
+        }
+        #[derive(Deserialize)]
+        struct OldStore {
+            #[serde(default)]
+            refreshes: HashMap<String, OldDevice>,
+        }
+        let mut store: AccountStore = serde_json::from_str(OLD_FILE).unwrap();
+        store.remote_refresh = true;
+        let mut device = store.get_refresh_device("U1").unwrap().clone();
+        device.remote.address = Some("100.64.0.9".parse().unwrap());
+        device.apps[0].resign_owed = true;
+        store.refreshes.insert("U1".into(), device);
+        let json = serde_json::to_string_pretty(&store).unwrap();
+
+        let old: OldStore = serde_json::from_str(&json).unwrap();
+        let old_device = &old.refreshes["U1"];
+        assert_eq!(old_device.udid, "U1");
+        assert_eq!(old_device.apps.len(), 1);
+        assert_eq!(old_device.apps[0].bundle_id.as_deref(), Some("com.x"));
     }
 }

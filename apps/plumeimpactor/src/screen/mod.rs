@@ -1,6 +1,8 @@
+mod device_service;
 pub(crate) mod general;
 mod package;
 mod progress;
+pub(crate) mod remote;
 pub(crate) mod settings;
 mod utilties;
 mod windows;
@@ -16,7 +18,7 @@ use iced::window;
 use iced::{Element, Subscription, Task};
 
 use plume_store::AccountStore;
-use plume_utils::{Device, SignerOptions};
+use plume_utils::{Device, SignerOptions, on_cable};
 
 use crate::subscriptions;
 use crate::tray::ImpactorTray;
@@ -30,9 +32,71 @@ pub fn set_refresh_daemon_devices(devices: crate::refresh::ConnectedDevices) {
     let _ = REFRESH_DAEMON_DEVICES.set(devices);
 }
 
+pub fn refresh_daemon_devices() -> Option<crate::refresh::ConnectedDevices> {
+    REFRESH_DAEMON_DEVICES.get().cloned()
+}
+
+/// A "poll now" every `secs` seconds for Settings' refresh-from-anywhere section, until the
+/// subscription ends (its thread stops at the next tick).
+fn poll_ticks(secs: &u64) -> futures::channel::mpsc::UnboundedReceiver<Message> {
+    let (tx, rx) = futures::channel::mpsc::unbounded();
+    let every = std::time::Duration::from_secs(*secs);
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(every);
+            if tx.unbounded_send(Message::SettingsScreen(settings::Message::PollRemote)).is_err() {
+                break;
+            }
+        }
+    });
+    rx
+}
+
+/// A test build's remote control (`IMPACTOR_TEST_COMMANDS=<file>`): each new line of the file,
+/// `settings`, `on`, `off`, `check` or `sign-out`, does what that button does in Settings; `end`
+/// scrolls Settings to its end.
+fn test_commands(path: &String) -> futures::channel::mpsc::UnboundedReceiver<Message> {
+    let (tx, rx) = futures::channel::mpsc::unbounded();
+    let path = path.clone();
+    std::thread::spawn(move || {
+        // Lines already there are from an earlier run: only new ones are done.
+        let mut done = std::fs::read_to_string(&path).map(|t| t.lines().count()).unwrap_or(0);
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            for line in text.lines().skip(done) {
+                done += 1;
+                let message = match line.trim() {
+                    "settings" => Message::NavigateToScreen(ImpactorScreenType::Settings),
+                    "on" => Message::SettingsScreen(settings::Message::ToggleRemote(true)),
+                    "off" => Message::SettingsScreen(settings::Message::ToggleRemote(false)),
+                    "check" => Message::SettingsScreen(settings::Message::CheckNow),
+                    "sign-out" => Message::SettingsScreen(settings::Message::SignOutTailscale),
+                    "end" => Message::TestScrollEnd,
+                    _ => continue,
+                };
+                log::info!("Test command: {}", line.trim());
+                if tx.unbounded_send(message).is_err() {
+                    return;
+                }
+            }
+        }
+    });
+    rx
+}
+
 #[derive(Debug, Clone)]
 #[allow(dead_code)]
 pub enum Message {
+    /// The main page's "Set up" (or "Try again") for Apple's device service.
+    SetUpDeviceService,
+    /// Apple's device service stopped (false) or started (true) answering.
+    DeviceServiceAnswering(bool),
+    /// How setting it up is going, and how it ended (the reason in plain words).
+    DeviceServiceStep(plume_utils::device_service_setup::Step),
+    DeviceServiceSetUp(Result<(), String>),
+    /// Set up has waited for the service to start.
+    DeviceServiceWaited,
     // Navigation
     NavigateToScreen(ImpactorScreenType),
     NextScreen,
@@ -84,6 +148,11 @@ pub enum Message {
 
     // Installation
     StartInstallation,
+
+    // A test build's preview of Settings (remote::preview)
+    PreviewShot(window::Screenshot),
+    /// A test command: Settings scrolled to its end.
+    TestScrollEnd,
 }
 
 pub struct Impactor {
@@ -92,6 +161,12 @@ pub struct Impactor {
     installer_screen: Option<package::PackageScreen>,
     devices: Vec<Device>,
     selected_device: Option<Device>,
+    /// The phone last chosen, by its UDID, chosen again when it comes back under a new number.
+    chosen: Option<String>,
+    /// Shown on the main page while Apple's device service is missing or being set up.
+    device_service: Option<device_service::Setup>,
+    /// Since when Apple's device service hasn't answered; `None` while it answers (the listener says when that changes).
+    service_silent_since: Option<std::time::Instant>,
     tray: Option<ImpactorTray>,
     main_window: Option<window::Id>,
     account_store: Option<AccountStore>,
@@ -134,6 +209,11 @@ impl Impactor {
             let (id, open_task) = window::open(defaults::default_window_settings());
             (Some(id), open_task.discard())
         };
+        let previewing = crate::remote::preview().is_some() || device_service::preview().is_some();
+        let open_task = match main_window {
+            Some(id) if previewing => Task::batch([open_task, Self::preview_task(id)]),
+            _ => open_task,
+        };
         crate::macos_app::set_main_window_visible(true);
         crate::macos_app::reset_activation_state();
 
@@ -144,6 +224,9 @@ impl Impactor {
                 installer_screen: None,
                 devices: Vec::new(),
                 selected_device: None,
+                chosen: None,
+                device_service: device_service::preview(),
+                service_silent_since: None,
                 tray: Some(tray),
                 main_window,
                 account_store: Some(store),
@@ -159,6 +242,51 @@ impl Impactor {
     fn init_account_store_sync() -> AccountStore {
         let path = defaults::get_data_path().join("accounts.json");
         AccountStore::load_sync(&Some(path)).unwrap_or_default()
+    }
+
+    /// Changes the settings file as it is on disk (a refresh pass may have written it since this
+    /// screen read it) and gives the changed settings.
+    fn change_settings(
+        change: impl FnOnce(&mut AccountStore) -> Result<(), plume_core::Error>,
+    ) -> Result<AccountStore, String> {
+        let mut store =
+            AccountStore::load_sync(&Some(crate::remote::store_path())).map_err(|e| e.to_string())?;
+        change(&mut store).map_err(|e| e.to_string())?;
+        Ok(store)
+    }
+
+    /// A test build's preview of Settings (`IMPACTOR_PREVIEW_REMOTE`): opens Settings, scrolls to
+    /// the new section (not with `IMPACTOR_PREVIEW_TOP`), saves the window to
+    /// `IMPACTOR_PREVIEW_SHOT` (a PPM picture), and quits. With `IMPACTOR_PREVIEW_IPA` (an app
+    /// file) it opens the install page for that app instead, to compare the two; with
+    /// `IMPACTOR_PREVIEW_DEVICE_SERVICE` it stays on the main page.
+    fn preview_task(window: window::Id) -> Task<Message> {
+        let main_page = device_service::preview().is_some();
+        let wait = |ms: u64| {
+            Task::future(async move {
+                let (tx, rx) = futures::channel::oneshot::channel::<()>();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(ms));
+                    let _ = tx.send(());
+                });
+                let _ = rx.await;
+            })
+            .discard()
+        };
+        let open = match std::env::var_os("IMPACTOR_PREVIEW_IPA") {
+            Some(ipa) => Task::done(Message::MainScreen(general::Message::FilesDropped(vec![ipa.into()]))),
+            None if main_page => Task::none(),
+            None => Task::done(Message::NavigateToScreen(ImpactorScreenType::Settings)),
+        };
+        open.chain(wait(2000))
+            .chain(match std::env::var_os("IMPACTOR_PREVIEW_TOP") {
+                None if !main_page => iced::widget::operation::snap_to_end(settings::SCROLL),
+                _ => Task::none(),
+            })
+            .chain(wait(
+                std::env::var("IMPACTOR_PREVIEW_WAIT").ok().and_then(|ms| ms.parse().ok()).unwrap_or(1500),
+            ))
+            .chain(window::screenshot(window).map(Message::PreviewShot))
     }
 
     fn respond_to_next_certificate_reset(&mut self, accepted: bool) {
@@ -181,6 +309,7 @@ impl Impactor {
                     .iter()
                     .find(|d| d.to_string() == value)
                     .cloned();
+                self.chosen = self.selected_device.as_ref().map(|d| d.udid.clone());
 
                 if let ImpactorScreen::Utilities(_) = self.current_screen {
                     let rppairing_enabled = match &self.current_screen {
@@ -198,17 +327,39 @@ impl Impactor {
                 Task::none()
             }
             Message::DeviceConnected(device) => {
+                if device.device_id != u32::MAX {
+                    self.device_service = device_service::after_phone(self.device_service.take());
+                }
                 if !self.devices.iter().any(|d| d.device_id == device.device_id) {
                     self.devices.push(device.clone());
 
-                    if self.selected_device.is_none() && device.device_id != u32::MAX {
+                    let first = self.selected_device.is_none() && device.device_id != u32::MAX;
+                    if first
+                        || plume_utils::choose_again(
+                            self.chosen.as_deref(),
+                            self.selected_device.as_ref(),
+                            &device,
+                        )
+                    {
+                        self.chosen.get_or_insert_with(|| device.udid.clone());
                         self.selected_device = Some(device.clone());
                     }
                 }
 
+                // Refresh from anywhere: an Auto Refresh phone plugged in by cable gets its pairing.
+                if on_cable(&device) {
+                    crate::remote::setup::pair_in_background(device.clone());
+                }
+
+                // A device on the cable and on Wi-Fi is listed twice; the refresh uses the cable.
                 if let Some(daemon_devices) = REFRESH_DAEMON_DEVICES.get() {
                     if let Ok(mut devices) = daemon_devices.lock() {
-                        devices.insert(device.udid.clone(), device.clone());
+                        if !devices
+                            .get(&device.udid)
+                            .is_some_and(|d| on_cable(d) && !on_cable(&device))
+                        {
+                            devices.insert(device.udid.clone(), device.clone());
+                        }
                     }
                 }
 
@@ -237,12 +388,18 @@ impl Impactor {
                 self.devices.retain(|d| d.device_id != id);
 
                 if self.selected_device.as_ref().map(|d| d.device_id) == Some(id) {
-                    self.selected_device = self.devices.first().cloned();
+                    self.selected_device =
+                        plume_utils::choice_after_leaving(&self.devices, udid.as_deref()).cloned();
                 }
 
+                // Unplugged but still on Wi-Fi: the refresh carries on over Wi-Fi.
                 if let (Some(udid), Some(daemon_devices)) = (udid, REFRESH_DAEMON_DEVICES.get()) {
                     if let Ok(mut devices) = daemon_devices.lock() {
-                        devices.remove(&udid);
+                        let left = self.devices.iter().filter(|d| d.udid == udid);
+                        match left.max_by_key(|d| on_cable(d)) {
+                            Some(other) => devices.insert(udid, other.clone()),
+                            None => devices.remove(&udid),
+                        };
                     }
                 }
 
@@ -272,6 +429,10 @@ impl Impactor {
                 }
 
                 self.navigate_to_screen(screen_type.clone());
+
+                if screen_type == ImpactorScreenType::Settings {
+                    return Task::done(Message::SettingsScreen(settings::Message::PollRemote));
+                }
 
                 if screen_type == ImpactorScreenType::Utilities {
                     let rppairing_enabled = match &self.current_screen {
@@ -303,6 +464,54 @@ impl Impactor {
                 };
 
                 self.navigate_to_screen(next_screen);
+                Task::none()
+            }
+            Message::SetUpDeviceService => {
+                use device_service::Setup;
+                if !cfg!(windows) || !matches!(self.device_service, Some(Setup::Missing | Setup::Failed(_))) {
+                    return Task::none();
+                }
+                // Installed meanwhile by other means, but not answering: nothing to download.
+                if !device_service::can_set_up() {
+                    self.device_service = Some(Setup::Restart);
+                    return Task::none();
+                }
+                self.device_service = Some(Setup::Downloading { done: 0, total: 0 });
+                #[cfg(windows)]
+                return device_service::set_up();
+                #[cfg(not(windows))]
+                Task::none()
+            }
+            Message::DeviceServiceAnswering(answering) => {
+                self.service_silent_since =
+                    if answering { None } else { self.service_silent_since.or_else(|| Some(std::time::Instant::now())) };
+                // A preview keeps the state it shows.
+                if device_service::preview().is_some() {
+                    return Task::none();
+                }
+                let line = self.device_service.take();
+                self.device_service = device_service::after_service(line, answering, device_service::can_set_up());
+                match self.device_service {
+                    Some(device_service::Setup::Ready) if !answering => device_service::wait_for_service(),
+                    _ => Task::none(),
+                }
+            }
+            Message::DeviceServiceStep(step) => {
+                self.device_service = Some(step.into());
+                Task::none()
+            }
+            Message::DeviceServiceSetUp(result) => {
+                let phone = self.devices.iter().any(|device| device.device_id != u32::MAX);
+                let answering = self.service_silent_since.is_none();
+                self.device_service = device_service::after_setup(result, answering, phone);
+                match self.device_service {
+                    Some(device_service::Setup::Ready) if !answering => device_service::wait_for_service(),
+                    _ => Task::none(),
+                }
+            }
+            Message::DeviceServiceWaited => {
+                let line = self.device_service.take();
+                self.device_service = device_service::after_wait(line, self.service_silent_since.map(|since| since.elapsed()));
                 Task::none()
             }
             Message::PreviousScreen => match &self.current_screen {
@@ -410,6 +619,7 @@ impl Impactor {
                     self.cancel_pending_certificate_resets();
                     self.main_window = None;
                     crate::macos_app::set_main_window_visible(false);
+                    self.let_go_of_package();
                     window::close(id)
                 } else {
                     Task::none()
@@ -417,6 +627,10 @@ impl Impactor {
             }
             Message::Quit => {
                 self.tray.take();
+                // exit runs no drops: the chosen app's work folder is removed here first
+                self.installer_screen = None;
+                self.previous_screen = None;
+                self.current_screen = ImpactorScreen::Main(general::GeneralScreen::new());
                 std::process::exit(0);
             }
             Message::LoginWindowMessage(id, msg) => {
@@ -437,16 +651,19 @@ impl Impactor {
                                 ImpactorScreen::Settings(settings::SettingsScreen::new());
                         }
 
-                        if self.pending_installation {
-                            if matches!(msg, login_window::Message::LoginSuccess(_)) {
-                                self.pending_installation = false;
-                                return Task::batch(vec![
-                                    window::close(id),
-                                    Task::done(Message::InstallerScreen(
-                                        package::Message::RequestInstallation,
-                                    )),
-                                ]);
-                            }
+                        // A cancelled sign-in drops the install waiting for it too.
+                        if std::mem::take(&mut self.pending_installation)
+                            && matches!(msg, login_window::Message::LoginSuccess(_))
+                        {
+                            return Task::batch(vec![
+                                window::close(id),
+                                Task::done(Message::InstallerScreen(
+                                    package::Message::RequestInstallation,
+                                )),
+                            ]);
+                        }
+                        if self.main_window.is_none() {
+                            self.let_go_of_package(); // the main window was closed during the sign-in
                         }
 
                         return window::close(id);
@@ -467,6 +684,9 @@ impl Impactor {
                         self.current_screen = ImpactorScreen::Installer(
                             package::PackageScreen::new(Some(package), options),
                         );
+                        if self.main_window.is_none() {
+                            self.let_go_of_package(); // the window was closed while it was read
+                        }
                     } else if let general::Message::NavigateToUtilities = msg {
                         let rppairing_enabled = match &self.current_screen {
                             ImpactorScreen::Utilities(screen) => screen.rppairing_enabled,
@@ -543,6 +763,11 @@ impl Impactor {
                         settings::Message::ToggleAutoStart(enabled) => {
                             if let Err(err) = crate::startup::set_auto_start_enabled(enabled) {
                                 log::error!("Failed to update auto-start: {err}");
+                                notify_rust::Notification::new()
+                                    .summary("Impactor")
+                                    .body(&err)
+                                    .show()
+                                    .ok();
                             }
                             Task::none()
                         }
@@ -610,6 +835,107 @@ impl Impactor {
                             }
                             Task::none()
                         }
+                        settings::Message::ToggleRemote(on) => {
+                            match Self::change_settings(|s| s.set_remote_refresh_sync(on)) {
+                                Ok(store) => {
+                                    // The reminder tick-box takes effect with the switch (macOS asks
+                                    // once, here, where someone is at the computer).
+                                    #[cfg(target_os = "macos")]
+                                    if on && store.remind_on_phone() {
+                                        Self::remind_every_app(&store, true);
+                                    }
+                                    self.account_store = Some(store)
+                                }
+                                Err(e) => {
+                                    log::error!("Couldn't save the refresh-from-anywhere switch: {e}");
+                                    return Task::none();
+                                }
+                            }
+                            screen.remote = remote::RemoteSection::default();
+                            remote::on_thread(
+                                || async { crate::remote::apply_switch(crate::remote::Switched::ByOwner) },
+                                |_| Message::SettingsScreen(settings::Message::PollRemote),
+                            )
+                        }
+                        settings::Message::PollRemote => {
+                            let Some(store) = self.account_store.as_ref().filter(|s| s.remote_refresh())
+                            else {
+                                return Task::none();
+                            };
+                            if screen.remote.polling {
+                                return Task::none();
+                            }
+                            screen.remote.polling = true;
+                            let udids: Vec<String> = store
+                                .refreshes()
+                                .values()
+                                .filter(|d| !d.is_mac)
+                                .map(|d| d.udid.clone())
+                                .collect();
+                            remote::on_thread(
+                                move || crate::remote::snapshot(udids),
+                                |s| Message::SettingsScreen(settings::Message::RemoteStatus(s)),
+                            )
+                        }
+                        settings::Message::SignInAgain => remote::on_thread(
+                            || async {
+                                if let Err(e) = crate::remote::sign_in_again().await {
+                                    log::warn!("Refresh from anywhere: {e}");
+                                }
+                            },
+                            |_| Message::SettingsScreen(settings::Message::PollRemote),
+                        ),
+                        settings::Message::SignOutTailscale => {
+                            screen.remote.signing_out = true;
+                            remote::on_thread(crate::remote::sign_out, |r| {
+                                Message::SettingsScreen(settings::Message::SignedOut(r))
+                            })
+                        }
+                        settings::Message::CheckNow => {
+                            if screen.remote.checking {
+                                return Task::none();
+                            }
+                            screen.remote.checking = true;
+                            remote::on_thread(crate::remote::check_now, |states| {
+                                Message::SettingsScreen(settings::Message::PhonesChecked(states))
+                            })
+                        }
+                        settings::Message::PhonesChecked(_) => {
+                            // Where each phone was found, saved by the check.
+                            if let Ok(store) = AccountStore::load_sync(&Some(crate::remote::store_path())) {
+                                self.account_store = Some(store);
+                            }
+                            screen.update(msg).map(Message::SettingsScreen)
+                        }
+                        settings::Message::TypedName(udid, typed) => {
+                            let typed = remote::typed_value(&typed);
+                            let saved = Self::change_settings(|s| {
+                                let mut link =
+                                    s.get_refresh_device(&udid).map(|d| d.remote.clone()).unwrap_or_default();
+                                link.typed_name = typed;
+                                s.set_remote_link_sync(&udid, link)
+                            });
+                            match saved {
+                                Ok(store) => self.account_store = Some(store),
+                                Err(e) => {
+                                    log::error!("Couldn't save the phone's Tailscale name: {e}");
+                                    return Task::none();
+                                }
+                            }
+                            screen.remote.name_saved(&udid);
+                            Task::done(Message::SettingsScreen(settings::Message::CheckNow))
+                        }
+                        settings::Message::ToggleRemindOnPhone(on) => {
+                            match Self::change_settings(|s| s.set_remind_on_phone_sync(on)) {
+                                Ok(store) => {
+                                    #[cfg(target_os = "macos")]
+                                    Self::remind_every_app(&store, on);
+                                    self.account_store = Some(store);
+                                }
+                                Err(e) => log::error!("Couldn't save the reminder tick-box: {e}"),
+                            }
+                            Task::none()
+                        }
                         _ => screen.update(msg).map(Message::SettingsScreen),
                     }
                 } else {
@@ -652,17 +978,20 @@ impl Impactor {
                 }
             }
             Message::ProgressScreen(msg) => {
-                if let ImpactorScreen::Progress(ref mut screen) = self.current_screen {
-                    match msg {
-                        progress::Message::Back => Task::done(Message::PreviousScreen),
-                        progress::Message::InstallationFinished => {
-                            Task::done(Message::UpdateTrayMenu)
-                        }
-                        _ => screen.update(msg).map(Message::ProgressScreen),
-                    }
-                } else {
-                    Task::none()
+                let ImpactorScreen::Progress(ref mut screen) = self.current_screen else {
+                    return Task::none();
+                };
+                let task = match msg {
+                    progress::Message::Back => Task::done(Message::PreviousScreen),
+                    progress::Message::InstallationFinished => Task::done(Message::UpdateTrayMenu),
+                    _ => screen.update(msg).map(Message::ProgressScreen),
+                };
+                if self.main_window.is_none() && self.let_go_of_package() {
+                    // An install ended with the window closed: its InstallationFinished won't
+                    // reach the Progress screen now, so the tray menu is updated here.
+                    return Task::batch([task, Task::done(Message::UpdateTrayMenu)]);
                 }
+                task
             }
             Message::RefreshAppNow { udid, app_path } => {
                 if let Some(daemon_devices) = REFRESH_DAEMON_DEVICES.get() {
@@ -709,7 +1038,7 @@ impl Impactor {
                                         if let Some(device) = device_opt {
                                             let daemon = crate::refresh::RefreshDaemon::new();
                                             if let Err(e) = daemon
-                                                .refresh_app(&store, refresh_device, app, &device)
+                                                .refresh_app(&store, refresh_device, app, &device, None)
                                                 .await
                                             {
                                                 log::error!(
@@ -722,7 +1051,7 @@ impl Impactor {
                                                     .summary("Impactor")
                                                     .body(&format!(
                                                         "Failed to refresh {} for {}: {}",
-                                                        app.name.as_deref().unwrap_or("???"),
+                                                        crate::refresh::app_name(app),
                                                         &refresh_device.name,
                                                         e
                                                     ))
@@ -747,6 +1076,15 @@ impl Impactor {
                             .find(|a| a.path.to_string_lossy() == app_path)
                         {
                             let app_path_buf = app.path.clone();
+                            #[cfg(target_os = "macos")]
+                            {
+                                let (phone, app) = (refresh_device.name.clone(), app.clone());
+                                std::thread::spawn(move || {
+                                    if let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() {
+                                        rt.block_on(crate::reminders::remove_reminders(&phone, &[app]));
+                                    }
+                                });
+                            }
                             std::thread::spawn(move || {
                                 if app_path_buf.exists() {
                                     if let Err(e) = std::fs::remove_dir_all(&app_path_buf) {
@@ -795,7 +1133,46 @@ impl Impactor {
                 Task::none()
             }
             Message::StartInstallation => Task::none(),
+            Message::TestScrollEnd => iced::widget::operation::snap_to_end(settings::SCROLL),
+            Message::PreviewShot(shot) => {
+                if let Some(path) = std::env::var_os("IMPACTOR_PREVIEW_SHOT") {
+                    let (w, h) = (shot.size.width, shot.size.height);
+                    let mut ppm = format!("P6\n{w} {h}\n255\n").into_bytes();
+                    for px in shot.rgba.chunks_exact(4) {
+                        ppm.extend_from_slice(&px[..3]);
+                    }
+                    if let Err(e) = std::fs::write(&path, ppm) {
+                        log::error!("Preview picture not saved: {e}");
+                    }
+                }
+                iced::exit()
+            }
         }
+    }
+
+    /// The tick-box "Also remind me on my iPhone or iPad": on, a reminder for every app now (macOS
+    /// asks once); off, every reminder Impactor made goes.
+    #[cfg(target_os = "macos")]
+    fn remind_every_app(store: &AccountStore, on: bool) {
+        let phones: Vec<_> = store.refreshes().values().filter(|d| !d.is_mac).cloned().collect();
+        std::thread::spawn(move || {
+            let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() else {
+                return;
+            };
+            rt.block_on(async {
+                for phone in phones {
+                    if !on {
+                        crate::reminders::remove_reminders(&phone.name, &phone.apps).await;
+                        continue;
+                    }
+                    for app in &phone.apps {
+                        if let Err(e) = crate::reminders::set_reminder(app, &phone.name, true, true).await {
+                            log::warn!("Reminder not set: {e}");
+                        }
+                    }
+                }
+            });
+        });
     }
 
     pub fn subscription(&self) -> Subscription<Message> {
@@ -835,18 +1212,39 @@ impl Impactor {
             _ => None,
         });
 
+        // Settings asks the helper every 2 s while a sign-in waits, else every 30 s.
+        let remote_subscription = match &self.current_screen {
+            ImpactorScreen::Settings(screen)
+                if self.account_store.as_ref().is_some_and(|s| s.remote_refresh()) =>
+            {
+                Subscription::run_with(remote::poll_every(screen.remote.status()).as_secs(), poll_ticks)
+            }
+            _ => Subscription::none(),
+        };
+
         let tray_menu_refresh_subscription = subscriptions::tray_menu_refresh_subscription();
         let certificate_reset_subscription = subscriptions::certificate_reset_subscription();
         let relaunch_subscription = subscriptions::relaunch_subscription();
 
-        let close_subscription = iced::event::listen_with(|event, _status, _id| {
-            if let iced::Event::Window(window::Event::CloseRequested) = event {
-                return Some(Message::HideWindow);
-            }
-            None
+        let close_subscription = iced::event::listen_with(|event, _status, id| match event {
+            iced::Event::Window(window::Event::CloseRequested) => Some(Message::HideWindow),
+            // A sign-in window closed with its own button is a cancel (other windows are ignored).
+            iced::Event::Window(window::Event::Closed) => Some(Message::LoginWindowMessage(
+                id,
+                login_window::Message::LoginCancel,
+            )),
+            _ => None,
         });
 
+        let test_commands_subscription = match std::env::var("IMPACTOR_TEST_COMMANDS") {
+            Ok(path) if option_env!("IMPACTOR_TEST_SWITCHES").is_some() => {
+                Subscription::run_with(path, test_commands)
+            }
+            _ => Subscription::none(),
+        };
+
         Subscription::batch(vec![
+            test_commands_subscription,
             device_subscription,
             tray_subscription,
             hover_subscription,
@@ -856,6 +1254,7 @@ impl Impactor {
             relaunch_subscription,
             close_subscription,
             tab_subscription,
+            remote_subscription,
         ])
     }
 
@@ -869,8 +1268,13 @@ impl Impactor {
         let has_device = self.selected_device.is_some();
         let screen_content = self.view_current_screen(has_device);
         let top_bar = self.view_top_bar();
+        let mut parts = vec![top_bar];
+        if let (ImpactorScreen::Main(_), Some(setup)) = (&self.current_screen, &self.device_service) {
+            parts.push(device_service::view(setup));
+        }
+        parts.push(screen_content);
         let base: Element<'_, Message> =
-            container(column(vec![top_bar, screen_content]).spacing(appearance::THEME_PADDING))
+            container(column(parts).spacing(appearance::THEME_PADDING))
                 .padding(appearance::THEME_PADDING)
                 .into();
 
@@ -953,7 +1357,7 @@ impl Impactor {
 
         let dialog = container(
             column![
-                text("Certificate reset required").size(appearance::THEME_FONT_SIZE + 2.0),
+                text(&request.title).size(appearance::THEME_FONT_SIZE + 2.0),
                 text(&request.message),
                 actions,
             ]
@@ -987,17 +1391,29 @@ impl Impactor {
             .into()
     }
 
+    /// Back to the start unless an install is running or waiting for a sign-in, so the chosen
+    /// app's work folder (12 GB for a big game) isn't kept while Impactor waits in the menu bar.
+    fn let_go_of_package(&mut self) -> bool {
+        let installing = matches!(&self.current_screen, ImpactorScreen::Progress(p) if p.is_installing);
+        if installing || self.pending_installation {
+            return false;
+        }
+        self.navigate_to_screen(ImpactorScreenType::Main);
+        true
+    }
+
     fn navigate_to_screen(&mut self, screen_type: ImpactorScreenType) {
         match screen_type {
             ImpactorScreenType::Main => {
-                if let ImpactorScreen::Installer(installer) = &self.current_screen {
-                    Self::cleanup_package_stage(installer);
-                }
-                if let Some(installer) = self.installer_screen.take() {
-                    Self::cleanup_package_stage(&installer);
-                }
-
-                self.current_screen = ImpactorScreen::Main(general::GeneralScreen::new());
+                // Lets go of the chosen app. Its work folder (12 GB for a big game) is removed on
+                // another thread, so the window keeps responding, once any install using it ends.
+                let start = ImpactorScreen::Main(general::GeneralScreen::new());
+                let old = (
+                    self.installer_screen.take(),
+                    self.previous_screen.take(),
+                    std::mem::replace(&mut self.current_screen, start),
+                );
+                std::thread::spawn(move || drop(old));
             }
             ImpactorScreenType::Utilities => {
                 self.current_screen = ImpactorScreen::Utilities(utilties::UtilitiesScreen::new(
@@ -1011,15 +1427,6 @@ impl Impactor {
                 self.current_screen = ImpactorScreen::Progress(progress::ProgressScreen::new());
             }
             _ => {}
-        }
-    }
-
-    fn cleanup_package_stage(installer: &package::PackageScreen) {
-        if std::env::var("PLUME_DELETE_AFTER_FINISHED").is_ok() {
-            return;
-        }
-        if let Some(package) = installer.selected_package.clone() {
-            package.remove_package_stage();
         }
     }
 
@@ -1048,9 +1455,7 @@ impl Impactor {
                 ImpactorScreen::Progress(progress_screen),
             );
             if let ImpactorScreen::Installer(installer) = previous {
-                if let Some(stale) = self.installer_screen.replace(installer) {
-                    Self::cleanup_package_stage(&stale);
-                }
+                self.installer_screen = Some(installer);
             }
 
             std::thread::spawn(move || {

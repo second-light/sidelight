@@ -148,6 +148,9 @@ async fn login(args: LoginArgs) -> Result<()> {
         use plume_core::auth::{TwoFactorAction, TwoFactorMethod};
 
         let can_use_sms = !req.trusted_phone_numbers.is_empty();
+        if let Some(error) = &req.error {
+            log::warn!("{error}");
+        }
         match req.method {
             TwoFactorMethod::Sms => log::info!("Enter the code sent via SMS: "),
             TwoFactorMethod::Device if can_use_sms => {
@@ -157,9 +160,9 @@ async fn login(args: LoginArgs) -> Result<()> {
         }
 
         let mut input = String::new();
-        std::io::stdin()
-            .read_line(&mut input)
-            .map_err(|e| e.to_string())?;
+        if std::io::stdin().read_line(&mut input).map_err(|e| e.to_string())? == 0 {
+            return Err("no code entered".to_string());
+        }
         let input = input.trim();
 
         if input.eq_ignore_ascii_case("sms") && can_use_sms {

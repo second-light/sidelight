@@ -141,9 +141,13 @@ pub struct VerifyBody {
 #[derive(Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct TrustedPhoneNumber {
+    #[serde(default)]
     pub number_with_dial_code: String,
+    #[serde(default)]
     pub last_two_digits: String,
+    #[serde(default)]
     pub push_mode: String,
+    #[serde(default)]
     pub id: u32,
 }
 
@@ -162,6 +166,8 @@ pub enum TwoFactorMethod {
 pub struct TwoFactorRequest {
     pub method: TwoFactorMethod,
     pub trusted_phone_numbers: Vec<TrustedPhoneNumber>,
+    /// Why the code is asked for again (Apple's own words where it gave them), if it is
+    pub error: Option<String>,
 }
 
 /// How the caller chose to respond to a 2FA prompt
@@ -176,6 +182,7 @@ pub enum TwoFactorAction {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthenticationExtras {
+    #[serde(default)]
     pub trusted_phone_numbers: Vec<TrustedPhoneNumber>,
     pub recovery_url: Option<String>,
     pub cant_use_phone_number_url: Option<String>,
@@ -183,6 +190,4 @@ pub struct AuthenticationExtras {
     pub recovery_web_url: Option<String>,
     pub repair_phone_number_url: Option<String>,
     pub repair_phone_number_web_url: Option<String>,
-    #[serde(skip)]
-    pub new_state: Option<LoginState>,
 }

@@ -1,0 +1,376 @@
+# Refresh from anywhere
+
+[Auto Refresh](auto-refresh.md) can renew an app only while the phone is plugged in or on the computer's own Wi-Fi. An app signed with a free Apple ID stops opening after 7 days, so a phone that spends a week away from home comes back with apps that won't open. Refresh from anywhere lets a Mac or Windows PC left on at home renew them wherever the phone is, as long as the phone is joined to some Wi-Fi network (work, a hotel, a café, another phone's Personal Hotspot) and has the Tailscale app switched on. Impactor reaches the phone through Apple's RemotePairing tunnel, the network door iOS 17 and later keep for developer tools, carried across the internet by Tailscale. Tailscale's own Go code runs in a small helper program that ships with Impactor and runs only while the feature is switched on.
+
+## What it needs
+
+- A Mac or a Windows PC that stays on with Impactor running. Launch on Startup keeps Impactor in the menu bar or tray. On Windows, use the installer or the portable zip, keeping `impactor-tailnet.exe` beside `Impactor.exe`. Linux is not supported.
+- Apps installed with Auto Refresh ticked.
+- On each iPhone or iPad, the free Tailscale app from the App Store, signed in to the same Tailscale account as Impactor.
+- The phone joined to a Wi-Fi network when an app is due. Mobile data alone is not enough (see "Why the phone must be on Wi-Fi").
+
+## Setting it up
+
+1. On the phone, install Tailscale from the App Store, tap Log in, sign in (for example with Continue with Apple, or a Google, Microsoft or GitHub account), and tap Allow when iOS asks to add a VPN configuration.
+2. In Impactor, install your apps with Auto Refresh ticked, if they aren't already. Keep the phone plugged in, or on the same Wi-Fi as the computer.
+3. Open Settings and turn on "Refresh from anywhere". On a Mac, macOS asks once whether Impactor may use Reminders (see "The reminder on the phone").
+4. Under "Tailscale:", a QR code appears within a few seconds. Scan it with the phone's camera and sign in with the same account as the Tailscale app. If it can't be scanned, use "Open link" or "Copy link" instead. The column then reads "Signed in", with this computer's name in Tailscale, `impactor-<computer name>`.
+5. At the same time, Impactor asks each phone that is plugged in or on the same Wi-Fi to trust this computer, with the notice "Unlock <phone> and tap Trust to finish setting up refresh from anywhere." Unlock the phone, tap Trust and enter its passcode within 3 minutes. A phone that misses it is asked again the next time it is plugged in by cable.
+6. Under "Devices:", press "Check now". Each phone should read "Ready · reached just now".
+7. Leave the computer on with Impactor running.
+
+If a phone reads "Not found on your Tailscale", a box appears under it, "Its Tailscale name", with the account's iPhones and iPads offered under "Is it one of these?". Type or pick the name the Tailscale app on the phone shows for it (or its `100.x.y.z` address) and press Save; Impactor checks it at once.
+
+## What the user sees
+
+### Settings
+
+The section has the switch, the line "Refreshes your apps from anywhere, as long as your device is on Wi-Fi and has Tailscale switched on.", and, while it is on, two columns.
+
+"Tailscale:" shows one of:
+
+- the QR code, "Scan with your phone to sign in", "Use the same account as your phone.", and the buttons "Open link" and "Copy link";
+- "Signed in", this computer's Tailscale name and "Sign out"; from 14 days before this computer's sign-in runs out, also "Sign-in ends <date>" and "Sign in again";
+- "Not signed in" and "Sign in";
+- "Starting…";
+- "Not working", with the reason (for example "Impactor's Tailscale helper isn't running").
+
+"Devices:" lists each iPhone and iPad with Auto Refresh apps, with a coloured dot and one of these lines, then the "Check now" button:
+
+- "Ready · reached 2 hours ago";
+- "Plug it in once to set it up": there is no pairing yet, or the phone refused the saved one;
+- "Unlock it and tap Trust": a pairing is waiting for the Trust tap;
+- "Not found on your Tailscale": no device on the account answered with this phone's pairing (the name box appears);
+- "Can't reach it right now": on mobile data, Tailscale off, or the phone switched off;
+- "Not reached yet": paired, not tried yet;
+- and, under any of them, "Open Tailscale on it by <date>" when the phone's own Tailscale sign-in runs out within 14 days.
+
+On a Mac there is also the tick-box "Also remind me in the Reminders app", on by default.
+
+While Settings is open, it asks the helper for its status every 30 s while Tailscale is signed in and running, and every 2 s otherwise (while a sign-in waits, while the helper starts, or while it isn't working).
+
+### The menu bar or tray
+
+An app whose phone was last reached through Tailscale reads "<app>: runs out in 5 days · away".
+
+### Notices
+
+- "Unlock <phone> and tap Trust to finish setting up refresh from anywhere."
+- "<app> on <phone> stops opening in 35 hours. Join any Wi-Fi with Tailscale on, or plug it in."
+- "Plug <phone> into this computer once, so Impactor can refresh it from anywhere again."
+- "<app> needs a full install: plug <phone> in or bring it home."
+- "Sign in to Tailscale again: this computer's sign-in runs out on <day>" and "Open the Tailscale app on <phone> to keep it signed in (it runs out on <day>)", each at most once a day.
+
+## How it works
+
+### The route
+
+```
+ Computer at home                                  Phone, on any Wi-Fi
+ +----------------------------------+              +-----------------------------------+
+ | Impactor: the refresh checker    |              | Tailscale app (VPN On Demand)     |
+ |   |                              |              |                                   |
+ |   | SOCKS5 proxy on 127.0.0.1    |              | RemotePairing door, TCP 49152     |
+ |   v                              |  Tailscale   |   pair-verify with the pairing    |
+ | impactor-tailnet (Go, tsnet) ====|=============>|   Apple's TLS-PSK tunnel          |
+ |                                  | direct or    |     misagent (profiles)           |
+ |                                  | relayed      |     installation_proxy, AFC       |
+ +----------------------------------+              +-----------------------------------+
+```
+
+For an app that is due, the checker tries the cable, then the same Wi-Fi, as Auto Refresh always has. Only when neither reaches the phone, the switch is on and the phone has a pairing, does it go through Tailscale: it asks the helper for the account's devices, finds the phone, opens a connection to it through the helper's proxy, knocks on the RemotePairing door, proves it holds the pairing, opens Apple's encrypted tunnel, and renews the app through the same services it uses over the cable.
+
+### Why the usual Wi-Fi route can't be stretched
+
+Auto Refresh's Wi-Fi route goes through usbmuxd, Apple's device service on the computer. usbmuxd finds phones with Bonjour, which works only on the local network and doesn't cross Tailscale, and talks to the phone's lockdownd on port 62078. Through Tailscale, lockdownd accepts a connection and closes it at once.
+
+iOS 17 and later have a second door meant for network use: the RemotePairing service, usually on port 49152. It works through Tailscale, and with a saved pairing it opens Apple's encrypted tunnel to the phone's services. Inside it are the three a renewal needs: misagent (profiles), installation_proxy (installs) and AFC (files). The door refuses new pairings from the network (it offers neither pair setup nor PIN-less pairing), so the pairing is made once while the phone is plugged in or on the same Wi-Fi.
+
+### Why Tailscale
+
+| Way to connect | What it needs | Result |
+|---|---|---|
+| Tailscale | an app on the phone and an account; nothing on the router | Works through home routers without changing their settings. Each device keeps a fixed name and address when its network changes. Has a free personal plan. Used. |
+| ZeroTier | an app on the phone | Works the same way, but has no fixed names without extra set-up. |
+| WireGuard to a home router, or Headscale | router settings, or a server to run | Works, but is beyond most users. |
+| A relay server run for Impactor | a VPN app on the phone anyway, and a server | No gain over Tailscale. |
+| Port forwarding to the phone | | Impossible: the phone sits behind someone else's router or the mobile network. |
+
+The phone needs Tailscale's own app because a VPN inside a sideloaded app needs Apple's Network Extension capability, which Apple gives only to paid developer accounts. The Tailscale app keeps itself on: while it is enabled it sets a VPN On Demand rule (iOS Settings shows "'Tailscale' will connect on demand"), so it comes back after a restart, an update or a crash. The computer and the phone must be signed in to the same Tailscale account: a device shared in from another account can receive connections but not start them, and Impactor starts the connection to the phone.
+
+### Routes with no app on the phone
+
+| Route | Why it isn't used |
+|---|---|
+| A profile file opened in Safari, Files or Mail | iOS 17 and later refuse `.mobileprovision` files that way, and configuration profiles (`.mobileconfig`) have no section for one. |
+| Device management (MDM) | It has a command to install a provisioning profile, but the phone must be enrolled with a management server: an Apple push certificate, a server, and full management of the device. |
+| An install link (`itms-services://`) | Works on mobile data, but needs a tap and a download of the whole app every time, and an HTTPS address the phone trusts. Whether a free Apple ID's 7-day profile is accepted this way is unknown. |
+| `jkipsec` (a computer-side server for iOS's built-in VPN) | Needs the computer reachable from the internet (router port forwarding, UDP 500 and 4500), and its author reports that iOS now blocks device services over it. |
+| Refreshing on the phone itself, as SideStore does | A different app, which takes one of a free Apple ID's 3 app slots and has the same Wi-Fi limit. |
+
+### Why the phone must be on Wi-Fi
+
+iOS opens the developer ports (49152 and 62078) only while the phone is joined to a Wi-Fi network; on mobile data alone they are closed. This is reported by idevice's author and in upstream issue #307; it has not been checked, as the test iPad has no mobile data. Any Wi-Fi counts, another phone's Personal Hotspot included (tested). Turning mobile data off for a moment with a Shortcut, as SideStore's "cellular refresh" does, fails while the phone is locked, so Impactor doesn't try it.
+
+### The Tailscale helper
+
+Impactor's side of Tailscale is a small Go program, `impactor-tailnet` (`tools/impactor-tailnet/main.go`), built on Tailscale's `tsnet` package (Tailscale 1.106.3, pinned in `go.mod`). It ships inside the Mac app (`Impactor.app/Contents/MacOS/impactor-tailnet`, signed before the app) and on Windows beside `plumeimpactor.exe` in the installer and beside `Impactor.exe` in the portable zip. Impactor starts it only while the switch is on: at launch if the switch was left on, and when the switch is turned on. Turning the switch off stops it.
+
+| Tailscale in Impactor | For | Against |
+|---|---|---|
+| `tsnet` in a helper program (used) | Tailscale's main code, the same as its apps: direct connections through home routers at the networks' own speed; its status gives the login link, key expiry and the account's devices | A second program to ship and start, about 20 MB |
+| `tailscale-rs` (Tailscale's Rust library) inside Impactor | Rust, nothing extra to ship; worked in a prototype | Relays only (0.1 to 0.3 MB/s measured); marked unstable and insecure until an outside audit, and needs `TS_RS_EXPERIMENT=this_is_unstable_software`; no list of the account's devices; no Intel Mac |
+| `libtailscale` (the Go code as a C library) | Mature and fast | Hands connections over with Unix-only calls (`syscall.Socketpair`, `syscall.UnixRights`), so it doesn't build for Windows |
+| Tailscale's own `tailscaled`, bundled | Mature and fast | Made to run as a system service: more to start, configure and stop |
+
+How Impactor and the helper talk (`apps/plumeimpactor/src/remote/tailnet.rs`):
+
+1. `TailnetProcess::start()` runs `impactor-tailnet --state <data folder>/tailscale --hostname impactor-<computer name>` with its standard input, output and error as pipes, and no console window on Windows.
+2. The helper starts a tsnet node and its loopback server (`tsnet.Server.Loopback()`), which listens on 127.0.0.1 only and serves a SOCKS5 proxy onto the tailnet and Tailscale's LocalAPI. tsnet makes a random password for each at every start. The helper writes one JSON line to its standard output, `{"addr": ..., "proxy_cred": ..., "localapi_cred": ...}`, and nothing else.
+3. Impactor reads `/localapi/v0/status` (`TailnetHandle::status()`, `parse_status()`): the `BackendState`, the `AuthURL` while a sign-in waits, this node's key expiry, and each device on the account with its name, system, addresses, whether it is online, its key expiry, and whether the connection to it is direct (`CurAddr` set) or through a relay. Signing in again and signing out are `POST`s to `login-interactive` and `logout`.
+4. Connections to a phone go through the proxy (`TailnetHandle::connect()`, with `tokio-socks`). What comes back is a plain Tokio TCP stream, which idevice uses like any other.
+5. The helper runs until its standard input closes. When Impactor quits, crashes or is killed, the operating system closes that pipe and the helper ends. Dropping `TailnetProcess` closes the pipe, and kills the helper if it is still there 2 s later.
+
+A separate process rather than a library: the Go code can't be linked into Impactor on Windows (see `libtailscale` above), and a process boundary keeps Go's runtime, threads and TLS stack out of Impactor, so the two can't clash. The passwords keep other programs and other users on the computer from using the proxy or reading the status. They travel over the pipe only and are never written to disk or to the log.
+
+The rest of its life cycle:
+
+- A lock file in the state folder (`helper.lock`: `flock` on macOS and Linux, `LockFileEx` on Windows) stops two helpers using one folder. A start that finds it held ("state folder in use") is tried again for up to 10 s while the old helper ends.
+- `helper_step()` (`apps/plumeimpactor/src/remote/mod.rs`) starts the helper again when it has died, or when it has left 3 status requests in a row unanswered, but never more often than every 20 s. Starting happens outside the shared lock, so Settings doesn't freeze while a helper starts.
+- A pass that runs while the helper is still connecting waits up to 15 s for it to leave `Starting` (`still_starting()`). Without the wait, the first pass after Impactor opened ran in the same second as the helper's start and gave up until the next pass, 3 minutes later.
+- The HTTP client keeps no idle connections (`pool_max_idle_per_host(0)`). Each request runs on whichever Tokio runtime makes it, and a connection kept from a runtime that had gone idle hung the next request for the whole 10 s timeout.
+- Before the first sign-in, Go writes empty lists and maps in the status as `null`; `null_as_default` reads them as empty. Without it, Settings showed "Not working" and no QR code until a sign-in that couldn't start.
+
+Left out of the helper at build time (the `TAGS` line in `tools/impactor-tailnet/build.sh`, which the release workflow also reads): log upload, network flow logs, device posture (which reads serial numbers), the list of listening ports, self-update, SSH, Taildrop, the web client, Drive, packet capture, TPM and the peer API. The peer API had to go: in userspace mode it listened on a TCP port on every network the computer was on, and with `ts_omit_peerapiserver` `lsof` shows no listening port left. `envknob.SetNoLogsNoSupport()` also turns log upload off at run time. Watched for two minutes at a time, the helper contacted only Tailscale's coordination server before sign-in, and that server and one relay (DERP) server once signed in. The binary holds no address of Tailscale's log server.
+
+Built with `CGO_ENABLED=0`, `-trimpath` and `-ldflags "-s -w"`, the helper is about 20 MB for Apple silicon and about 22 MB for Windows x86_64.
+
+### The prototype, and three faults joining idevice to Tailscale
+
+The route was first proven with `tailscale-rs` built into a test program. Three faults had to be fixed there, and each shaped the helper's design:
+
+1. rustls panicked at the first connection ("Could not automatically determine the process-level CryptoProvider"): idevice brings rustls's `ring` engine and tailscale-rs brings `aws-lc`, so neither is the default. Installing `ring`'s provider first fixed it. With the helper in its own process, the two never meet.
+2. The first connection after start-up was reset when it was made before tailscale-rs had picked its relay server. Trying again after 1.5 s fixed it. Impactor now waits for the helper's `BackendState` to be `Running` before connecting.
+3. tailscale-rs's `TcpStream::poll_write` isn't cancel-safe. While a write is pending it keeps the first buffer it was given; called again with a different buffer, it sends the old one and reports the new one as sent. jktcp's adapter cancels writes inside `select!`, so data went missing: the tunnel came up, then its first connection stalled, and a packet capture showed the iPad resending its SYN-ACK while the computer's data was never acknowledged. Handing idevice one end of a 256 KiB `tokio::io::duplex` and copying between its other end and the Tailscale stream with `tokio::io::copy_bidirectional`, which always retries the same bytes, fixed it. Through the helper, idevice gets a plain Tokio TCP stream, which doesn't have the problem.
+
+With those fixes the prototype installed a profile on an iPad Air that was on another phone's hotspot, out of the computer's reach otherwise, in 4.6 s from a standing start. Every packet went through Tailscale's relays at 0.1 to 0.3 MB/s, though: fine for a profile, slow for a re-sign. That is why the shipped design runs Tailscale's Go code, which connects directly where it can.
+
+### The tunnel: jktcp 0.1.8 and 4,000-byte packets
+
+Inside Apple's tunnel, idevice runs its own userspace TCP, the `jktcp` crate. Two faults made it hang on anything but small messages. They were found on the home network through CoreDeviceProxy, the same tunnel opened over usbmuxd, which reaches the same services:
+
+| jktcp and packet size | Result |
+|---|---|
+| 0.1.2 (in 2.7.3's lock file), idevice's packet size | Sends one packet, then waits for its acknowledgement. Writes of 16 KB or more hung, and the time limit around them never fired; 4 KB writes crawled at 0.5 MB/s. |
+| 0.1.8, idevice's packet size (15,940 bytes: the link size less 60) | Keeps up to 1 MiB in flight, but large writes timed out: a packet capture showed the iPad stops acknowledging packets of that size. |
+| 0.1.8, 4,000-byte packets | 50 MB sent over AFC at 11.3 MB/s; a profile installed in 0.31 s. |
+
+Packet sizes from 1,220 to 8,000 bytes all worked. Impactor locks `jktcp` at 0.1.8 (idevice's pinned revision builds with it unchanged) and sets `TUNNEL_MSS` (4,000, `crates/plume_utils/src/remote.rs`) on every tunnel it opens, the one Utilities uses to make a pairing file included. Over the internet, with 30 to 80 ms for each round trip, waiting for every packet would be far slower still. The capture came from jktcp's own `pcap()` handle, which `tcpdump -r` reads without administrator rights.
+
+### Setting up each phone: the pairing
+
+The remote pairing is the file Impactor's Utilities already make: `plume_<udid>.plist` in the data folder (`Device::ensure_remote_pairing()`, `get_rsd_pairing_file()` in `crates/plume_utils/src/device.rs`). Impactor opens CoreDeviceProxy over usbmuxd, finds the untrusted tunnel service, and pairs with a new identity; the phone asks "Trust This Computer?". An existing file is reused, so a phone already paired there needs no new Trust.
+
+`pair_phone()` (`apps/plumeimpactor/src/remote/setup.rs`) runs only with the switch on, only for a phone in the Auto Refresh list, and only when:
+
+- the user turns the switch on: every such phone plugged in or on the same Wi-Fi at that moment (`pair_connected()`);
+- an install with Auto Refresh ticked finishes;
+- the phone is plugged in by cable.
+
+It never runs at launch (`Switched::AtLaunch`, whose `pairs_phones()` is false), nor because a phone joined the Wi-Fi: nobody may be holding the phone, and a Trust box nobody answers blocks the next attempt for a while. One attempt runs per phone at a time, with 3 minutes to answer. When the phone has no pairing file yet, the Trust notice is shown first; an existing file is reused without asking. On "Don't Trust", or no answer, it stops until the next of those occasions, and Settings stops showing "Unlock it and tap Trust".
+
+Once paired, Impactor reads the phone's model (`ProductType`, such as `iPad14,8`) and saves its Tailscale name.
+
+Pairing files are made readable by their own user only (0600) when made, whenever they are used, and, for every `plume_*.plist` in the data folder, when the switch is turned on. Utilities and Apple's own tools write them readable by every user of the computer.
+
+### Finding the phone in the tailnet
+
+iOS hides the name the phone was given in its settings, and every iPhone and iPad reports `localhost` as its host name, so Tailscale names it after its model: `ipad148` for `iPad14,8`, `iphone183` for `iPhone18,3`, then `ipad148-1`, `ipad148-2` for more of the same model on one account. `tailscale_name()` makes the same name from `ProductType`. In the status, a device's name is the first part of its `DNSName` (`<phone>.<tailnet>.ts.net`).
+
+`locate_and_open()` tries, in order: the address the phone was last reached at; a name or address typed in Settings; then the account's iOS devices named after the model, online ones first (`candidates()`). The right one is the one whose door accepts this phone's pairing file. Its address is saved and tried first from then on; a device's Tailscale address stays the same when the phone is renamed or changes network.
+
+A refusal counts as "this phone has forgotten the pairing" only where the phone must be (`forgotten()`): at its saved address, or from the only device on the account named after its model. Anywhere else it may be another phone of the same model, and the next candidate is tried. When the pairing has been forgotten, its file goes to the Bin (it isn't deleted), one notice asks for the cable, Settings shows "Plug it in once to set it up", and later passes leave the phone alone until it is paired again.
+
+When no device answers, Settings shows "Not found on your Tailscale" and the name box. The names offered leave out devices already found to be another phone in the list. What is typed or picked is saved in `RemoteLink.typed_name` and tried first, like a found name; a `100.x.y.z` address works too.
+
+### Reaching the phone
+
+`remote::reach::reach()` and `crates/plume_utils/src/remote.rs`:
+
+1. The door. The RemotePairing door is usually on port 49152, but it can move to a higher port when the service restarts. `find_door()` tries the port that answered last time, then 49152 to 49215, 8 at a time so Tailscale's relay doesn't drop a burst, 3 s each and 30 s in all. Each try is a knock (`knock()`): the opening of pair-verify with a throwaway identity, which needs no pairing and stores nothing on the phone.
+2. The tunnel. `open_tunnel()` runs pair-verify with the saved pairing file, asks the phone for a tunnel port, opens Apple's TLS-PSK tunnel (`connect_tls_psk_tunnel_native`) with the key from pair-verify, starts jktcp inside it with 4,000-byte packets, and reads the service list (`RsdHandshake`), all within 30 s. A refusal at pair-verify becomes `Error::PairingRefused`.
+3. The device link. The result is a `Device` with `tunnel` set and no usbmuxd connection. `Device::link()` gives a `DeviceLink` (`crates/plume_utils/src/link.rs`), which opens misagent, installation_proxy and AFC through usbmuxd as before or, with a tunnel, through the tunnel's service list with idevice's `connect_rsd`. `install_profile()`, `installed_version()`, `installed_keychain()` and the update install all take the link, so a renewal runs the same code by either route. The tunnel lasts one refresh pass, as its adapter runs on the checker's runtime.
+
+CoreDevice's own app list (`appservice`) fails over the tunnel ("XPC response missing CoreDevice.output"); installation_proxy does the same job.
+
+### In the refresh checker
+
+- Route order (`route()`, `apps/plumeimpactor/src/refresh.rs`): the cable, then the same Wi-Fi, both as before; then, with the switch on and a pairing file for the phone, Tailscale. With the phone and the computer on one network, usbmuxd lists the phone and Tailscale is never asked.
+- Time limits: new profiles through Tailscale may take 5 minutes; a renewal that signs the app again, 30 minutes.
+- How much may be sent: what a re-sign has to send (only the changed files when the update record matches, otherwise the whole app; `Info.plist` always counts, `changes_size()`) may be at most 100 MB over a relayed connection, about 10 to 15 minutes through the relays, and 1 GB over a direct one (`send_limit()`). A bigger send is refused before anything is sent: the app is put on a list of apps waiting for the cable or the same Wi-Fi, the notice "<app> needs a full install: plug <phone> in or bring it home." is shown, and the app isn't tried through Tailscale again until it has been reached locally.
+- A phone that can't be reached is not a failed refresh: no retry wait starts, and it is knocked on again at the next pass, 3 minutes later. The running-out warning, from 2 days before, gives the advice "Join any Wi-Fi with Tailscale on, or plug it in."
+- One reach at a time: `begin_reach()` holds a phone while a pass or "Check now" reaches it, so the two never send it two pair-verifies at once.
+- "Check now" (`check_now()`) reaches every phone in the Auto Refresh list at once through Tailscale, even one on the computer's own Wi-Fi, 30 s each, and saves where each was found.
+- Renewed by another computer: before a profiles-only renewal, the phone's own profiles are read through the same link, and if another computer has already renewed the app, only the schedule moves. Each computer needs its own Trust on each phone.
+- The " · away" mark in the menu is set when a pass reaches the phone through Tailscale and cleared when a renewal reaches it over the cable or the same Wi-Fi.
+
+### Keeping the computer awake
+
+A sleeping computer renews nothing. With the switch on and the computer on mains power, Impactor keeps it from idle sleep while any app is due and can still be renewed from here: its phone is paired, it hasn't run out, and it isn't waiting for the cable (`keeps_awake()`; `apps/plumeimpactor/src/awake.rs`). On a Mac this is a power assertion, `PreventUserIdleSystemSleep`, named "Impactor is renewing apps", which `pmset -g assertions` lists. On Windows it is `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` on a thread of its own. Neither needs administrator rights. The display may still turn off, and closing a laptop's lid still puts it to sleep.
+
+The decision is made again after every pass, so the hold ends once nothing is due or the computer goes on battery. Usually it lasts a few minutes every few days; for a phone that can't be reached, it can last until the day its app runs out.
+
+### The reminder on the phone (Mac only)
+
+If the computer is off, or the phone stays out of reach, the warnings on the computer go unseen. On a Mac, Impactor also keeps a reminder in the Reminders app, which iCloud carries to the phone (`apps/plumeimpactor/src/reminders.rs`, EventKit through the `objc2-event-kit` crate):
+
+- one reminder per app per phone, in a Reminders list named "Impactor" in iCloud (made if missing), titled "Refresh <app> on <phone>", with the notes "Join Wi-Fi with Tailscale on, or plug it into the computer.";
+- due, with an alert, 2 days before the app stops opening, moved earlier into the daytime (09:00 to 21:00, the computer's time) when that falls at night (`alert_time()`);
+- moved to the new date after every renewal, by any route, so it goes off only once renewals have stopped, even if the computer has been switched off since; one that was ticked off or deleted is made again at the next renewal;
+- removed by Forget App, or by unticking "Also remind me in the Reminders app".
+
+Reminders are made only while the switch and the tick-box are both on. With the switch off, ones made earlier are still moved after renewals, so none goes off for an app that was renewed (`reminder_step()`). macOS's question about Reminders is asked only when someone is at the computer: when the switch is turned on or the tick-box ticked. The checker never asks, and gives Reminders 30 s at most. Impactor finds its reminder again by its title in any of its 15 languages (`is_for()`), so two Macs on one iCloud account share one reminder and no technical key shows in it. When Reminders access is withdrawn, or the Mac's Reminders aren't kept in iCloud, Impactor says once that it can't reach Reminders and leaves them alone. The app's `Info.plist` carries `NSRemindersFullAccessUsageDescription`, and the signed Mac app the Reminders entitlement needed under the hardened runtime.
+
+### Tailscale keys, switching off, signing out
+
+- Tailscale sign-ins run out (180 days by default; key expiry can be turned off per device in Tailscale's admin console). From 14 days before, Settings shows "Sign-in ends <date>" and "Sign in again" for this computer, and "Open Tailscale on it by <date>" under a phone, and a notice is shown once a day for each (`notice_keys()`, after every pass). Signing in again keeps every phone's set-up.
+- Switching off stops the helper and the attempts through Tailscale. Pairing files, saved addresses and reminders stay, so switching on again needs no new QR code and no new Trust. Auto Refresh over the cable and the same Wi-Fi carries on as if the switch had never been on.
+- Sign out logs the node out through the LocalAPI, stops the helper, moves the `tailscale` state folder to the Bin, and, while the switch is still on, starts a fresh helper, so a new QR code shows about 2 s later. Pairing files and saved addresses stay. The computer stays listed on the Tailscale account, offline, until it is removed in Tailscale's admin console, as Tailscale gives a program no way to remove its own entry; the next sign-in gets a name ending in "-1". Phones are found by their own names, so nothing breaks.
+
+## Security and privacy
+
+- A renewal's traffic is inside Apple's TLS-PSK tunnel, keyed by the pairing, inside Tailscale's encrypted network. A flaw in either layer alone would not expose it.
+- The helper listens on 127.0.0.1 only. Its proxy and its status need passwords made at each start and handed to Impactor over a pipe. The peer API is compiled out, so the helper opens no port on any network and nothing on the tailnet can connect to it.
+- Log upload, flow logs and device posture are compiled out; the helper talks only to Tailscale's coordination and relay servers.
+- No passwords pass through Impactor: Tailscale's sign-in happens on Tailscale's own web page, reached through the QR code, and the Apple ID sign-in is Impactor's existing one.
+- Pairing files and the helper's state folder (`tailscale/`, 0700, its files 0600) are readable only by their own user on macOS; on Windows both are in the user's own `AppData`.
+- A "Trust This Computer?" box appears only after someone at the computer turned the switch on, installed an app or plugged the phone in. Launch never pairs.
+
+### Nothing personal in the logs
+
+The Tailscale login link, the helper's two passwords and the Tailscale account's email address are never written to Impactor's log:
+
+- The helper replaces links and email addresses in anything it prints (`redact()`, checked by the Go test `TestRedactHidesLinksAndEmails`). Its own log lines are off unless `IMPACTOR_TAILNET_DEBUG=1` is set, and redacted even then.
+- Impactor's status reader doesn't keep the account's email. `TailnetStatus` and `TailnetHandle` print without the link and the passwords (`debug_print_hides_secrets`), and the log records only the state Settings shows, such as "NeedsLogin, with a sign-in link".
+- A failure to open the browser is logged without its error, which would hold the link.
+
+In testing, 1,100 lines of log held no login link, and a set-up from nothing left neither a link nor an email address in the log.
+
+## Limits and known issues
+
+- The phone must be joined to a Wi-Fi network. A phone that spends a whole week on mobile data alone can't be renewed this way.
+- iOS runs one VPN at a time: turning on another VPN app switches Tailscale off until it is switched back on. Not tested.
+- A locked phone on another phone's Personal Hotspot drops off the hotspot within about a minute and comes back when unlocked. On ordinary Wi-Fi a locked phone stays joined, and it was renewed while locked.
+- A re-sign sends at most 100 MB through Tailscale's relays and 1 GB over a direct connection; anything bigger waits for the cable or the same Wi-Fi. Direct or relayed is read from the status before the tunnel opens, so the 100 MB limit can apply to a connection that would have turned direct.
+- The menu's "Refresh Now" uses only the cable or the same Wi-Fi.
+- On Windows the helper must sit beside Impactor's program: the installer and the portable zip put it there; a lone portable `.exe` can't start it. Linux shows the switch, but no helper is built for Linux, so Settings shows "Not working".
+- When the helper can't start, Settings says only "Impactor's Tailscale helper isn't running"; the reason is in the log.
+- idevice reports every pair-verify refusal the same way, so a refusal that would have passed on a second try is treated as a forgotten pairing and costs one plug-in by cable. The same goes for a refusal from another phone of the same model that is the only one on the account while this phone is off Tailscale.
+- The " · away" mark isn't cleared when the phone comes home with nothing due. " · away", the advice lines and the running-out notices are in English only.
+- idevice logs "Body length is 24676, but received bytes is 16374" on every tunnel: the service list's reply arrives in more than one piece. All 84 services are read, so it is harmless.
+- `accounts.json` is read and written by Settings, the checker and the pairing threads without a lock, and not atomically.
+- Not tested: a free Apple ID's profile through the tunnel (the tests used a paid developer team), a door that has moved off 49152 (it stayed there across a restart of the iPad), and another VPN on the phone.
+
+## How it was tested
+
+### Unit tests
+
+`cargo test -p plumeimpactor -p plume_store -p plume_utils`, with no device or network:
+
+- The door search (`crates/plume_utils/src/remote.rs`): `door_ports_without_a_stored_door`, `door_ports_try_the_stored_door_first`, `find_door_takes_first_open`, `find_door_none` (on paused time, with the 30 s limit), and `knock_answers_only_to_a_real_hello`, which plays back the iPad's recorded answer to the knock (`testdata/rp-hello-reply.bin`).
+- The status reader (`remote/tailnet.rs`): `parse_status_reads_fixture` (`testdata/status.json`), `parse_status_needs_login`, `parse_status_reads_nulls_before_sign_in`, `status_from_a_second_runtime_while_the_first_is_idle`, `debug_print_hides_secrets`.
+- Finding the phone (`remote/setup.rs`): `tailscale_names`, `candidates_by_model_name`, `candidates_by_typed_address`, `candidates_by_typed_name`, `a_refusal_means_forgotten_only_where_the_phone_must_be`, `pairing_files_are_made_owner_only`, `a_pairing_not_made_stops_asking_for_trust`.
+- The helper and the switch (`remote/mod.rs`): `the_helper_is_started_again_but_never_in_a_loop`, `only_the_switch_asks_phones_to_trust_never_a_launch`, `one_reach_of_a_phone_at_a_time`, `notices_wait_a_day`, `the_bin_never_asks_finder` (the Bin is reached through `NSFileManager`, so macOS never asks to control Finder), `node_names`, `phone_lines`, `last_reached_wording`.
+- Reaching (`remote/reach.rs`): `waits_only_while_tailscale_is_starting`, `send_limits`, `renewed_elsewhere`, `advice_lines`.
+- Settings (`screen/remote.rs`): the Tailscale line, the phone lines, keys running out, how often it polls, the names offered, the QR picture and dates in each language.
+- The checker (`refresh.rs`): `route()`, `reminder_step()` and `keeps_awake()`; `awake.rs`: `holds_only_when_on_due_and_on_mains`; `reminders.rs`: `alert_times`, `titles_are_short_and_found_in_any_language`; `update.rs`: `only_what_changed_counts_towards_the_limit`.
+- The settings file (`crates/plume_store/src/store.rs`): `old_file_loads` (a 2.7.3 file), `older_reader_reads_new_file` (2.7.3's types read a file with the new fields), `new_file_round_trips`, `fresh_store_reminds_on_phone`.
+
+`go test` in `tools/impactor-tailnet` runs `TestRedactHidesLinksAndEmails`.
+
+Two tests use the real thing and are marked `#[ignore]`:
+
+- `helper_process_restarts_and_stops` (`remote/mod.rs`) runs the real helper: started by the switch, killed with `kill -9` and started again once 20 s have passed, gone when the switch is turned off, and started twice in a row over a helper killed a moment before. It needs a test build and a scratch data folder, and takes about 21 s:
+
+  ```
+  IMPACTOR_TEST_SWITCHES=1 IMPACTOR_TAILNET_HELPER=<built helper> XDG_CONFIG_HOME=<scratch folder> \
+    cargo test -p plumeimpactor helper_process -- --ignored --test-threads=1
+  ```
+
+- `holds_and_lets_go` (`awake.rs`, Mac) takes the real power assertion, checks that `pmset -g assertions` lists it, and that it is gone once let go: `cargo test -p plumeimpactor awake -- --ignored --nocapture`.
+
+### Measured
+
+An iPad Air on iOS 27.2.1, a Mac with Apple silicon, a paid developer team. Times count from the test program's start, Tailscale's own start included.
+
+| Route | Profile installed | Files sent |
+|---|---|---|
+| Home Wi-Fi, by the iPad's local address, no Tailscale | 0.21 s | 14.9 MB/s |
+| `tailscale-rs` prototype, iPad on the home Wi-Fi (relayed) | 3.9 s | 0.3 MB/s |
+| `tailscale-rs` prototype, iPad on another phone's hotspot (relayed) | 4.6 s | 0.1 MB/s |
+| The helper, iPad on the home Wi-Fi (direct) | 0.46 s cold, then 0.21 to 0.24 s | 12.7 MB/s |
+
+Impactor's own code (`DeviceLink`) through the helper, the iPad on the home Wi-Fi, with a small test app of 9 files (115,018 bytes): the door found in 0.12 to 1.0 s, the tunnel open 0.3 s later, a profile installed 0.48 s from the start. After one file was changed and the app signed again, 5 of the 9 files were sent (115,003 bytes: the executable, `Info.plist`, `CodeResources`, the profile and the changed file), done 2.8 s from the start. With a send limit of 1,000 bytes and no update record, the install stopped with "The whole app (115018 bytes) would have to be sent" before anything was sent; the phone's `PublicStaging` folder was empty before and after.
+
+With the iPad locked, on the home network, the door answered (`allowsIncomingTunnelConnections` true), pair-verify passed, the tunnel came up and misagent accepted a profile in 0.27 s in all; the iPad stayed locked. On the home network the door answers in 0.03 s, and refuses new pairings. Inside the tunnel the iPad lists 84 services and gives all of its 59 profiles in 1.1 s.
+
+### By hand, in the built app
+
+A test build on a Mac with Apple silicon, with its own data folder (`XDG_CONFIG_HOME`), the iPad Air on iOS 27.2.1, a small test app and a paid developer team. The switch was driven by `IMPACTOR_TEST_COMMANDS`; the Tailscale sign-in and the Trust tap were done on the devices. To be "away", the iPad joined another phone's Personal Hotspot, where the Mac's own device list no longer showed it and its home address stopped answering.
+
+- **Set-up from nothing, phone on the cable:** paired 11 s after the switch went on, with one Trust tap; the pairing file 0600; Tailscale signed in by QR code within a minute; the iPad reached through a relay on port 49152; no login link and no email in the log.
+- **Switch on:** the QR code 2 s after the switch ("Not signed in" shows for those 2 s, until the helper's first status has a link). Once signed in, running within 2 s. **Off:** the helper gone, the pairing and the saved address kept. **On again:** running in 2 s, with no new QR code and no new Trust.
+- **Check now:** reached the iPad in 1 s through Tailscale.
+- **A renewal from another network:** the app made due and its profile first taken off the iPad; Impactor opened, started the helper, reached the iPad 6 s later through a relay, installed the new profile and moved the next renewal a year on: 16 s from opening to renewed.
+- **Same Wi-Fi:** with the Mac and the iPad on one network, the renewal took the local route (8 s) and never asked Tailscale.
+- **Locked, through Tailscale:** the iPad locked on the home Wi-Fi, the Mac on another network: a direct connection (Tailscale's ping 43 ms), renewed in 11 s, the iPad never unlocked.
+- **The app gone from the iPad:** the kept copy signed again and the whole app sent through a relay: 22 s from opening to installed.
+- **Over 100 MB through a relay:** a 120 MB copy was signed, then refused before sending, with the "needs a full install" notice.
+- **A pairing the phone refuses** (a made-up pairing file): the file moved to the Bin, one notice, Settings "Plug it in once to set it up"; the next pass tried nothing and stayed quiet.
+- **Tailscale off on the iPad:** the pass gave up after 25 s. With 3 days left, no notice; with 36 hours left, "... stops opening in 35 hours. Join any Wi-Fi with Tailscale on, or plug it in."
+- **Already renewed:** a pass that found a newer profile on the iPad only moved the schedule, through Tailscale.
+- **The iPad restarted:** "Check now" reached it; its door stayed on 49152.
+- **Sign out:** the old state folder in the Bin, a fresh one made (0700), a new QR code 2 s later.
+- **Keeping awake:** with an app due and the iPad out of reach (Aeroplane Mode), `pmset -g assertions` listed "Impactor is renewing apps" after the first pass; on battery, and once the app was no longer due, it was let go at the next pass. With Wi-Fi back on, the next pass reached the iPad through Tailscale in 3 s.
+- **Reminders:** no question at launch; turning the switch on asked macOS once; the reminder reached an iPhone through iCloud; with the switch off, no reminder was made and nothing was asked.
+- **The helper's life:** started 0.5 to 2.25 s after Impactor; with Impactor killed (`kill -9` or `kill -TERM`), gone within 100 ms; in the signed Mac app, gone within 3 s of quitting.
+- **Windows, from nothing** (installed with the installer, a fresh data folder): Tailscale signed in by QR code, running 20 s after the scan; the test app installed by cable with Auto Refresh ticked; Impactor then asked for Trust and the iPad was paired 20 s later. No Windows Firewall prompt appeared at any point. With the iPad on another network, Impactor reached it through a relay 5 to 7 s after opening and renewed the app in 15 s. The helper ran from the install folder, kept its state in the user's own data folder, and was gone within 10 s of Impactor stopping.
+
+### Test-only switches
+
+These work only in builds made with `IMPACTOR_TEST_SWITCHES` set at compile time (`IMPACTOR_TEST_SWITCHES=1 cargo build -p plumeimpactor`); release builds don't have them.
+
+- `IMPACTOR_TAILNET_HELPER=<path>`: use this helper rather than the one beside Impactor.
+- `IMPACTOR_TEST_COMMANDS=<file>`: each new line added to the file does what the matching control in Settings does: `settings` (open Settings), `on`, `off`, `check`, `sign-out`; `end` scrolls Settings to its end.
+- `IMPACTOR_PREVIEW_REMOTE=<kind>`: opens Settings with made-up Tailscale states and two made-up phones, without starting a helper: `qr`, `signed-in`, `name-box`, `not-signed-in`, `away` or `broken`; `live` shows the real state instead. With `IMPACTOR_PREVIEW_SHOT=<file>` the window is saved as a PPM picture and Impactor quits; `IMPACTOR_PREVIEW_TOP` keeps Settings at its top, and `IMPACTOR_PREVIEW_WAIT=<ms>` waits longer before the picture.
+
+In any build, `IMPACTOR_TAILNET_DEBUG=1` makes the helper write its own redacted log lines, which Impactor copies into its log when the helper ends.
+
+## Building the helper
+
+`tools/impactor-tailnet/build.sh` builds it into `tools/impactor-tailnet/build/` with Go (`$GO`, or `go` on the `PATH`; the version in `go.mod`):
+
+```
+tools/impactor-tailnet/build.sh mac             # Apple silicon
+tools/impactor-tailnet/build.sh mac-universal   # Apple silicon and Intel in one file
+tools/impactor-tailnet/build.sh windows         # Windows x86_64 (also windows-x86, windows-arm64)
+tools/impactor-tailnet/build.sh all             # mac and windows
+```
+
+`make macos BUNDLE=1` builds it and puts it in the app, signs it, then signs the app (with `SIGN_IDENTITY`, under the hardened runtime and with the Reminders entitlement; ad hoc otherwise), and checks the result with `codesign --verify --deep --strict`. `make windows` builds it beside Impactor and into the installer. The release workflow builds it for Windows x86_64, x86 and ARM64, for the installers and the portable zips, and into the Mac universal app, signed before the app. With `-trimpath`, the Windows helper built on Windows is byte-identical to one cross-built on a Mac from the same commit.
+
+## Code map
+
+- `apps/plumeimpactor/src/remote/mod.rs`: the switch (`apply_switch()`), the helper's life (`handle()`, `helper_step()`), each phone's state (`PhoneState`, `Hub`), "Check now", sign-out, key notices, the computer's Tailscale name.
+- `apps/plumeimpactor/src/remote/tailnet.rs`: starting the helper and talking to it (`TailnetProcess`, `TailnetHandle`), reading its status.
+- `apps/plumeimpactor/src/remote/setup.rs`: pairing a phone, its Tailscale name, finding it (`candidates()`, `locate_and_open()`, `forgotten()`), pairing files readable by their own user only.
+- `apps/plumeimpactor/src/remote/reach.rs`: the checker's way in (`reach()`), `send_limit()`, the advice lines, "renewed elsewhere".
+- `apps/plumeimpactor/src/screen/remote.rs`: the Settings section and the QR code.
+- `apps/plumeimpactor/src/refresh.rs`: where the checker uses all of this (`route()`, time limits, apps waiting for home, keeping awake, moving reminders).
+- `apps/plumeimpactor/src/awake.rs`: keeping the computer awake.
+- `apps/plumeimpactor/src/reminders.rs`: the reminder on the phone.
+- `crates/plume_utils/src/remote.rs`: the door search, the tunnel, `TUNNEL_MSS`.
+- `crates/plume_utils/src/link.rs`: `DeviceLink`, one way to a phone's services by usbmuxd or the tunnel.
+- `crates/plume_utils/src/device.rs`: `ensure_remote_pairing()`, `product_type()`, and the services that take the link.
+- `crates/plume_store/src/refresh.rs`: `RemoteLink`, what is saved per phone (its address, name, door port, when it was last reached, a typed name).
+- `tools/impactor-tailnet/`: the helper (`main.go`, `lock_unix.go`, `lock_windows.go`, `main_test.go`, `build.sh`).

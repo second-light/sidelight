@@ -96,14 +96,16 @@ impl ImpactorTray {
                 let _ = refresh_submenu.append(&device_label);
 
                 for app in &refresh_device.apps {
-                    let scheduled = app.scheduled_refresh.format("%H:%M %b %d").to_string();
+                    let left = crate::refresh::runs_out(app) - chrono::Utc::now();
+                    let state = if left > chrono::Duration::zero() {
+                        format!("runs out in {}", crate::refresh::time_left(left))
+                    } else {
+                        "has run out".to_string()
+                    };
 
+                    let away = if crate::remote::hub_lock().away.contains(udid) { " · away" } else { "" };
                     let app_submenu = Submenu::new(
-                        &format!(
-                            "{} (Next: {})",
-                            app.name.clone().unwrap_or("???".to_string()),
-                            scheduled
-                        ),
+                        &format!("{}: {state}{away}", crate::refresh::app_name(app)),
                         true,
                     );
 

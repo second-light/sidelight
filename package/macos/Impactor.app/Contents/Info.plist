@@ -36,5 +36,7 @@
 	<string>Copyright © 2026 CLARATION</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Impactor puts a reminder on your iPhone or iPad when an app is about to stop opening.</string>
 </dict>
 </plist>

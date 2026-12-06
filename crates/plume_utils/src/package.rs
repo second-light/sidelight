@@ -1,16 +1,16 @@
 use super::{Bundle, PlistInfoTrait};
-use crate::{Error, SignerApp, SignerOptions, cgbi};
+use crate::{Error, SignerApp, SignerOptions, cgbi, stage::Stage};
 use plist::Dictionary;
 use std::path::PathBuf;
-use std::{env, fs, io::Read};
-use uuid::Uuid;
+use std::sync::Arc;
+use std::{fs, io::Read};
 use zip::ZipArchive;
 use zip::write::FileOptions;
 
 #[derive(Debug, Clone)]
 pub struct Package {
     package_file: PathBuf,
-    stage_dir: PathBuf,
+    stage: Arc<Stage>, // removed once the last copy of this package is dropped
     stage_payload_dir: PathBuf,
     info_plist_dictionary: Dictionary,
     archive_entries: Vec<String>,
@@ -19,13 +19,9 @@ pub struct Package {
 
 impl Package {
     pub fn new(package_file: PathBuf) -> Result<Self, Error> {
-        let stage_dir = env::temp_dir().join(format!(
-            "plume_stage_{:08}",
-            Uuid::new_v4().to_string().to_uppercase()
-        ));
-        let out_package_file = stage_dir.join("stage.ipa");
+        let stage = Stage::new("stage")?;
+        let out_package_file = stage.path().join("stage.ipa");
 
-        fs::create_dir_all(&stage_dir).ok();
         fs::copy(&package_file, &out_package_file)?;
 
         let file = fs::File::open(&out_package_file)?;
@@ -45,8 +41,8 @@ impl Package {
 
         Ok(Self {
             package_file: out_package_file,
-            stage_dir: stage_dir.clone(),
-            stage_payload_dir: stage_dir.join("Payload"),
+            stage_payload_dir: stage.path().join("Payload"),
+            stage: Arc::new(stage),
             info_plist_dictionary,
             archive_entries,
             app_icon_data,
@@ -165,7 +161,7 @@ impl Package {
     pub fn get_package_bundle(&self) -> Result<Bundle, Error> {
         let file = fs::File::open(&self.package_file)?;
         let mut archive = ZipArchive::new(file)?;
-        archive.extract(&self.stage_dir)?;
+        archive.extract(self.stage.path())?;
 
         let app_dir = fs::read_dir(&self.stage_payload_dir)?
             .filter_map(Result::ok)
@@ -176,21 +172,22 @@ impl Package {
         Ok(Bundle::new(app_dir)?)
     }
 
+    /// The path is inside this package's work folder: use it before the package is dropped.
     pub fn get_archive_based_on_path(&self, path: &PathBuf) -> Result<PathBuf, Error> {
         if path.is_dir() {
-            self.clone().archive_package_bundle()
+            self.archive_package_bundle()
         } else {
             Ok(self.package_file.clone())
         }
     }
 
-    fn archive_package_bundle(self) -> Result<PathBuf, Error> {
-        let zip_file_path = self.stage_dir.join("resigned.ipa");
+    fn archive_package_bundle(&self) -> Result<PathBuf, Error> {
+        let zip_file_path = self.stage.path().join("resigned.ipa");
         let file = fs::File::create(&zip_file_path)?;
         let mut zip = zip::ZipWriter::new(file);
         let options = FileOptions::default().compression_method(zip::CompressionMethod::Deflated);
 
-        let payload_dir = self.stage_payload_dir;
+        let payload_dir = &self.stage_payload_dir;
 
         fn add_dir_to_zip(
             zip: &mut zip::ZipWriter<fs::File>,
@@ -219,14 +216,10 @@ impl Package {
             Ok(())
         }
 
-        add_dir_to_zip(&mut zip, &payload_dir, &self.stage_dir, &options)?;
+        add_dir_to_zip(&mut zip, payload_dir, self.stage.path(), &options)?;
         zip.finish()?;
 
         Ok(zip_file_path)
-    }
-
-    pub fn remove_package_stage(self) {
-        fs::remove_dir_all(&self.stage_dir).ok();
     }
 }
 

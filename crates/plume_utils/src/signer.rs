@@ -9,12 +9,16 @@ use plume_core::{
     developer::DeveloperSession,
 };
 
-use crate::{Bundle, BundleType, Error, PlistInfoTrait, SignerApp, SignerMode, SignerOptions};
+use crate::{
+    Bundle, BundleType, Device, Error, PlistInfoTrait, SignerApp, SignerMode, SignerOptions,
+};
 
 pub struct Signer {
     certificate: Option<CertificateIdentity>,
     pub options: SignerOptions,
     pub provisioning_files: Vec<MobileProvision>,
+    /// The app's bundle ID and the keychain groups of its copy already on the device.
+    keep_keychain: Option<(String, Vec<String>)>,
 }
 
 impl Signer {
@@ -23,6 +27,33 @@ impl Signer {
             certificate,
             options,
             provisioning_files: Vec::new(),
+            keep_keychain: None,
+        }
+    }
+
+    /// Before signing for `device`: signs the app with the keychain groups of its copy already
+    /// there, so it still reads what it kept in the keychain (some games keep their save key
+    /// there; another tool's groups would hide it). Gives back that copy's team when another
+    /// Apple ID signed it: no install can reach that team's keychain.
+    pub async fn keep_installed_keychain(
+        &mut self,
+        bundle: &Bundle,
+        device: &Device,
+        team_id: &str,
+    ) -> Option<String> {
+        let id = bundle.get_bundle_identifier()?;
+        match device.installed_keychain(&id).await {
+            Ok(Some((Some(team), _))) if team != team_id => Some(team),
+            Ok(Some((_, groups))) => {
+                log::info!("Keeping the installed copy's keychain groups: {groups:?}");
+                self.keep_keychain = Some((id, groups));
+                None
+            }
+            Ok(None) => None,
+            Err(e) => {
+                log::warn!("Couldn't read the installed copy's keychain groups: {e}");
+                None
+            }
         }
     }
 
@@ -433,6 +464,11 @@ impl Signer {
                     if let Some(bundle_id) = bundle.get_bundle_identifier() {
                         let binary_path = bundle.bundle_dir().join(bundle_executable);
                         prov.merge_entitlements(binary_path, &bundle_id).ok();
+                        if let Some((id, groups)) = &self.keep_keychain {
+                            if *id == bundle_id {
+                                prov.keep_keychain_groups(groups);
+                            }
+                        }
                     }
                 }
 

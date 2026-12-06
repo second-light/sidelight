@@ -44,6 +44,9 @@ pub struct SignArgs {
     /// Register device and install after signing
     #[arg(long)]
     pub register_and_install: bool,
+    /// Send only what changed since the last install to this device
+    #[arg(long, requires = "register_and_install")]
+    pub update: bool,
     /// Device UDID to register and install to (will prompt if not provided)
     #[arg(long, value_name = "UDID")]
     pub udid: Option<String>,
@@ -133,6 +136,7 @@ pub async fn execute(args: SignArgs) -> Result<()> {
                     udid,
                     device_id: 0,
                     usbmuxd_device: None,
+                    tunnel: None,
                     is_mac: true,
                 })
             } else {
@@ -157,6 +161,11 @@ pub async fn execute(args: SignArgs) -> Result<()> {
             session
                 .qh_ensure_device(&team_id, &dev.name, &dev.udid)
                 .await?;
+            if let Some(other) = signer.keep_installed_keychain(&bundle, dev, &team_id).await {
+                log::warn!(
+                    "This app is on the device from another Apple ID (team {other}): it won't read what it kept in the keychain (some games then start a new game)"
+                );
+            }
         }
 
         signer
@@ -170,19 +179,11 @@ pub async fn execute(args: SignArgs) -> Result<()> {
             if args.mac {
                 plume_utils::install_app_mac(&bundle.bundle_dir()).await?;
             } else {
-                dev.install_app(bundle.bundle_dir(), |progress| async move {
-                    log::info!("Installation progress: {}%", progress);
-                })
-                .await?;
+                install(&dev, &bundle, args.update).await?;
             }
 
             #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
-            {
-                dev.install_app(bundle.bundle_dir(), |progress| async move {
-                    log::info!("Installation progress: {}%", progress);
-                })
-                .await?;
-            }
+            install(&dev, &bundle, args.update).await?;
 
             log::info!("Installation complete!");
         }
@@ -206,16 +207,29 @@ pub async fn execute(args: SignArgs) -> Result<()> {
             let archived_path = pkg.get_archive_based_on_path(&bundle.bundle_dir())?;
             tokio::fs::copy(&archived_path, &output_path).await?;
             log::info!("Saved signed package to: {}", output_path.display());
-            if std::env::var("PLUME_DELETE_AFTER_FINISHED").is_err() {
-                pkg.remove_package_stage();
-            }
         } else {
             log::info!("Signed .ipa successfully (not archived, use -o to save)");
-            if std::env::var("PLUME_DELETE_AFTER_FINISHED").is_err() {
-                pkg.remove_package_stage();
-            }
         }
     }
 
+    Ok(())
+}
+
+async fn install(dev: &plume_utils::Device, bundle: &Bundle, update: bool) -> Result<()> {
+    let progress = |progress| async move {
+        log::info!("Installation progress: {}%", progress);
+    };
+    if update {
+        dev.install_app_update(
+            bundle.bundle_dir(),
+            &get_data_path().join("updates"),
+            true,
+            None,
+            progress,
+        )
+        .await?;
+    } else {
+        dev.install_app(bundle.bundle_dir(), progress).await?;
+    }
     Ok(())
 }

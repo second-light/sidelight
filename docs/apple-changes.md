@@ -1,0 +1,305 @@
+# Coping with Apple's changes
+
+Apple changes its sign-in and developer services without notice. None of it is documented, and every sideloader's
+sign-in is worked out from Apple's own programs, so a change at Apple's end breaks sign-in until someone finds what
+changed. The original Impactor repository is archived and 2.7.3 was its last release, so no fix will come from there.
+Most of 2026's sign-in breaks were fixed by asking a different anisette server or presenting a different computer to
+Apple, which a program can try by itself. So this version carries a short list of anisette servers and Mac identities
+and moves on when Apple turns one away, keeps a local log of what Apple answered, and gives maintainers
+`plumesign check` commands that show a break before users meet it. This page also lists everything Impactor contacts.
+
+The sign-in itself, and the current-Mac identity, are described in [sign-in.md](sign-in.md).
+
+## Why a list of routes
+
+Impactor's own sign-in fixes from 2.6.1 to 2.7.3, and the two in this version:
+
+| Release | What changed at Apple's end, or a server's | Fix | Kind |
+|---|---|---|---|
+| 2.6.1 (September 2026) | the default anisette server answered with a web page instead of data | another default server | server |
+| 2.6.2, 2.6.3 (September) | Apple refused sign-ins presenting as Xcode, with a 503 web page | the identity line names `com.apple.akd` | identity |
+| 2.7.0 (October) | Apple answered -80045 to the identity Impactor sent | separate identities for the address lookup and for sign-in | identity |
+| 2.7.1 (October) | Apple refused the new sign-in identity too (503) | the identity of iTunes on Windows | identity |
+| 2.7.2 (October) | -27952 ("Update iCloud for Windows"), -80046 after the code, developer error 1100 | the default server moved to `mac-ani.jkcoxson.com`, and the Mac it reports is used | server, identity |
+| 2.7.3 (November) | Apple refused anisette header values written in lower case (403) | header letters kept as sent | headers |
+| this version | 403 on the code endpoints to the server's old Mac; 503 to any system written `macOS` | a current Mac, written `Mac OS X` | identity |
+
+All but one changed only the server asked or the identity presented. A route is that pair, and a sign-in that is refused
+through one route can try the next by itself, as long as a working one is already in the list.
+
+## Routes
+
+A route is an anisette server plus the Mac identity presented to Apple: the `X-MMe-Client-Info` line and the user
+agent that goes with it (`Route` and `Identity` in `crates/plume_core/src/routes.rs`). The built-in list:
+
+- Servers, in order: `https://mac-ani.jkcoxson.com` (the default since 2.7.2), `https://ani.sidestore.zip`,
+  `https://ani.stikstore.app`, `https://ani.npeg.us`, `https://ani.iloader.app`.
+- Identities: one, the current Mac (`CURRENT_MAC_CLIENT_INFO` and `CURRENT_MAC_USER_AGENT` in
+  `3rdparty/omnisette/src/lib.rs`).
+
+### Moving on
+
+1. `Routes::candidates` lists the active route first, then every server with every identity in order, skipping
+   repeats, at most six (`MOST`), so an outage at Apple isn't met with a burst of attempts. With the built-in lists that
+   is five routes.
+2. `AnisetteData::first_answering` takes the first candidate whose anisette server gives data. A server that doesn't
+   answer, or fails to set the computer up, is passed over and noted in the result log.
+3. The password step's first request (SRP init) goes to Apple. If Apple answers with any HTTP error status, or with
+   something that isn't its usual plist (in practice a web page), `email_pass` returns `Error::SignInRefused`, and
+   `login_with_anisette` starts the step again through the next candidate whose server answers.
+4. When no candidate is left, the user sees: "Apple refused the sign-in at its first step (HTTP 503), through every
+   anisette server and Mac identity tried. Try again later, or update Impactor."
+
+Besides an anisette server that fails, only that first request moves on. A refusal there means Apple turned the
+computer away before looking at the account, the one clear sign that another route may help. Apple's answers about the
+account (a wrong password, a locked account) are not refusals. The steps after it (codes, the app token, the developer
+service) stay on the route that signed in, because the saved sign-in belongs to the machine identity it was made
+under.
+
+### Keeping the route that worked
+
+`DeveloperSession::keep_route` makes the sign-in's route the active one, and only after the new account's app token and
+team list have loaded (`account_from_session` in `crates/plume_store/src/gsa_account.rs`, `accounts_add_from_session`
+in `store.rs`). A fallback that gets through the first step but fails later never replaces a working route. From then
+on, refreshes and every developer-service call use the active route (`AnisetteData::new`).
+
+### One machine identity per route
+
+Each route needs its own anisette state, the machine identity Apple issued to this computer through that server
+(`routes::apply`):
+
+- The original route (the first built-in server with the built-in Mac) keeps it in the data folder's `state.plist`,
+  as 2.7.3 did.
+- Every other route keeps its own in `anisette/<server>/<Mac>/state.plist` in the data folder, for example
+  `anisette/ani.sidestore.zip/MacBookPro17-1-Mac-OS-X-27-2-1-26B131/`.
+
+So trying a fallback never replaces the identity the saved sign-ins belong to, and a passing outage can't sign the user
+out.
+
+### `sign-in-routes.json`
+
+The active route and the lists live in `sign-in-routes.json` in the data folder (`~/.config/PlumeImpactor/` on macOS,
+or `$XDG_CONFIG_HOME/PlumeImpactor/`; `%APPDATA%\PlumeImpactor\` on Windows). The file is optional: missing,
+unreadable, or with an empty list, it means the built-in lists. Impactor writes it only when it keeps a new route, and
+when Reset Anisette Data runs while it exists, each time through a `.new` file that is then renamed.
+
+```json
+{
+  "active": {
+    "server": "https://ani.stikstore.app",
+    "identity": {
+      "client_info": "<MacBookPro17,1> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>",
+      "user_agent": "akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0"
+    }
+  },
+  "servers": [
+    "https://mac-ani.jkcoxson.com",
+    "https://ani.sidestore.zip",
+    "https://ani.stikstore.app",
+    "https://ani.npeg.us",
+    "https://ani.iloader.app"
+  ],
+  "identities": [
+    {
+      "client_info": "<MacBookPro17,1> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>",
+      "user_agent": "akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0"
+    }
+  ]
+}
+```
+
+A maintainer can edit it to put a proven server first, add a server, or add an identity proven with
+`plumesign check sign-in` (below), without a new build. With `"active": null` sign-ins start from the first server
+with the first identity. SideStore keeps a public list of anisette servers, `https://servers.sidestore.io/servers.json`,
+a good place to find candidates.
+
+## Reset Anisette Data
+
+The button in Settings now resets every route (`routes::reset`):
+
+1. removes `state.plist` and the whole `anisette/` folder from the data folder, so every route's machine identity goes;
+2. if `sign-in-routes.json` exists, writes the original route (the first built-in server with the built-in Mac) back in
+   as the active one, even if the file's own list has moved that server down.
+
+The next sign-in sets the computer up with Apple afresh, so Apple treats it as a new computer and asks for a code, and
+saved accounts may need to sign in again. In 2.7.3 the button removed only `state.plist`.
+
+It is the way out when Apple accepts codes but keeps asking for new ones, and the way back to the original route after a
+fallback.
+
+## The result log
+
+Every sign-in step and developer-service call adds one JSON line to `results.log` in the data folder
+(`crates/plume_core/src/results.rs`):
+
+```
+{"mac":"MacBookPro17,1 Mac OS X;27.2.1;26B131","outcome":"code needed","server":"mac-ani.jkcoxson.com","step":"password step","t":1796000000}
+{"outcome":"ok","step":"sign-in","t":1796000056}
+{"outcome":"ok","step":"listTeams","t":1796000058}
+{"outcome":"ok","step":"ios/listDevices","t":1796000060}
+```
+
+- `t`: the time, in seconds since 1970.
+- `step`: `anisette` (a route's server failing during a sign-in), `password step`, `sign-in` (the whole sign-in's
+  outcome), or a developer-service endpoint in a few words (`listTeams`, `ios/downloadTeamProvisioningProfile`,
+  `bundleIds`).
+- `server` and `mac`: the route, on `anisette` and `password step` lines. `mac` is the identity presented to Apple, not
+  the user's computer.
+- `outcome`: `ok`, `signed in`, `code needed`, `apple <code>` (Apple's error code), `apple <code> (http <status>)`
+  (developer service), `http <status>`, `refused, HTTP 503`, `code refused`, `sign-in expired`, `stopped in Impactor`
+  (cancelled by the user), `anisette server failed`, `no connection`, or `error`.
+- `by`: present only when the environment variable `IMPACTOR_RESULTS_BY` is set, so lines added by a maintainer's
+  checks (for example `IMPACTOR_RESULTS_BY=check plumesign account devices`) can be told apart from the app's own.
+
+It never holds an email, password, token, team or device ID, device name, or Apple's message text: outcomes are codes,
+and developer-service addresses are cut down to their endpoint's words, without IDs or the query. Past about 400 KB it
+keeps the last 2,000 lines. It is written only on the user's computer; Impactor never reads it back and never sends it
+anywhere. It is there so the user, or anyone the user shows it to, can see exactly what Apple answered and when.
+
+## Health checks for maintainers
+
+`plumesign`, the command-line tool, has a `check` command for spotting Apple's changes early
+(`apps/plumesign/src/commands/check.rs`). Build it with:
+
+```
+cargo build --release -p plumesign
+```
+
+Each check prints one tab-separated line per result, so it can be read by a script.
+
+### `plumesign check sign-in`
+
+Runs Apple's first password step through each route with a made-up address and a random password: no account is
+needed, and Apple's answer shows whether it lets the computer in through that route.
+
+```
+plumesign check sign-in --data /tmp/impactor-check
+```
+
+`--data` must be a folder of its own, never Impactor's data folder: the check sets up its own anisette identity there
+for each route, and writes its own `results.log`. Routes come from that folder's `sign-in-routes.json`, or the built-in
+lists when it has none. Each line reads `<server> <Mac> <verdict> <detail>`:
+
+| Verdict | Meaning |
+|---|---|
+| `accepted` | Apple answered about the made-up account (-20970, "Your account information was entered incorrectly", or -20209, locked): this route gets through |
+| `refused` | Apple turned the route away (an HTTP status or a web page): a sign-in would move on from it |
+| `server failed` | the anisette server didn't give data |
+| `apple <code>` | some other answer from Apple, worth reading |
+| `other` | anything else, with the error |
+
+To try a single route, such as a new identity before it goes into `sign-in-routes.json`, give both `--server` and
+`--mac` (the client info line and user agent joined by `||`):
+
+```
+plumesign check sign-in --data /tmp/impactor-check \
+  --server https://mac-ani.jkcoxson.com \
+  --mac '<MacBookPro17,1> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>||akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0'
+```
+
+`--email` sets the address. Without it each route gets a new made-up one, because Apple locks an address that has been
+tried about a dozen times in an hour (-20209), even one that belongs to nobody. An `@example.com` address is no help
+either: Apple answers it with -1 ("Unexpected response from IDMS Server"), which says nothing about the route.
+
+### `plumesign check routes`
+
+```
+plumesign check routes --data ~/.config/PlumeImpactor
+```
+
+Prints the routes as Impactor would read them from a data folder, without changing anything: one `active` line, then a
+`server` line for each server and a `mac` line for each identity.
+
+### `plumesign check profile`
+
+```
+plumesign check profile --team <TEAM> --udid <UDID>
+```
+
+Checks that Apple still issues a profile and the device still takes it, with the saved sign-in (the selected account
+in the data folder, which the app and `plumesign account login` share). It registers an App ID named "Impactor Watch"
+(`watch.impactor.<team>`) once per team and keeps it, asks Apple for that App ID's team provisioning profile, installs
+the profile on the device (by cable or Wi-Fi), and removes the device's older profiles for that App ID. No app, data
+or other profile on the device is touched. It prints `installed <expiry date> <n> old removed`, or
+`failed <step> <reason>` where the step is `account`, `app id`, `profile`, `device`, `install` or `tidy`. On a free
+account the App ID counts once towards Apple's limit of 10 a week. Its developer-service calls go into the app's own
+result log, so run it with `IMPACTOR_RESULTS_BY` set.
+
+### The account lists
+
+`plumesign account certificates`, `plumesign account devices` and `plumesign account app-ids` (`--team` picks a team)
+make read-only developer-service calls of the kind a refresh makes, with the saved sign-in. They show a change in the
+developer service, or a sign-in that has run out (developer error 1100), before a refresh fails.
+
+### When a check fails
+
+Run `check sign-in` to see which routes still get through. If none do, try the identity lines other maintained
+sideloaders use with `--server` and `--mac`. Once one is accepted, it can go into a user's `sign-in-routes.json` at
+once, and into `routes.rs` for the next version.
+
+## What Impactor contacts
+
+In the code, the only web clients Impactor uses are the anisette client (`3rdparty/omnisette`), Apple's sign-in and
+developer service (`plume_core::client`), the Tailscale helper's local address (`127.0.0.1` only) and Windows' Set up
+(`crates/plume_utils/src/device_service_setup.rs`). Devices are reached through `idevice`.
+
+| Who | When | What it gets |
+|---|---|---|
+| Apple's sign-in service, `gsa.apple.com` | signing in, codes, app tokens, setting up the anisette identity | the Apple ID's email and an SRP proof of the password (the password itself is never sent), the codes, the anisette data and the Mac identity |
+| Apple's developer service, `developerservices2.apple.com` | adding an account, installing, refreshing | requests about the user's own certificates, App IDs, registered devices (each device's ID) and profiles |
+| The anisette server: `mac-ani.jkcoxson.com`, or the next in the route list if it fails | signing in, and before developer-service calls when the data is over a minute old | a random identifier made on this computer, the anisette state Apple issued for it, Apple's provisioning messages during set-up, and, like any server, the computer's IP address; never the Apple ID, password, codes or tokens |
+| The user's own iPhone or iPad | installing and refreshing | the app and its profile, by cable or Wi-Fi through Apple's device service, or through Tailscale when refreshing from anywhere |
+| Tailscale's servers | only while "Refresh from anywhere" is on | the helper `impactor-tailnet` (Tailscale's own `tsnet`) joins the user's own tailnet as a device of its own and talks only to Tailscale's coordination and relay servers; log upload is left out of the build (`ts_omit_logtail` in `build.sh`) and switched off at run time ([refresh-from-anywhere.md](refresh-from-anywhere.md)) |
+| Reminders, macOS only | only when "Also remind me in the Reminders app" is ticked | reminders written to a list called "Impactor" in the Mac's Reminders; macOS's own iCloud sync carries them to the phone, and Impactor sends nothing to iCloud itself |
+| Apple's software catalogue (`swscan.apple.com`) and downloads (`swcdn.apple.com`), Windows only | only when the user presses Set up on the main page | two requests over https: the catalogue, then Apple Mobile Device Support (about 40 MB), which must be signed by Apple before it is installed ([windows-device-service.md](windows-device-service.md)) |
+| GitHub | only when the GitHub or Donate button is pressed | the page opens in the browser |
+
+Nothing else is contacted. There is no update check, no usage counting and no crash reporting. The result log and the
+route file stay in the data folder, and nothing is collected or sent anywhere else.
+
+## Limits and known issues
+
+- Only the first sign-in request moves on. A change in the code step (such as October 2026's 403 on `/auth*`), the app
+  token or the developer service still needs a new version.
+- The built-in list has one identity. When Apple refuses that identity itself, every route is refused alike, and a new
+  identity is needed in `sign-in-routes.json` or a new version. The list mainly covers servers that fail.
+- The active route is shared by every saved Apple ID. After a fallback, another account saved through the old route may
+  be asked to sign in again.
+- Once `sign-in-routes.json` exists, its lists replace the built-in ones, including those of a later version. Reset
+  Anisette Data keeps the lists; delete the file to go back to the built-in ones.
+- Developer error 1100, "Your session has expired", is not handled automatically: the user signs in again.
+- Installs and refreshes on the device are not in the result log; it covers sign-in and developer-service calls.
+- The anisette client, inherited from omnisette, does not check TLS certificates on its requests to the anisette server
+  and to Apple's provisioning addresses (`danger_accept_invalid_certs`, marked as a to-do in the code). Sign-in and
+  developer-service requests go through `plume_core::client`, which trusts Apple's root certificate
+  (`apple_root.der`).
+
+## How it was tested
+
+- Unit tests, `cargo test -p plume_core`, in `routes.rs`: `only_the_original_route_uses_the_data_folder`,
+  `reset_starts_again_from_the_original_route` (with the original server moved down the list first) and
+  `candidates_start_with_the_active_route`.
+- `plumesign check sign-in` through every built-in route, run repeatedly in December 2026. Apple accepted the routes
+  through `mac-ani.jkcoxson.com`, `ani.stikstore.app` and `ani.iloader.app` at its first step; `ani.sidestore.zip`
+  and `ani.npeg.us` answered but failed to give anisette data (`server failed`), which a sign-in passes over in the
+  same way. A second Mac, `<Mac17,5> <Mac OS X;27.2.1;26B131>`, was also accepted through the first server.
+- `plumesign check profile` on an iPad: afterwards the device held exactly one test profile, and every other profile
+  on it was still in place.
+- The result log in real installs on macOS: the developer-service calls added only endpoint words, outcomes and times.
+
+## Code map
+
+- `crates/plume_core/src/routes.rs`: `Route`, `Identity`, `Routes` (`load`, `active`, `candidates`, `remember`),
+  `apply`, `reset`, tests.
+- `crates/plume_core/src/results.rs`: `record`, `outcome`, `endpoint`.
+- `crates/plume_core/src/auth/anisette_data.rs`: `with_route`, `first_answering`, `current`.
+- `crates/plume_core/src/auth/account/login.rs`: moving on after `Error::SignInRefused`, the result-log lines for the
+  password step and the whole sign-in.
+- `crates/plume_core/src/developer/session.rs`: `keep_route`, a result-log line for every developer-service call.
+- `crates/plume_store/src/gsa_account.rs`, `crates/plume_store/src/store.rs`: where a new sign-in keeps its route.
+- `3rdparty/omnisette/src/lib.rs`, `3rdparty/omnisette/src/remote_anisette_v3.rs`: the server and identity a route
+  sets (`set_anisette_url_v3`, `set_client_identity`).
+- `apps/plumeimpactor/src/screen/settings.rs`: Reset Anisette Data.
+- `apps/plumesign/src/commands/check.rs`: `check sign-in`, `check routes`, `check profile`.
+- What Impactor contacts: `crates/plume_utils/src/device_service_setup.rs`, `apps/plumeimpactor/src/remote/tailnet.rs`,
+  `tools/impactor-tailnet/main.go`, `apps/plumeimpactor/src/reminders.rs`, `apps/plumeimpactor/src/screen/general.rs`.

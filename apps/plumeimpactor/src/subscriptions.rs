@@ -1,5 +1,5 @@
 use iced::{Subscription, window};
-use idevice::usbmuxd::{UsbmuxdConnection, UsbmuxdListenEvent};
+use idevice::usbmuxd::UsbmuxdAddr;
 use std::sync::Arc;
 use tray_icon::{TrayIconEvent, menu::MenuEvent};
 
@@ -7,7 +7,7 @@ use crate::{
     defaults::get_data_path,
     screen::{Message, general},
 };
-use plume_utils::{Bundle, Device, PlistInfoTrait};
+use plume_utils::{Bundle, Device, DeviceEvent, PlistInfoTrait};
 
 pub(crate) fn device_listener() -> Subscription<Message> {
     Subscription::run(|| {
@@ -32,38 +32,36 @@ pub(crate) fn device_listener() -> Subscription<Message> {
                                     udid: mac_udid,
                                     device_id: u32::MAX,
                                     usbmuxd_device: None,
+                                    tunnel: None,
                                     is_mac: true,
                                 }));
                             }
                         }
 
-                        let Ok(mut muxer) = UsbmuxdConnection::default().await else {
-                            return;
-                        };
-
-                        if let Ok(devices) = muxer.get_devices().await {
-                            for dev in devices {
-                                let device = Device::new(dev).await;
-                                let _ = tx.unbounded_send(Message::DeviceConnected(device));
-                            }
-                        }
-
-                        let Ok(mut stream) = muxer.listen().await else {
-                            return;
-                        };
-
-                        while let Some(event) = stream.next().await {
-                            let msg = match event {
-                                Ok(UsbmuxdListenEvent::Connected(dev)) => {
-                                    Message::DeviceConnected(Device::new(dev).await)
+                        // Followed again whenever Apple's device service stops, restarts or is replaced.
+                        plume_utils::follow_devices(
+                            UsbmuxdAddr::from_env_var().unwrap_or_default(),
+                            std::time::Duration::from_secs(2),
+                            std::time::Duration::from_secs(10),
+                            |event| {
+                                let tx = tx.clone();
+                                async move {
+                                    let msg = match event {
+                                        DeviceEvent::Attached(dev) => {
+                                            Message::DeviceConnected(Device::new(dev).await)
+                                        }
+                                        DeviceEvent::Detached(id) => {
+                                            Message::DeviceDisconnected(id)
+                                        }
+                                        DeviceEvent::Service(answering) => {
+                                            Message::DeviceServiceAnswering(answering)
+                                        }
+                                    };
+                                    tx.unbounded_send(msg).is_ok()
                                 }
-                                Ok(UsbmuxdListenEvent::Disconnected(id)) => {
-                                    Message::DeviceDisconnected(id)
-                                }
-                                Err(_) => continue,
-                            };
-                            let _ = tx.unbounded_send(msg);
-                        }
+                            },
+                        )
+                        .await;
                     });
                 });
 
@@ -367,6 +365,17 @@ pub(crate) async fn run_installation(
                 .modify_bundle(&bundle, &Some(team_id.clone()))
                 .await
                 .map_err(|e| e.to_string())?;
+            if let Some(dev) = &device {
+                if let Some(other) = signer.keep_installed_keychain(&bundle, dev, team_id).await {
+                    let message = format!(
+                        "This app is already on {} from another Apple ID (team {other}). Installing over it keeps its files, but it can't read what it kept in the keychain: some apps, games especially, then start again from nothing and can save over the earlier progress. To keep it, install with the Apple ID used before.",
+                        dev.name
+                    );
+                    if !crate::certificate_reset::request_confirmation("Installed with another Apple ID", &message) {
+                        return Err("Installation cancelled".to_string());
+                    }
+                }
+            }
             signer
                 .register_bundle(&bundle, &session, team_id, false)
                 .await
@@ -416,15 +425,28 @@ pub(crate) async fn run_installation(
                     send("Sending to device...".to_string(), 70);
 
                     let tx_clone = tx.clone();
-                    dev.install_app(&package_file.bundle_dir(), move |progress: i32| {
+                    let progress = move |progress: i32| {
                         let tx = tx_clone.clone();
                         // Some libraries expect this future to be processed.
                         // We ensure it sends and resolves immediately.
                         Box::pin(async move {
                             let _ = tx.send(("Installing...".to_string(), 70 + (progress / 5)));
                         })
-                    })
-                    .await
+                    };
+                    // A refreshable app keeps a record too, so its refreshes send only what changed.
+                    if options.update || options.refresh {
+                        let records = crate::defaults::get_update_records_path();
+                        dev.install_app_update(
+                            &package_file.bundle_dir(),
+                            &records,
+                            options.update,
+                            None,
+                            progress,
+                        )
+                        .await
+                    } else {
+                        dev.install_app(&package_file.bundle_dir(), progress).await
+                    }
                     .map_err(|e| format!("Install error: {}", e))?;
 
                     if options.app.supports_pairing_file() {
@@ -503,56 +525,48 @@ pub(crate) async fn run_installation(
             .map_err(|e| e.to_string())?;
 
         if let (Some(dev), Some(account), Some(store)) = (&device, &account, store.as_mut()) {
-            let embedded_prov_path = dest_path.join("embedded.mobileprovision");
+            if let Ok(scheduled_refresh) = crate::refresh::refresh_time(&dest_path) {
+                let refresh_app = plume_store::RefreshApp {
+                    name: package_file.get_name(),
+                    bundle_id: package_file.get_bundle_identifier(),
+                    path: dest_path.clone(),
+                    scheduled_refresh,
+                    resign_owed: false,
+                };
 
-            let provision_path = if embedded_prov_path.exists() {
-                Some(embedded_prov_path)
-            } else {
-                None
-            };
+                let mut refresh_device = store
+                    .get_refresh_device(&dev.udid)
+                    .cloned()
+                    .unwrap_or_else(|| plume_store::RefreshDevice {
+                        udid: dev.udid.clone(),
+                        name: dev.name.clone(),
+                        account: account.email().clone(),
+                        apps: Vec::new(),
+                        is_mac: dev.is_mac,
+                        remote: Default::default(),
+                    });
 
-            if let Some(prov_path) = provision_path {
-                use plume_core::MobileProvision;
+                let mut replaced = None;
+                if let Some(existing_app) = refresh_device
+                    .apps
+                    .iter_mut()
+                    .find(|a| a.bundle_id == refresh_app.bundle_id)
+                {
+                    replaced = Some(std::mem::replace(existing_app, refresh_app).path);
+                } else {
+                    refresh_device.apps.push(refresh_app);
+                }
 
-                if let Ok(provision) = MobileProvision::load_with_path(&prov_path) {
-                    let expiration_date = provision.expiration_date().clone();
-                    let scheduled_refresh = expiration_date
-                        .to_xml_format()
-                        .parse::<chrono::DateTime<chrono::Utc>>()
-                        .unwrap_or_else(|_| chrono::Utc::now() + chrono::Duration::days(4));
-                    let scheduled_refresh = scheduled_refresh - chrono::Duration::days(3);
+                store
+                    .add_or_update_refresh_device_sync(refresh_device)
+                    .map_err(|e| e.to_string())?;
+                crate::remote::setup::pair_in_background((*dev).clone());
 
-                    let refresh_app = plume_store::RefreshApp {
-                        name: package_file.get_name(),
-                        bundle_id: package_file.get_bundle_identifier(),
-                        path: dest_path.clone(),
-                        scheduled_refresh,
-                    };
-
-                    let mut refresh_device = store
-                        .get_refresh_device(&dev.udid)
-                        .cloned()
-                        .unwrap_or_else(|| plume_store::RefreshDevice {
-                            udid: dev.udid.clone(),
-                            name: dev.name.clone(),
-                            account: account.email().clone(),
-                            apps: Vec::new(),
-                            is_mac: dev.is_mac,
-                        });
-
-                    if let Some(existing_app) = refresh_device
-                        .apps
-                        .iter_mut()
-                        .find(|a| a.bundle_id == refresh_app.bundle_id)
-                    {
-                        *existing_app = refresh_app;
-                    } else {
-                        refresh_device.apps.push(refresh_app);
-                    }
-
-                    store
-                        .add_or_update_refresh_device_sync(refresh_device)
-                        .map_err(|e| e.to_string())?;
+                // The copy kept for the earlier install isn't needed any more.
+                if let Some(old) =
+                    replaced.filter(|old| *old != dest_path && old.starts_with(&path))
+                {
+                    tokio::fs::remove_dir_all(old).await.ok();
                 }
             }
         }

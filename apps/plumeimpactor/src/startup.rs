@@ -22,6 +22,12 @@ pub(crate) fn auto_start_enabled() -> bool {
 }
 
 pub(crate) fn set_auto_start_enabled(enabled: bool) -> Result<(), String> {
+    if enabled && translocated() {
+        return Err(
+            "Move Impactor into the Applications folder first, then tick Launch on Startup again."
+                .into(),
+        );
+    }
     let launcher = build_auto_launcher()?;
 
     if enabled {
@@ -31,9 +37,63 @@ pub(crate) fn set_auto_start_enabled(enabled: bool) -> Result<(), String> {
     }
 }
 
+/// Points the start-at-login entry at this copy when the copy it names is gone (moved or
+/// deleted), or, on a Mac, when this one is in an Applications folder. Any other copy (a test
+/// build) leaves it alone, as does one macOS runs from a temporary place.
+pub(crate) fn keep_auto_start_current() {
+    let (Ok(this), Some(named)) = (resolve_app_path(), entry_target()) else {
+        return;
+    };
+    let claim = named != this && (!named.exists() || in_applications(&this));
+    if claim && !translocated() && auto_start_enabled() {
+        let result = build_auto_launcher().and_then(|l| l.enable().map_err(|e| e.to_string()));
+        if let Err(e) = result {
+            log::warn!("Couldn't update the start-at-login entry: {e}");
+        }
+    }
+}
+
+/// The program the start-at-login entry runs, if there is one.
+fn entry_target() -> Option<PathBuf> {
+    #[cfg(target_os = "macos")]
+    {
+        let home = PathBuf::from(std::env::var_os("HOME")?);
+        let entry = home.join(format!("Library/LaunchAgents/{}.plist", crate::APP_NAME));
+        let entry = plist::Value::from_file(entry).ok()?;
+        let program = entry.as_dictionary()?.get("ProgramArguments")?.as_array()?.first()?;
+        Some(PathBuf::from(program.as_string()?))
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let run = windows_registry::CURRENT_USER
+            .open(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run")
+            .ok()?;
+        unquoted(&run.get_string(crate::APP_NAME).ok()?, false)
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let home = PathBuf::from(std::env::var_os("HOME")?);
+        let entry = home.join(format!(".config/autostart/{}.desktop", crate::APP_NAME));
+        let entry = std::fs::read_to_string(entry).ok()?;
+        unquoted(entry.lines().find_map(|l| l.strip_prefix("Exec="))?, true)
+    }
+}
+
+fn in_applications(path: &std::path::Path) -> bool {
+    cfg!(target_os = "macos") && path.ancestors().any(|p| p.ends_with("Applications"))
+}
+
+/// macOS runs a downloaded app from a temporary copy until it's moved (App Translocation), and
+/// an entry pointing there would break.
+fn translocated() -> bool {
+    resolve_app_path().is_ok_and(|p| p.to_string_lossy().contains("/AppTranslocation/"))
+}
+
 fn build_auto_launcher() -> Result<auto_launcher::AutoLaunch, String> {
     let app_path = resolve_app_path().map_err(|e| format!("Failed to resolve app path: {e}"))?;
     let app_path_string = app_path.to_string_lossy().to_string();
+    #[cfg(not(target_os = "macos"))] // the Mac's entry lists the program on its own
+    let app_path_string = quoted(&app_path_string, cfg!(target_os = "linux"));
 
     let mut builder = AutoLaunchBuilder::new();
     builder.set_app_name(crate::APP_NAME);
@@ -54,4 +114,60 @@ fn build_auto_launcher() -> Result<auto_launcher::AutoLaunch, String> {
 
 fn resolve_app_path() -> Result<PathBuf, std::io::Error> {
     std::env::current_exe()
+}
+
+/// Windows and Linux keep the entry as one command line, so the path goes in quotes: unquoted,
+/// Windows tries each part before a space (`C:\Program.exe` first) and Linux splits it. A Linux
+/// desktop entry also escapes \ " ` $, its backslashes doubled twice.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+fn quoted(path: &str, desktop_entry: bool) -> String {
+    if !desktop_entry {
+        return format!("\"{path}\"");
+    }
+    let path = path.replace('\\', r"\\\\").replace('"', r#"\\""#);
+    format!("\"{}\"", path.replace('`', r"\\`").replace('$', r"\\$"))
+}
+
+/// The program an entry's command line runs; an earlier version wrote it without quotes.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+fn unquoted(command: &str, desktop_entry: bool) -> Option<PathBuf> {
+    let path = command.strip_suffix(&format!(" {TRAY_ONLY_ARG}"))?;
+    let Some(path) = path.strip_prefix('"').and_then(|p| p.strip_suffix('"')) else {
+        return Some(PathBuf::from(path));
+    };
+    if !desktop_entry {
+        return Some(PathBuf::from(path));
+    }
+    let path = path.replace(r"\\$", "$").replace(r"\\`", "`").replace(r#"\\""#, "\"");
+    Some(PathBuf::from(path.replace(r"\\\\", "\\")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn entry_paths_survive_quoting() {
+        let paths = [
+            r"C:\PC Work\Impactor 2.7.3 with Update (Windows x64).exe",
+            r#"/home/a b/odd \"name\" `$x` \$ \\ end/Impactor.AppImage"#,
+        ];
+        for path in paths {
+            for desktop_entry in [false, true] {
+                if !desktop_entry && path.contains('"') {
+                    continue; // Windows paths can't hold quotes
+                }
+                let line = format!("{} {TRAY_ONLY_ARG}", quoted(path, desktop_entry));
+                assert_eq!(unquoted(&line, desktop_entry), Some(PathBuf::from(path)), "{line}");
+            }
+        }
+        let old = r"C:\old place\Impactor.exe --tray";
+        assert_eq!(unquoted(old, false), Some(PathBuf::from(r"C:\old place\Impactor.exe")));
+        assert_eq!(unquoted(r"C:\Impactor.exe", false), None);
+    }
+
+    #[test]
+    fn desktop_entry_escapes() {
+        assert_eq!(quoted(r#"/a b/$"`\"#, true), r#""/a b/\\$\\"\\`\\\\""#);
+    }
 }

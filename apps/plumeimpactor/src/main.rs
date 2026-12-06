@@ -13,6 +13,10 @@ mod defaults;
 mod macos_app;
 mod refresh;
 mod relaunch;
+#[cfg(target_os = "macos")]
+mod reminders;
+mod awake;
+mod remote;
 mod screen;
 mod startup;
 mod subscriptions;
@@ -62,6 +66,20 @@ fn main() -> iced::Result {
     {
         notify_rust::get_bundle_identifier_or_default("Impactor");
         notify_rust::set_application("dev.khcrysalis.PlumeImpactor").ok();
+    }
+
+    crate::startup::keep_auto_start_current();
+    // Work folders left by a run that was quit or crashed, now and every hour.
+    std::thread::spawn(|| loop {
+        plume_utils::remove_left_stages();
+        std::thread::sleep(std::time::Duration::from_secs(60 * 60));
+    });
+
+    // Refresh from anywhere: the Tailscale helper runs while the switch is on.
+    if plume_store::AccountStore::load_sync(&Some(defaults::get_data_path().join("accounts.json")))
+        .is_ok_and(|s| s.remote_refresh())
+    {
+        std::thread::spawn(|| remote::apply_switch(remote::Switched::AtLaunch));
     }
 
     let (_daemon_handle, connected_devices) = spawn_refresh_daemon();

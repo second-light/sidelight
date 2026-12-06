@@ -3,11 +3,7 @@ use std::path::PathBuf;
 use anyhow::{Error, Ok, Result};
 use clap::Args;
 use dialoguer::Select;
-use idevice::{
-    IdeviceService,
-    installation_proxy::InstallationProxyClient,
-    usbmuxd::{UsbmuxdAddr, UsbmuxdConnection},
-};
+use idevice::{IdeviceService, installation_proxy::InstallationProxyClient, usbmuxd::UsbmuxdAddr};
 use plume_utils::{Device, Package, get_device_for_id};
 
 #[derive(Debug, Args)]
@@ -55,6 +51,7 @@ pub async fn execute(args: DeviceArgs) -> Result<()> {
                     udid: String::new(),
                     device_id: 0,
                     usbmuxd_device: None,
+                    tunnel: None,
                     is_mac: true,
                 }
             } else {
@@ -69,12 +66,11 @@ pub async fn execute(args: DeviceArgs) -> Result<()> {
 
     if let Some(app_path) = args.install {
         let mut app_path = app_path;
+        let package; // kept until the install ends: its work folder holds the app
 
         if !app_path.is_dir() {
-            app_path = Package::new(app_path)?
-                .get_package_bundle()?
-                .bundle_dir()
-                .clone();
+            package = Package::new(app_path)?;
+            app_path = package.get_package_bundle()?.bundle_dir().clone();
         }
 
         #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
@@ -118,7 +114,10 @@ pub async fn select_device(device_udid: Option<String>) -> Result<Device> {
         return Ok(get_device_for_id(&udid).await?);
     }
 
-    let mut muxer = UsbmuxdConnection::default().await?;
+    let mut muxer = UsbmuxdAddr::from_env_var()
+        .unwrap_or_default()
+        .connect(0)
+        .await?;
     let devices = muxer.get_devices().await?;
 
     if devices.is_empty() {

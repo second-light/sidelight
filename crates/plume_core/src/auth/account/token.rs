@@ -16,14 +16,14 @@ use crate::auth::{
 
 impl Account {
     pub async fn get_app_token(&self, app_name: &str) -> Result<AppToken, Error> {
-        let spd = self.spd.as_ref().unwrap();
-        let dsid = spd.get("adsid").unwrap().as_string().unwrap();
-        let auth_token = spd.get("GsIdmsToken").unwrap().as_string().unwrap();
+        let spd = self.spd.as_ref().ok_or(Error::Parse)?;
+        let text = |key| spd.get(key).and_then(plist::Value::as_string).ok_or(Error::Parse);
+        let data = |key| spd.get(key).and_then(plist::Value::as_data).ok_or(Error::Parse);
+        let (dsid, auth_token) = (text("adsid")?, text("GsIdmsToken")?);
 
-        let valid_anisette = self.get_anisette().await;
+        let valid_anisette = self.get_anisette().await?;
 
-        let sk = spd.get("sk").unwrap().as_data().unwrap();
-        let c = spd.get("c").unwrap().as_data().unwrap();
+        let (sk, c) = (data("sk")?, data("c")?);
 
         let checksum = Self::create_checksum(&sk.to_vec(), dsid, app_name);
 
@@ -33,13 +33,11 @@ impl Account {
             HeaderValue::from_str("text/x-xml-plist").unwrap(),
         );
         gsa_headers.insert("Accept", HeaderValue::from_str("*/*").unwrap());
-        gsa_headers.insert(
-            "User-Agent",
-            HeaderValue::from_str("akd/1.0 CFNetwork/978.0.7 Darwin/18.7.0").unwrap(),
-        );
+        let value = |v: &str| HeaderValue::from_str(v).map_err(|_| Error::Parse);
+        gsa_headers.insert("User-Agent", value(&valid_anisette.user_agent)?);
         gsa_headers.insert(
             "X-MMe-Client-Info",
-            HeaderValue::from_str(&valid_anisette.get_header("x-mme-client-info")?).unwrap(),
+            value(&valid_anisette.get_header("x-mme-client-info")?)?,
         );
 
         let header = RequestHeader {
@@ -62,7 +60,6 @@ impl Account {
 
         let mut buffer = Vec::new();
         plist::to_writer_xml(&mut buffer, &packet)?;
-        let buffer = String::from_utf8(buffer).unwrap();
 
         let res = self
             .client

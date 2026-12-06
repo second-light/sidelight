@@ -2,6 +2,11 @@ use std::io;
 use winresource::WindowsResource;
 
 fn main() -> io::Result<()> {
+    // The translations (`i18n!` in main.rs) and the icon are outside this folder, so Cargo wouldn't otherwise rebuild
+    // the app when only they change.
+    println!("cargo:rerun-if-changed=../../locales");
+    println!("cargo:rerun-if-changed=../../package/windows/icon.ico");
+    println!("cargo:rerun-if-changed=build.rs");
     if std::env::var("CARGO_CFG_TARGET_FAMILY").unwrap() == "windows" {
         let mut res = WindowsResource::new();
         match std::env::var("CARGO_CFG_TARGET_ENV").unwrap().as_str() {

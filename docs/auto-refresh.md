@@ -1,0 +1,155 @@
+# Auto Refresh
+
+An app sideloaded with a free Apple ID stops opening when its provisioning profile ends, 7 days after it was signed; a paid developer team's profiles last a year. Auto Refresh renews the app before that, with nobody at the computer. Impactor 2.7.3 already had it, marked "[BETA]", but it lost track of a phone when the cable was pulled, gave no warning before an app stopped opening, gave up when the phone refused a new profile, sent the whole app again on every re-sign, and its Launch on Startup entry broke when the app was moved. This version fixes each of those, and the install option is now plain "Auto Refresh".
+
+What it does now:
+
+- Carries on over Wi-Fi when the cable is pulled, if the phone is still on the same network.
+- Warns from 2 days before an app stops opening: a notification, and the menu bar or tray entry "<app>: runs out in N days".
+- When the phone won't take a new profile, signs the app again and sends only the files that changed.
+- Never installs the kept copy over a different version of the app installed since.
+- Tries a failed refresh again after 30 minutes, then less often, up to every 6 hours.
+- After a new signing certificate, signs every app of that Apple ID again rather than sending profiles they can't use.
+- Keeps Launch on Startup pointing at the app when it is moved or replaced.
+- With "Refresh from anywhere" on, also reaches the phone when it is away from home ([refresh-from-anywhere.md](refresh-from-anywhere.md)).
+
+## Using it
+
+1. Add your Apple ID in Settings. Auto Refresh works only with Apple ID signing.
+2. Open an app file, tick "Auto Refresh" on the install page, and install it on the iPhone or iPad, by cable or over Wi-Fi. Impactor keeps a signed copy of the app for later ("Saving for refresh...").
+3. Leave Impactor running. Closing the window leaves it in the menu bar (Mac) or the system tray (Windows). To have it start with the computer, tick "Launch on Startup" in Settings; it then starts in the menu bar or tray with no window.
+4. Let the phone be reachable now and then: plugged in, or on the same Wi-Fi as the computer with Wi-Fi syncing turned on for it (Finder on a Mac; iTunes or the Apple Devices app on Windows). With [refresh from anywhere](refresh-from-anywhere.md) on, any Wi-Fi network will do.
+
+An app is renewed 3 days before its profile ends. A free account's app is therefore due 4 days after it was installed.
+
+The menu bar or tray menu has an "Auto-Refresh Apps" submenu: each phone, then each of its apps as "<app>: runs out in 5 days" (or "has run out"), each with "Refresh Now" and "Forget App". Refresh Now waits up to 60 seconds for the phone on the cable or the same Wi-Fi, then renews the app at once. Forget App stops refreshing the app and deletes its kept copy.
+
+Notifications:
+
+- "Started refreshing <app> for <phone>" and "Successfully refreshed <app> for <phone>".
+- "<app> on <phone> stops opening in 2 days. Unlock <phone> on the same Wi-Fi as this computer, or plug it in, so Impactor can refresh it." Once an app has run out: "<app> on <phone> has run out and won't open until it's refreshed."
+- "Couldn't refresh <app> on <phone>: <reason>. Trying again in 30 minutes."
+
+The warnings and failure notices are also written to the log as `Notice: ...`.
+
+## How it works
+
+### The checker
+
+`RefreshDaemon` (`apps/plumeimpactor/src/refresh.rs`) runs on a thread of its own and makes a pass every 3 minutes. Each pass reads `accounts.json` afresh and, for every app whose `scheduled_refresh` has passed:
+
+1. skips it while it waits after a failure (`retry_at`), or while the phone is busy with another refresh (`active_tasks`, one refresh per phone at a time);
+2. picks a route with `route()`: the cable or the same Wi-Fi when the phone is in the connected list, Tailscale when refresh from anywhere is on and the phone is set up for it, otherwise nothing this pass;
+3. with no route, calls `warn_if_running_out()` and moves on; otherwise calls `refresh_app()`.
+
+A phone that isn't in reach is not a failed refresh. It is tried again quietly at the next pass, so a phone that comes home for a few minutes is caught.
+
+### Two ways to renew
+
+`renewal()` decides between them:
+
+- **New profiles only** (`Renewal::Profiles`): the app is on the phone and was signed with the current certificate. Impactor asks Apple for new profiles (`register_bundle`) and hands each one to the phone's profile service, misagent (`Device::install_profile`). Nothing is reinstalled and the app's data is untouched. This is the usual case, and it takes a few seconds.
+- **Sign again** (`Renewal::Resign`): the app is gone from the phone, a new certificate was made since it was installed, or the target is a Mac (iOS apps installed on an Apple silicon Mac are always installed again). The kept copy is signed again and, on a phone, installed with `install_app_update()` (`crates/plume_utils/src/update.rs`), which sends only the files the new signature changed when this computer made the last install, and the whole app otherwise. Before signing, `Signer::keep_installed_keychain()` reads the keychain groups of the copy on the phone and signs with the same ones, so the app still finds what it kept in the keychain.
+
+Before either, `qh_ensure_device()` makes sure the phone is on the developer team, since a new profile only lists the team's devices.
+
+### When the phone refuses a new profile
+
+In 2.7.3 a refused profile ended the refresh. idevice's `MisagentClient::install` reads misagent's status as an unsigned number, and misagent reports a refusal as a negative one, so the phone's reason was lost behind "install Status is not an unsigned integer" (upstream issue #311, reported on iOS 27.2) and the refresh stopped there.
+
+`Device::install_profile()` (`crates/plume_utils/src/device.rs`) now sends misagent's `Install` message itself and reads the signed status, so a refusal reads "the device refused the new profile (misagent <code>, 0x<code>)". `update_provisioning_profiles()` returns that reason instead of failing, and `refresh_app()` then signs the kept copy again and sends the changed files. If that fails too, both reasons are shown. Errors from Apple's servers or the network while fetching profiles don't fall back: they fail the refresh and are retried later.
+
+### Never a different version
+
+Before signing an app again over a copy on the phone, `refresh_app()` compares the version on the phone (`Device::installed_version()`: `CFBundleVersion` and `CFBundleShortVersionString`, from installation_proxy) with the kept copy's (`plume_utils::app_version()`). If they differ, for example because a newer version was installed by hand since, nothing is installed and the refresh fails with "the device has 1.0 (build 7), but the copy kept for refreshing is 0.9 (build 7). Install it again with Auto Refresh ticked". Installing the new version with Auto Refresh ticked replaces the kept copy.
+
+### A new certificate
+
+When a refresh has to make a new signing certificate (the old one was revoked or reset), every app of that Apple ID, on every phone, is still signed with the old one. New profiles alone would not make them open, yet 2.7.3 sent only profiles to every app after the pass that made the certificate, and reported success. Now the pass that makes it calls `AccountStore::mark_resign_owed_sync()`, which sets `resign_owed` on each of those apps in `accounts.json`. `renewal()` takes the profiles-only route only when nothing is owed, and the mark is cleared only after a real re-sign. The mark is saved before the renewal goes on, so it survives a refresh that stops part way.
+
+A certificate reset still asks first: the question opens Impactor's window, and the checker waits for the answer.
+
+### Renewed by another computer
+
+Before a profiles-only renewal, `remote::reach::profile_end_on_phone()` reads the phone's own profiles for the app's App ID. If one already runs later than this computer's record (another computer renewed it), only the schedule moves ("was renewed on the device already ... schedule only").
+
+### Retries and notices
+
+A failed refresh is tried again after 30 minutes (`RETRY_AFTER`); each failure in a row doubles the wait, up to 6 hours (`RETRY_MAX`). A retry starts without the "Started refreshing" notification. Notices about one app (a failure, or the app running out) are shown at most once every 12 hours (`NOTICE_GAP`). Once an app is no longer due, both the wait and the notice timer are cleared, so a later failure starts afresh.
+
+`warn_if_running_out()` speaks only when the app is due, its phone hasn't been reached and 2 days or less are left. The time is given by `time_left()`: "3 days" (to the nearest day), "20 hours", "an hour" or "less than an hour". The menu's lines use the same words (`tray.rs`, `update_refresh_apps`), with `runs_out()` taken as 3 days after the app was due.
+
+### The cable and Wi-Fi
+
+usbmuxd lists a phone with Wi-Fi syncing on twice, once for the cable and once for the network, both with the same UDID. 2.7.3 kept the checker's list of phones by UDID, so the cable's disconnect removed the phone while its network entry was still listed; usbmuxd sends no new event for the network entry, so the phone stayed forgotten until it left the network or Impactor restarted.
+
+Now `Message::DeviceDisconnected` (`apps/plumeimpactor/src/screen/mod.rs`) keeps the phone in the checker's list through any entry still listed, and `Message::DeviceConnected` lets a network entry replace a cable entry only when the cable entry has gone. When both are there, the cable is used (`on_cable()`, `crates/plume_utils/src/device_watch.rs`).
+
+### Launch on Startup
+
+Launch on Startup (`apps/plumeimpactor/src/startup.rs`, through the `auto-launcher` crate) writes a LaunchAgent on the Mac (`~/Library/LaunchAgents/Impactor.plist`), a `Run` value under `HKEY_CURRENT_USER` on Windows, and an XDG autostart entry on Linux, each running Impactor with `--tray`.
+
+In 2.7.3 the entry named whichever copy of Impactor ticked the box. Moved, replaced by a copy in another folder, or ticked in a copy macOS was running from a temporary place (App Translocation, for a downloaded app not yet moved), it started nothing. Now:
+
+- At every launch, `keep_auto_start_current()` reads the program the entry names and points it at the running copy when that program is gone, or, on a Mac, when the running copy is in an Applications folder. Any other copy, such as a development build run from elsewhere, leaves the entry alone.
+- Ticking the box in a translocated copy is refused with "Move Impactor into the Applications folder first, then tick Launch on Startup again."
+- On Windows and Linux the path is written in quotes (`quoted()`). `auto-launcher` writes `<path> --tray` as it is, and a space in the path then makes Windows try each part in turn (`C:\Program.exe` first, for a path under `C:\Program Files`) and splits a Linux desktop entry. An unquoted entry written by an earlier version is still read (`unquoted()`).
+
+### What is stored
+
+Impactor's data folder is `PlumeImpactor` in `~/.config` on macOS and Linux (or in `$XDG_CONFIG_HOME` when it is set) and in `%APPDATA%` on Windows.
+
+- `accounts.json`: under `refreshes`, one `RefreshDevice` per phone (UDID, name, Apple ID, `is_mac`, its apps and, for refresh from anywhere, `remote`), each app a `RefreshApp` (`path`, `name`, `bundle_id`, `scheduled_refresh`, `resign_owed`). The new fields are optional, so files written by 2.7.3 load, and 2.7.3 can still read files written by this version.
+- `refresh_store/<name>-<uuid>.app`: the kept signed copy of each app. Installing the same app again with Auto Refresh replaces its entry and removes the old copy, only after the new list is saved and only inside `refresh_store`.
+- `updates/<udid>/<bundle id>.txt`: what the last install sent, so the next re-sign sends only what changed.
+
+A finished refresh reads `accounts.json` again and changes only its own app's schedule (`set_refresh_schedule()`), so an install or a Forget App made while it ran is kept.
+
+## Limits and known issues
+
+- The computer must be on with Impactor running, and the phone must be reachable before the app runs out: plugged in, on the same Wi-Fi, or, with [refresh from anywhere](refresh-from-anywhere.md), on any Wi-Fi with Tailscale on.
+- Refresh Now in the menu uses only the cable or the same Wi-Fi.
+- Old profiles are never removed from the phone. Each renewal adds one, so a phone renewed weekly gathers about 50 a year for each app; an iPad used for testing held 64. No failure from it has been seen.
+- Each app keeps a full signed copy in `refresh_store`.
+- The renewal tests used a paid developer team. A free Apple ID's profile has not been tested on the profiles-only route; if a phone refuses it, the fallback signs the app again with only the changed files.
+- The checker's notices and the menu's "runs out in" lines are in English only.
+
+## How it was tested
+
+### Unit tests
+
+`cargo test -p plumeimpactor -p plume_store -p plume_utils` runs, among others:
+
+- `refresh.rs`: `new_profiles_only_when_the_installed_copy_has_todays_certificate` (`renewal()`), `an_app_waiting_for_home_is_not_tried_through_tailscale` (`route()`), `reminders_are_made_only_with_the_switch_on`, `kept_awake_only_for_an_app_that_can_still_be_renewed_from_here`.
+- `startup.rs`: `entry_paths_survive_quoting` (paths with spaces, quotes, backticks and dollar signs, for Windows and Linux, and an entry written without quotes), `desktop_entry_escapes`.
+- `plume_store/src/store.rs`: `old_file_loads` (a 2.7.3 file), `older_reader_reads_new_file` (2.7.3's types reading a new file), `new_file_round_trips`, `a_new_certificate_marks_every_app_of_its_account`.
+- `plume_utils/src/update.rs`: `only_what_changed_counts_towards_the_limit`.
+
+### On a real device
+
+An iPad Air on iOS 27.2.1, on Wi-Fi only, a small test app and a paid developer team, with a test build on a Mac. An app is made due by setting its `scheduled_refresh` in `accounts.json` to a time in the past; the next pass, within 3 minutes, renews it.
+
+- **Install with Auto Refresh over Wi-Fi:** the entry saved (due a year less 3 days), the copy kept in `refresh_store`, the update record written.
+- **Profiles only:** the new profile taken over Wi-Fi in 6 s; the next renewal moved a year on.
+- **A refused profile** (the test switch below): "New profile not taken (refused for a test); signing ... again instead", the installed copy's keychain groups kept, only the changed files sent, done in 8 s. The app then opened and still found its keychain item.
+- **The version check:** with the kept copy's `CFBundleShortVersionString` changed to 0.9, the refresh stopped with "the device has 1.0 (build 1), but the copy kept for refreshing is 0.9 (build 1) ...", nothing was installed, and the notice said "Trying again in 30 minutes".
+- **Running out:** a made-up phone that never connects, its app due 2 days ago: the notice "... stops opening in 23 hours. Unlock ...".
+- **The cable in and out:** the locked iPad attached over USB twice, for under 3 s each time, while its Wi-Fi entry stayed (the case that used to drop the phone). The app, made due, was renewed at the next pass over Wi-Fi in 7 s. Attaches this short show only in usbmuxd's own log, `/usr/bin/log show --predicate 'process == "usbmuxd"'` (the full path, as zsh has a `log` builtin); polling usbmuxd's device list every 10 s missed both.
+- **Launch on Startup, Mac** (a throwaway home folder): an entry naming a copy that is gone moves to the running one; an entry naming a copy that exists is left alone by a copy elsewhere; a copy in an Applications folder takes it over; a copy in an `AppTranslocation` folder leaves it; with Launch on Startup off no entry is made.
+- **Launch on Startup, Windows** (release builds): an entry naming a copy that is gone, quoted or as an earlier version wrote it, became `"<this program>" --tray`; an entry naming another program that exists was left alone; the written value, run as a command line, started Impactor in the tray in 4 s.
+
+### Test switch
+
+In a build made with `IMPACTOR_TEST_SWITCHES` set at compile time (`IMPACTOR_TEST_SWITCHES=1 cargo build -p plumeimpactor`), running Impactor with `IMPACTOR_TEST_REFUSE_PROFILE=1` makes every profile "refused", to exercise the fallback. Release builds are made without the variable, so the switch isn't in them. A test build can be given its own data folder with `XDG_CONFIG_HOME` (macOS, Linux) or `APPDATA` (Windows).
+
+## Code map
+
+- `apps/plumeimpactor/src/refresh.rs`: the checker (`RefreshDaemon`), `refresh_app()`, `renewal()`, `route()`, retries, notices, `runs_out()`, `time_left()`.
+- `apps/plumeimpactor/src/tray.rs`: the Auto-Refresh Apps menu.
+- `apps/plumeimpactor/src/startup.rs`: Launch on Startup.
+- `apps/plumeimpactor/src/screen/mod.rs`: the checker's list of phones (`DeviceConnected`, `DeviceDisconnected`), Refresh Now, Forget App.
+- `apps/plumeimpactor/src/subscriptions.rs`: keeping the copy and the entry after an install.
+- `crates/plume_store/src/refresh.rs`, `crates/plume_store/src/store.rs`: `RefreshDevice`, `RefreshApp`, `mark_resign_owed_sync()`.
+- `crates/plume_utils/src/device.rs`: `install_profile()`, `installed_version()`, `install_app_update()`.
+- `crates/plume_utils/src/update.rs`: sending only the changed files.
+- `crates/plume_utils/src/signer.rs`: `keep_installed_keychain()`.

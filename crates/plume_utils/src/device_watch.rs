@@ -1,0 +1,544 @@
+use std::collections::BTreeSet;
+use std::future::Future;
+use std::time::Duration;
+
+use futures::StreamExt;
+use idevice::IdeviceError;
+use idevice::usbmuxd::{Connection, UsbmuxdAddr, UsbmuxdDevice, UsbmuxdListenEvent};
+
+use crate::Device;
+use tokio::time::timeout;
+
+/// A phone appearing on Apple's device service (usbmuxd), or leaving it.
+#[derive(Debug, Clone)]
+pub enum DeviceEvent {
+    Attached(UsbmuxdDevice),
+    Detached(u32),
+    /// Whether the service answers: false once when it stops or isn't there, true once when it's back.
+    Service(bool),
+}
+
+/// Reports the phones on the device service, then each one that comes or goes, until `report` returns false.
+/// When the service stops, restarts, is replaced or hangs, every phone it listed is reported gone (a new one numbers
+/// them afresh) and it's tried again every `retry`; connecting and each first answer get `setup_limit`.
+pub async fn follow_devices<F, Fut>(
+    addr: UsbmuxdAddr,
+    retry: Duration,
+    setup_limit: Duration,
+    mut report: F,
+) where
+    F: FnMut(DeviceEvent) -> Fut,
+    Fut: Future<Output = bool>,
+{
+    let mut listed = BTreeSet::new();
+    let mut answering = true;
+    loop {
+        match follow_once(&addr, setup_limit, &mut listed, &mut answering, &mut report).await {
+            End::Stop => return,
+            End::Lost(why) => {
+                if answering {
+                    log::warn!(
+                        "Apple's device service isn't answering ({why}); trying again every {} s",
+                        retry.as_secs_f32()
+                    );
+                }
+            }
+        }
+        for id in std::mem::take(&mut listed) {
+            log::debug!("Device service: phone {id} gone with the service");
+            if !report(DeviceEvent::Detached(id)).await {
+                return;
+            }
+        }
+        if std::mem::replace(&mut answering, false) && !report(DeviceEvent::Service(false)).await {
+            return;
+        }
+        tokio::time::sleep(retry).await;
+    }
+}
+
+enum End {
+    Stop,
+    Lost(String),
+}
+
+/// One connection to the service, from connecting until it ends.
+async fn follow_once<F, Fut>(
+    addr: &UsbmuxdAddr,
+    setup_limit: Duration,
+    listed: &mut BTreeSet<u32>,
+    answering: &mut bool,
+    report: &mut F,
+) -> End
+where
+    F: FnMut(DeviceEvent) -> Fut,
+    Fut: Future<Output = bool>,
+{
+    let setup = async {
+        let mut muxer = addr.connect(0).await?;
+        let devices = muxer.get_devices().await?;
+        Ok::<_, IdeviceError>((muxer, devices))
+    };
+    let (mut muxer, devices) = match timeout(setup_limit, setup).await {
+        Ok(Ok(found)) => found,
+        Ok(Err(e)) => return End::Lost(e.to_string()),
+        Err(_) => return End::Lost("no answer".into()),
+    };
+    // The list is reported only once the service agrees to tell of changes, so one that won't doesn't make the
+    // phones come and go on every try.
+    let mut events = match timeout(setup_limit, muxer.listen()).await {
+        Ok(Ok(events)) => events,
+        Ok(Err(e)) => return End::Lost(e.to_string()),
+        Err(_) => return End::Lost("no answer to Listen".into()),
+    };
+    if !*answering {
+        log::info!("Apple's device service is answering again");
+        *answering = true;
+        if !report(DeviceEvent::Service(true)).await {
+            return End::Stop;
+        }
+    }
+    for dev in devices {
+        if listed.insert(dev.device_id) && !report(attached(dev)).await {
+            return End::Stop;
+        }
+    }
+    while let Some(event) = events.next().await {
+        let event = match event {
+            // The service also announces, to a new listener, the phones it just listed.
+            Ok(UsbmuxdListenEvent::Connected(dev)) if listed.insert(dev.device_id) => attached(dev),
+            Ok(UsbmuxdListenEvent::Disconnected(id)) if listed.remove(&id) => {
+                log::debug!("Device service: phone {id} detached");
+                DeviceEvent::Detached(id)
+            }
+            Ok(_) => continue,
+            Err(e) => return End::Lost(e.to_string()),
+        };
+        if !report(event).await {
+            return End::Stop;
+        }
+    }
+    End::Lost("it closed the connection".into())
+}
+
+/// Whether a phone that has just appeared should be the one chosen in the list: it's the phone last chosen (its number
+/// changes when the service restarts or it's plugged in again) and something else is chosen, or the same phone over
+/// Wi-Fi while this entry is on the cable.
+pub fn choose_again(chosen: Option<&str>, current: Option<&Device>, new: &Device) -> bool {
+    if chosen != Some(new.udid.as_str()) {
+        return false;
+    }
+    match current {
+        Some(current) if current.udid == new.udid => !on_cable(current) && on_cable(new),
+        _ => true,
+    }
+}
+
+/// What to choose once the chosen entry has gone: the same phone's other entry (unplugged but still on Wi-Fi), else
+/// the first in the list.
+pub fn choice_after_leaving<'a>(devices: &'a [Device], gone: Option<&str>) -> Option<&'a Device> {
+    let same = devices.iter().filter(|d| Some(d.udid.as_str()) == gone);
+    same.max_by_key(|d| on_cable(d)).or(devices.first())
+}
+
+/// Whether the entry is the phone on the cable rather than over Wi-Fi.
+pub fn on_cable(device: &Device) -> bool {
+    matches!(
+        device.usbmuxd_device.as_ref().map(|d| &d.connection_type),
+        Some(Connection::Usb)
+    )
+}
+
+fn attached(dev: UsbmuxdDevice) -> DeviceEvent {
+    log::debug!(
+        "Device service: phone {} attached ({:?})",
+        dev.device_id,
+        dev.connection_type
+    );
+    DeviceEvent::Attached(dev)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+    use std::net::SocketAddr;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
+    use tokio::sync::mpsc;
+    use tokio::task::{JoinHandle, JoinSet};
+
+    const WAIT: Duration = Duration::from_secs(5);
+
+    /// A stand-in for Apple's device service listing the given phones (usbmuxd number, UDID).
+    /// Dropping it closes every connection, as stopping the service does.
+    struct FakeService(JoinHandle<()>);
+
+    impl Drop for FakeService {
+        fn drop(&mut self) {
+            self.0.abort();
+        }
+    }
+
+    #[derive(Clone, Copy, PartialEq)]
+    enum How {
+        Answering,
+        /// The first connection is held open and never answered, as by a service that has hung.
+        SilentFirst,
+        /// Lists its phones but refuses to tell of changes.
+        RefusingListen,
+    }
+
+    async fn start_service(at: SocketAddr, phones: &[(u32, &str)], how: How) -> FakeService {
+        let listener = TcpListener::bind(at).await.unwrap();
+        let phones: Vec<(u32, String)> = phones
+            .iter()
+            .map(|(id, udid)| (*id, udid.to_string()))
+            .collect();
+        FakeService(tokio::spawn(async move {
+            let mut connections = JoinSet::new();
+            for n in 0.. {
+                let (socket, _) = listener.accept().await.unwrap();
+                if how == How::SilentFirst && n == 0 {
+                    connections.spawn(async move {
+                        let _held = socket;
+                        std::future::pending::<()>().await
+                    });
+                } else {
+                    connections.spawn(serve(socket, phones.clone(), how));
+                }
+            }
+        }))
+    }
+
+    fn attached(id: u32, udid: &str) -> plist::Dictionary {
+        let mut properties = plist::Dictionary::new();
+        properties.insert("ConnectionType".into(), "USB".into());
+        properties.insert("DeviceID".into(), id.into());
+        properties.insert("SerialNumber".into(), udid.into());
+        let mut entry = plist::Dictionary::new();
+        entry.insert("MessageType".into(), "Attached".into());
+        entry.insert("DeviceID".into(), id.into());
+        entry.insert("Properties".into(), properties.into());
+        entry
+    }
+
+    async fn send(socket: &mut TcpStream, message: plist::Dictionary) {
+        let mut body = Vec::new();
+        plist::to_writer_xml(&mut body, &plist::Value::Dictionary(message)).unwrap();
+        let mut packet = Vec::new();
+        for field in [16 + body.len() as u32, 1, 8, 0] {
+            packet.extend_from_slice(&field.to_le_bytes());
+        }
+        packet.extend_from_slice(&body);
+        socket.write_all(&packet).await.unwrap();
+    }
+
+    async fn serve(mut socket: TcpStream, phones: Vec<(u32, String)>, how: How) {
+        loop {
+            let mut header = [0u8; 16];
+            if socket.read_exact(&mut header).await.is_err() {
+                return;
+            }
+            let length = u32::from_le_bytes(header[..4].try_into().unwrap()) as usize - 16;
+            let mut body = vec![0u8; length];
+            socket.read_exact(&mut body).await.unwrap();
+            let request: plist::Dictionary = plist::from_bytes(&body).unwrap();
+            match request.get("MessageType").and_then(|v| v.as_string()) {
+                Some("ListDevices") => {
+                    let list: Vec<plist::Value> = phones
+                        .iter()
+                        .map(|(id, udid)| attached(*id, udid).into())
+                        .collect();
+                    let mut answer = plist::Dictionary::new();
+                    answer.insert("DeviceList".into(), list.into());
+                    send(&mut socket, answer).await;
+                }
+                Some("Listen") => {
+                    let mut answer = plist::Dictionary::new();
+                    answer.insert("MessageType".into(), "Result".into());
+                    let refuse = how == How::RefusingListen;
+                    answer.insert("Number".into(), u64::from(refuse).into());
+                    send(&mut socket, answer).await;
+                    if refuse {
+                        continue;
+                    }
+                    // Apple's service announces the phones already there to a new listener.
+                    for (id, udid) in &phones {
+                        send(&mut socket, attached(*id, udid)).await;
+                    }
+                }
+                other => panic!("unexpected request {other:?}"),
+            }
+        }
+    }
+
+    async fn free_address() -> SocketAddr {
+        TcpListener::bind("127.0.0.1:0")
+            .await
+            .unwrap()
+            .local_addr()
+            .unwrap()
+    }
+
+    /// Follows the service at `at`, sending every event to the returned channel.
+    fn follow(at: SocketAddr) -> (mpsc::UnboundedReceiver<DeviceEvent>, JoinHandle<()>) {
+        let (tx, rx) = mpsc::unbounded_channel();
+        // The listen stream isn't Send, so it runs on this thread, as in the app.
+        let task = tokio::task::spawn_local(follow_devices(
+            UsbmuxdAddr::TcpSocket(at),
+            Duration::from_millis(50),
+            Duration::from_millis(300),
+            move |event| {
+                let open = tx.send(event).is_ok();
+                async move { open }
+            },
+        ));
+        (rx, task)
+    }
+
+    /// Applies events to `phones` (usbmuxd number to UDID) until it matches `expected`.
+    async fn wait_for(
+        events: &mut mpsc::UnboundedReceiver<DeviceEvent>,
+        phones: &mut BTreeMap<u32, String>,
+        expected: &[(u32, &str)],
+    ) {
+        let expected: BTreeMap<u32, String> = expected
+            .iter()
+            .map(|(id, udid)| (*id, udid.to_string()))
+            .collect();
+        let deadline = tokio::time::Instant::now() + WAIT;
+        while *phones != expected {
+            match tokio::time::timeout_at(deadline, events.recv()).await {
+                Ok(Some(DeviceEvent::Attached(dev))) => {
+                    phones.insert(dev.device_id, dev.udid);
+                }
+                Ok(Some(DeviceEvent::Detached(id))) => {
+                    phones.remove(&id);
+                }
+                Ok(Some(DeviceEvent::Service(_))) => {}
+                Ok(None) => panic!("stopped following with {phones:?}, expected {expected:?}"),
+                Err(_) => panic!("still {phones:?} after {WAIT:?}, expected {expected:?}"),
+            }
+        }
+    }
+
+    fn run(test: impl Future<Output = ()>) {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        tokio::task::LocalSet::new().block_on(&runtime, test);
+    }
+
+    #[test]
+    fn a_restarted_service_is_followed_again() {
+        run(async {
+            let at = free_address().await;
+            let service = start_service(at, &[(1, "PHONE-A")], How::Answering).await;
+            let (mut events, _task) = follow(at);
+            let mut phones = BTreeMap::new();
+            wait_for(&mut events, &mut phones, &[(1, "PHONE-A")]).await;
+
+            // Stopped: every phone it listed is gone.
+            drop(service);
+            wait_for(&mut events, &mut phones, &[]).await;
+
+            // Back, numbering its phones afresh.
+            let _service =
+                start_service(at, &[(7, "PHONE-A"), (8, "PHONE-B")], How::Answering).await;
+            wait_for(&mut events, &mut phones, &[(7, "PHONE-A"), (8, "PHONE-B")]).await;
+        });
+    }
+
+    /// The next report of whether the service answers, skipping phones coming and going.
+    async fn next_service_report(events: &mut mpsc::UnboundedReceiver<DeviceEvent>) -> bool {
+        loop {
+            match tokio::time::timeout(WAIT, events.recv()).await {
+                Ok(Some(DeviceEvent::Service(answering))) => return answering,
+                Ok(Some(_)) => {}
+                Ok(None) => panic!("stopped following"),
+                Err(_) => panic!("no report of the service after {WAIT:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn a_missing_service_is_reported_once_and_its_return_too() {
+        run(async {
+            let at = free_address().await;
+            let (mut events, _task) = follow(at);
+            assert!(!next_service_report(&mut events).await, "nothing there: missing");
+
+            let service = start_service(at, &[(1, "PHONE-A")], How::Answering).await;
+            assert!(next_service_report(&mut events).await, "started: answering");
+            drop(service);
+            assert!(!next_service_report(&mut events).await, "stopped: missing");
+
+            // Several failed tries in a row are one report, not one each.
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            let _service = start_service(at, &[(2, "PHONE-A")], How::Answering).await;
+            assert!(next_service_report(&mut events).await, "back: answering");
+        });
+    }
+
+    #[test]
+    fn a_service_started_later_is_found() {
+        run(async {
+            let at = free_address().await;
+            let (mut events, _task) = follow(at);
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            let _service = start_service(at, &[(3, "PHONE-A")], How::Answering).await;
+            wait_for(&mut events, &mut BTreeMap::new(), &[(3, "PHONE-A")]).await;
+        });
+    }
+
+    #[test]
+    fn a_service_that_stops_answering_is_tried_again() {
+        run(async {
+            let at = free_address().await;
+            let _service = start_service(at, &[(2, "PHONE-A")], How::SilentFirst).await;
+            let (mut events, _task) = follow(at);
+            wait_for(&mut events, &mut BTreeMap::new(), &[(2, "PHONE-A")]).await;
+        });
+    }
+
+    #[test]
+    fn following_stops_once_nobody_listens() {
+        run(async {
+            let at = free_address().await;
+            let _service = start_service(at, &[(1, "PHONE-A")], How::Answering).await;
+            let (events, task) = follow(at);
+            drop(events);
+            tokio::time::timeout(WAIT, task)
+                .await
+                .expect("still following with nobody listening")
+                .unwrap();
+        });
+    }
+
+    #[test]
+    fn a_service_refusing_to_tell_of_changes_shows_no_phones() {
+        run(async {
+            let at = free_address().await;
+            let _service = start_service(at, &[(1, "PHONE-A")], How::RefusingListen).await;
+            let (mut events, _task) = follow(at);
+            // Several tries' worth: no phone is reported, so none comes and goes every try; the service counts as
+            // not answering, once.
+            let mut got = Vec::new();
+            let until = tokio::time::Instant::now() + Duration::from_millis(400);
+            while let Ok(Some(event)) = tokio::time::timeout_at(until, events.recv()).await {
+                got.push(format!("{event:?}"));
+            }
+            assert_eq!(got, ["Service(false)"]);
+        });
+    }
+
+    #[test]
+    fn following_stops_when_nobody_listens_as_the_service_goes() {
+        run(async {
+            let at = free_address().await;
+            let service = start_service(at, &[(1, "PHONE-A")], How::Answering).await;
+            let (mut events, task) = follow(at);
+            wait_for(&mut events, &mut BTreeMap::new(), &[(1, "PHONE-A")]).await;
+            drop(events);
+            drop(service);
+            tokio::time::timeout(WAIT, task)
+                .await
+                .expect("still following with nobody listening")
+                .unwrap();
+        });
+    }
+
+    #[test]
+    fn a_phone_that_never_answers_its_name_does_not_hold_up_the_list() {
+        run(async {
+            let at = free_address().await;
+            let _service = start_service(at, &[], How::SilentFirst).await;
+            let dev = UsbmuxdDevice {
+                connection_type: Connection::Usb,
+                udid: "PHONE-A".into(),
+                device_id: 1,
+            };
+            let name = tokio::time::timeout(
+                WAIT,
+                crate::device::name_of(
+                    &dev,
+                    UsbmuxdAddr::TcpSocket(at),
+                    Duration::from_millis(300),
+                ),
+            )
+            .await
+            .expect("waited for ever for the name");
+            assert_eq!(name, "");
+        });
+    }
+
+    fn phone(id: u32, udid: &str, cable: bool) -> Device {
+        let connection_type = if cable {
+            Connection::Usb
+        } else {
+            Connection::Network([192, 168, 1, 9].into())
+        };
+        Device {
+            name: udid.into(),
+            udid: udid.into(),
+            device_id: id,
+            usbmuxd_device: Some(UsbmuxdDevice {
+                connection_type,
+                udid: udid.into(),
+                device_id: id,
+            }),
+            tunnel: None,
+            is_mac: false,
+        }
+    }
+
+    fn this_mac() -> Device {
+        Device {
+            name: "This Mac".into(),
+            udid: "MAC".into(),
+            device_id: u32::MAX,
+            usbmuxd_device: None,
+            tunnel: None,
+            is_mac: true,
+        }
+    }
+
+    #[test]
+    fn the_chosen_phone_is_chosen_again_when_it_returns() {
+        let (ipad, iphone, mac) = (phone(7, "IPAD", true), phone(8, "IPHONE", true), this_mac());
+        // The iPad was chosen; while it was gone the Mac, another phone or nothing stood in.
+        assert!(choose_again(Some("IPAD"), Some(&mac), &ipad));
+        assert!(choose_again(Some("IPAD"), Some(&iphone), &ipad));
+        assert!(choose_again(Some("IPAD"), None, &ipad));
+        // Another phone coming back doesn't take over.
+        assert!(!choose_again(Some("IPAD"), Some(&mac), &iphone));
+        assert!(!choose_again(None, Some(&mac), &ipad));
+        // Already chosen: its cable entry takes over from its Wi-Fi one, never the other way round.
+        let ipad_wifi = phone(9, "IPAD", false);
+        assert!(choose_again(Some("IPAD"), Some(&ipad_wifi), &ipad));
+        assert!(!choose_again(Some("IPAD"), Some(&ipad), &ipad_wifi));
+    }
+
+    #[test]
+    fn the_chosen_phone_stays_chosen_on_wifi_when_unplugged() {
+        let (iphone, ipad_wifi, mac) = (
+            phone(8, "IPHONE", true),
+            phone(9, "IPAD", false),
+            this_mac(),
+        );
+        let left = [mac.clone(), iphone.clone(), ipad_wifi];
+        assert_eq!(
+            choice_after_leaving(&left, Some("IPAD")).map(|d| d.device_id),
+            Some(9)
+        );
+        // Gone altogether: the first device stands in, as before.
+        let left = [mac, iphone];
+        assert_eq!(
+            choice_after_leaving(&left, Some("IPAD")).map(|d| d.device_id),
+            Some(u32::MAX)
+        );
+        assert!(choice_after_leaving(&[], Some("IPAD")).is_none());
+    }
+}

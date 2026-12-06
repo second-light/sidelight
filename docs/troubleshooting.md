@@ -1,0 +1,380 @@
+# Troubleshooting
+
+Problems that can come up with this version of Impactor, grouped by area. Each entry gives what appears on screen
+(the exact message where there is one), the cause, what to do, and whether this version already deals with it. The
+feature documents linked from each entry explain the fixes in depth.
+
+## Getting more detail
+- Impactor writes its log to standard error, at the level set by `RUST_LOG`. Quit Impactor from the menu bar or tray
+  first (only one copy runs at a time), then start it from a terminal:
+
+  ```sh
+  # macOS
+  RUST_LOG=info /Applications/Impactor.app/Contents/MacOS/Impactor
+  ```
+
+  ```bat
+  :: Windows (cmd). Release builds have no console window, so send the log to a file.
+  set RUST_LOG=info
+  "C:\Program Files\PlumeImpactor\plumeimpactor.exe" 2> "%USERPROFILE%\Desktop\impactor.log"
+  ```
+
+  `RUST_LOG=plume_utils=debug` adds each phone attaching to and leaving Apple's device service.
+- Impactor's data folder is `%APPDATA%\PlumeImpactor` on Windows, and `~/.config/PlumeImpactor` on macOS and Linux
+  (`$XDG_CONFIG_HOME/PlumeImpactor` when that is set).
+  `results.log` there records Apple's answer to every sign-in and developer-service call, as codes only, never an
+  email, password or token ([apple-changes.md](apple-changes.md)).
+
+## Finding the phone
+
+### The device list says "No Device" on Windows, whatever is plugged in
+- Cause: Windows has no Apple device service. It comes only with Apple's software: iTunes from Apple's website
+  installs Apple Mobile Device Support; the Microsoft Store iTunes runs its own copy only from when iTunes is opened.
+- What to do: press "Set up" on the line "This PC needs Apple's device service." on the main page, and choose Yes when
+  Windows asks. To check the service by hand, in PowerShell: `Get-Service -Name "Apple Mobile Device Service"`.
+- This version: handled. Set up downloads Apple Mobile Device Support from Apple, checks Apple's signature and installs
+  it, with no iTunes ([windows-device-service.md](windows-device-service.md)).
+
+### Phones vanished on Windows after iTunes was opened, and only came back when Impactor was restarted
+- Cause: Impactor 2.7.3 connected to Apple's device service once, at start-up. Opening iTunes can replace iTunes from
+  Apple's website with the Microsoft Store version, which removes Apple Mobile Device Support; any stop, restart or
+  replacement of the service left Impactor's list empty for good.
+- This version: fixed. Impactor follows the service, lists the phones again within about 2 seconds of the service starting,
+  and chooses the same phone again ([windows-device-service.md](windows-device-service.md)).
+
+### "Apple's device service hasn't started." after Set up
+- Cause: Apple Mobile Device Support is installed but its service hasn't answered for 30 seconds. Windows Installer
+  sometimes wants a restart before the service runs.
+- What to do: restart the PC, then plug in the phone. Pressing "Set up" again leads to the same line, since the
+  package is already installed.
+
+### "Apple's device service couldn't be set up."
+The line under it says why:
+
+| Line | What to do |
+|---|---|
+| Apple's list of downloads didn't include it. Try again later. | Try again later. If it persists, install iTunes from Apple's website, which includes Apple Mobile Device Support. |
+| The download from Apple didn't finish. Check your internet. | Check the connection, then press "Try again". |
+| Impactor couldn't save the download. Check there's free space. | Free some space on the drive that holds the temp folder, then "Try again". |
+| The download wasn't signed by Apple, so it wasn't used. | Something changed the file on the way (a proxy or security software). The file is never installed. Try again on another network. |
+| Windows wasn't allowed to make the change. | Press "Try again" and choose Yes when Windows asks. On a managed PC, an administrator has to allow it. |
+| Another installation is under way. Try again once it ends. | Wait for the other installer (often Windows Update) to finish. |
+| Apple's installer stopped with code *N*. | Windows Installer's own log is kept at `%TEMP%\Impactor device service install.log`. |
+
+### Set up isn't offered on Windows on ARM or 32-bit Windows
+- Cause: Apple's package carries an x64 USB driver only, and Apple's catalogue lists no ARM package.
+- What to do: Impactor can't set the service up on these PCs; it has to come from Apple's own software. That route
+  hasn't been tried on them.
+
+### No phone on Linux
+- Cause: Linux has no Apple service; Impactor talks to the open-source `usbmuxd` daemon instead.
+- What to do: install `usbmuxd` from the distribution's packages and make sure it is running.
+
+### The phone flashes on the cable and never appears
+- Cause: the cable or port. A phone that keeps connecting and disconnecting is on a cable that doesn't carry power or
+  data properly.
+- What to do: try another cable, ideally Apple's, plugged straight into the computer rather than through a hub.
+
+### The phone shows on the cable but never over Wi-Fi
+- Cause: Apple's device service lists a phone over Wi-Fi only when Wi-Fi syncing is on for it and it is on the same
+  network as the computer.
+- What to do: turn on Wi-Fi syncing once, with the phone on the cable: in Finder on a Mac ("Show this iPhone when on
+  Wi-Fi") or in iTunes on Windows ("Sync with this iPhone over Wi-Fi"). The phone keeps the setting. A phone on Wi-Fi
+  is listed as `[WiFi]`, on the cable as `[USB]`; a phone that is both is listed twice.
+
+### A phone is listed with no name
+- Cause: the phone didn't say its name within 10 seconds of attaching.
+- What to do: unplug it and plug it in again, unlocked.
+- This version: Impactor 2.7.3 waited for ever here, and every phone after it waited too; now the list carries on
+  without the name ([windows-device-service.md](windows-device-service.md)).
+
+## Trust and pairing
+
+### "Trust This Computer?" on the phone
+- Cause: the phone hasn't been paired with this computer's device service. Installs, Trust Device and refresh from
+  anywhere all need the pairing.
+- What to do: unlock the phone, tap Trust and enter the passcode. If Impactor says "device is locked", unlock the phone
+  and try again; if it says "pairing trust dialog pending", answer the box on the phone first, then try again.
+
+### "missing PairRecordData in pair record response" (Windows)
+- Seen as: an install fails with "unexpected response from device: missing PairRecordData in pair record response".
+- Cause: the phone has never been paired with this PC's Apple device service, so there is no pairing record (Windows
+  keeps them in `C:\ProgramData\Apple\Lockdown`). Common after the device service was reinstalled or replaced.
+- What to do: plug the phone in, unlock it, open Utilities and press "Trust Device", then tap Trust on the phone and
+  enter the passcode. Impactor says "Device paired successfully!" and installs work again.
+- This version: Trust Device pairs first time with the service Set up installs. Impactor doesn't yet offer Trust Device
+  by itself when an install fails this way.
+
+### "user denied pairing trust", with no box on the phone
+- Cause: this is the phone's own answer, not Impactor's. iOS gives it at once, without showing a box, when pairing was
+  already refused on the current cable connection: "Don't Trust" was tapped, or a box another program raised was
+  dismissed.
+- What to do: unplug the phone, plug it in again, unlock it, press "Trust Device" straight away and tap Trust.
+- This version: the message isn't yet explained in plain words in the app.
+
+### "device does not have pairing file"
+- Cause: the phone no longer trusts this computer, for example after its trust settings were reset (Settings,
+  General, Transfer or Reset iPhone, Reset, Reset Location & Privacy).
+- What to do: press "Trust Device" in Utilities and tap Trust on the phone.
+
+## Signing in to Apple
+
+### The verification code never arrives, or the code box keeps coming back
+- Cause: the anisette server Impactor 2.7.3 used presented every computer as a Mac on macOS 10.12.6. Apple refuses
+  that identity on the calls that send and check codes, so codes never came, and accounts that only get codes by text
+  message couldn't sign in. First reported as issue 305 on the original project.
+- This version: fixed. Impactor presents a current Mac, and keeps a list of anisette servers to move on to if one is
+  refused ([sign-in.md](sign-in.md), [apple-changes.md](apple-changes.md)).
+- If a code still doesn't appear: on an iPhone, iPad or Mac signed in to the same Apple Account, open Settings, your
+  name, Sign-In & Security, and choose Get Verification Code, then type that code into Impactor's code box. "Send via
+  SMS" under "Didn't get a code?" asks for a text instead. Stop after two or three failed rounds: Apple then limits the
+  account for some hours.
+
+### Other code problems fixed in this version
+These all came from the sign-in in 2.7.3 and are fixed here ([sign-in.md](sign-in.md)):
+- "Verifying..." for ever after a wrong, mistyped or expired code, with "Send via SMS" doing nothing. A refused code now
+  asks again, with Apple's reason in red.
+- "Failed to send SMS 2FA" although the text arrived. Apple often answers a sent text with HTTP 412; that now counts as
+  sent.
+- "Too many verification codes have been sent" ending the sign-in. Apple means the last code sent is still good; the
+  code box now asks for it.
+- A code typed as shown on the phone ("123 456") refused because of the space.
+- No "Send via SMS" buttons when one of the account's phone numbers lacked a field.
+- "Incorrect password" with the right password, on accounts where Apple asks for its `s2k_fo` password scheme.
+- Impactor quitting without a word during sign-in, or "Logging in..." for ever when the anisette server hung.
+
+### "Apple accepted the code but keeps asking for a new one, so it isn't recognising this computer."
+- Cause: Apple takes the code but doesn't recognise the computer's identity (its anisette data).
+- What to do: as the message says, press "Reset Anisette Data" in Settings, then sign in again.
+
+### "The sign-in has expired. Sign in again for a new code."
+- Cause: the sign-in waited too long on the code screen, and Apple's session for it ran out (Apple answered the code
+  check with 401 or 403).
+- What to do: start the sign-in again from the email screen; a new code is sent.
+
+### "Apple refused the sign-in at its first step (...), through every anisette server and Mac identity tried."
+- Cause: Apple turned the computer away before the password step on every route Impactor knows. Usually a change on
+  Apple's side, or every anisette server down at once.
+- What to do: try again later, and check for a newer Impactor ([apple-changes.md](apple-changes.md)).
+
+### "Authentication SRP error -20209 ... This Apple Account has been locked for security reasons"
+- Cause: Apple locks an account after too many sign-in attempts in a short time (for example, a dozen within an hour).
+- What to do: stop trying. Unlock the account through Apple at iforgot.apple.com, then sign in once.
+
+## Installing
+
+### "Developer API error 1100 ... Your session has expired. Please log in."
+- Cause: the sign-in Impactor keeps for the Apple ID has run out at Apple. Impactor keeps a token, not the password,
+  so it can't sign in again by itself. Auto Refresh uses the same token and fails the same way until it is renewed.
+- What to do: in Settings, press "Add Account" and sign in with the same Apple ID. The new sign-in replaces the old
+  one. If the Apple ID belongs to more than one team, choose the team again. Then install again.
+
+### "Certificate reset required": "Impactor needs to reset your certificate. This breaks existing SideStore and AltStore installs."
+- Cause: Impactor needs a new development certificate (for example on a new computer), and the team already has as
+  many as Apple allows.
+- What to do: Continue lets Impactor revoke one of the team's existing certificates. Apps another tool, such as
+  SideStore or AltStore, signed with that certificate stop working; Cancel stops the install.
+- This version: after a new certificate, Auto Refresh signs every app of that Apple ID again in full, rather than
+  sending only new profiles to apps still signed with the old certificate (which reported "Successfully refreshed"
+  while the app still wouldn't open) ([auto-refresh.md](auto-refresh.md)). Refreshes wait while the question is open.
+
+### Limits of a free Apple ID
+Apple doesn't publish these numbers; they are what sideloading tools consistently report:
+- An app signed with a free Apple ID stops opening 7 days after it was signed. A paid developer team's apps last a
+  year. Auto Refresh renews them before then ([auto-refresh.md](auto-refresh.md)).
+- At most 3 sideloaded apps at once on each device. The phone refuses a fourth.
+- At most 10 App IDs in 7 days. Every new app takes one, and every app extension inside it (widgets, share
+  extensions) another. Ticking "Only Register Main Bundle" registers only the app itself; its extensions may then not
+  work. Installing the same app again reuses its App ID.
+
+### "Installed with another Apple ID"
+- Cause: the copy already on the phone was signed with a different Apple ID (another team). Installing over it keeps
+  its files, but the new copy can't read what the old one kept in the keychain, so some apps start afresh, and a game
+  may save its new start over the old progress.
+- What to do: to keep the data, choose Cancel and install with the Apple ID used before.
+- This version: new. With the same Apple ID, Impactor signs the new copy with the old copy's keychain groups, so an
+  app first installed by another tool keeps its keychain items ([keychain.md](keychain.md)).
+
+### An app appears twice, or starts afresh, after switching sideloading tool or Apple ID
+- Cause: Impactor gives each app a bundle ID of its own: the app's own plus `.` and the signing team's ID (for example
+  `com.example.app.ABCDE12345`). iOS keeps each app's data under its bundle ID, so a different Apple ID, or a tool that
+  picks IDs differently, makes a second app with empty data beside the first.
+- What to do: the old app still has its data unless it was deleted. To keep using it, sign it again with the same tool
+  and Apple ID as before. Stick to one tool and one Apple ID per app.
+
+### A large app fails part way over Wi-Fi ("AFC_E_MUX_ERROR")
+- Cause: a transfer of several gigabytes over Wi-Fi can drop.
+- What to do: install large apps over the cable, choosing the `[USB]` entry in the device list. A refresh sends a few
+  kilobytes (a new profile), or, when the app has to be signed again, its changed files (the program, `Info.plist`,
+  the signature and the profile), so Wi-Fi is usually fine for that.
+
+### An install over an app already on the phone fails for lack of space
+- Cause: a full install over an installed app needs about twice the app's size free on the phone while it runs.
+- What to do: free space on the phone. When the app was last installed from this computer, ticking "This is an
+  update" sends only the files that changed and the phone builds the new copy from the installed one
+  ([fast-update.md](fast-update.md)).
+
+### "This is an update" sent the whole app
+- Cause: expected the first time, and whenever the copy on the phone doesn't match what this computer last sent
+  (installed another way or from another computer, or reinstalled). Impactor then falls back to a full install by
+  itself and remembers it for next time ([fast-update.md](fast-update.md)).
+
+### plumesign: "Device ID ... not found" with `--udid`
+- Cause: `--udid` takes the device service's number for the phone, not its UDID, as in 2.7.3. The hint "specify a UDID
+  with --device-udid" names an option that doesn't exist.
+- What to do: leave `--udid` out and choose the phone from the list plumesign shows.
+
+## Opening the app on the phone
+
+### "Untrusted Developer"
+- Cause: the phone hasn't yet been told to trust apps signed by this Apple ID.
+- What to do: on the phone, open Settings, General, VPN & Device Management, choose the Apple ID under Developer App,
+  and tap Trust. The phone needs an internet connection for this.
+
+### "Developer Mode Required"
+- Cause: iOS 16 and later open apps signed for development only with Developer Mode on.
+- What to do: Settings, Privacy & Security, Developer Mode (it appears once such an app is installed): turn it on,
+  let the phone restart, and confirm.
+
+### The app opened before but now closes at once
+- Cause: its profile has run out (7 days with a free Apple ID, a year with a paid team).
+- What to do: install it again with the same Apple ID; its data is kept. To stop it happening, tick "Auto Refresh"
+  when installing ([auto-refresh.md](auto-refresh.md)).
+
+## Auto Refresh
+Auto Refresh needs Impactor running (closing the window leaves it in the menu bar or tray; "Launch on Startup" in
+Settings starts it with the computer), the computer on and awake, and the phone reachable: plugged in, unlocked on the
+same Wi-Fi, or, with refresh from anywhere, on any Wi-Fi with Tailscale on. An app is due 3 days before its profile
+ends, and Impactor checks every 3 minutes ([auto-refresh.md](auto-refresh.md)).
+
+### "*App* on *device* stops opening in *N* days." or "... has run out and won't open until it's refreshed."
+- Cause: the app is due and its phone hasn't been reachable. The notification comes from 2 days before the app stops
+  opening, at most every 12 hours; the tray menu shows "*app*: runs out in *N* days".
+- What to do: as the notification says: unlock the phone on the same Wi-Fi as the computer, or plug it in. With
+  refresh from anywhere on: join any Wi-Fi with Tailscale on, or plug it in.
+
+### "Couldn't refresh *app* on *device*: *reason*. Trying again in 30 minutes."
+- Cause: the refresh failed for the reason given. Impactor tries again after 30 minutes, then waits twice as long each
+  time, up to 6 hours, notifying at most once every 12 hours for each app.
+- What to do: deal with the reason if it is one of the messages in this document (an expired sign-in, for example);
+  otherwise the retries usually get through.
+
+### "the device has *version*, but the copy kept for refreshing is *version*. Install it again with Auto Refresh ticked"
+- Cause: the app on the phone has been updated since Impactor kept its copy for refreshing. Impactor never puts a
+  different version over the one on the phone.
+- What to do: install the new version with "Auto Refresh" ticked.
+
+### "install Status is not an unsigned integer" during a refresh (2.7.3)
+- Cause: the phone refused the new profile, and 2.7.3 lost the phone's reason and gave up.
+- This version: fixed. It reports "the device refused the new profile (misagent *code*, ...)" and signs the app again
+  instead, sending only the changed files ([auto-refresh.md](auto-refresh.md)).
+
+### Refreshes stopped after the cable was unplugged, though the phone was still on Wi-Fi
+- This version: fixed. Unplugging a phone that is also listed over Wi-Fi keeps it in Auto Refresh's list, and the
+  cable entry is used again when it is plugged back in ([auto-refresh.md](auto-refresh.md)).
+
+### "Launch on Startup" doesn't start Impactor, or is refused
+- Cause: the start-up entry named wherever Impactor was when the box was ticked; a moved or replaced copy started
+  nothing. On macOS a downloaded app run from where it was downloaded runs from a temporary place.
+- What to do: on macOS, if Impactor says "Move Impactor into the Applications folder first, then tick Launch on
+  Startup again.", do that.
+- This version: the entry follows the app when it is moved (into Applications on macOS, anywhere on Windows), and on
+  Windows it is written in quotes, so a path with spaces is read as one ([auto-refresh.md](auto-refresh.md)).
+
+## Refresh from anywhere
+Refresh from anywhere renews apps on a phone away from home through Tailscale ([refresh-from-anywhere.md](refresh-from-anywhere.md)).
+The phone needs the Tailscale app, switched on, and any Wi-Fi network: iOS opens the ports Impactor uses only on
+Wi-Fi, never on mobile data alone. Another phone's Personal Hotspot counts as Wi-Fi.
+
+### "Not working" under Tailscale in Settings, with "Impactor's Tailscale helper isn't running"
+- Cause: Impactor can't find or start its Tailscale helper, `impactor-tailnet`, which must sit beside Impactor's own
+  program. Linux builds have none.
+- What to do: on Windows, use the installer, or unpack the whole portable zip and keep `impactor-tailnet.exe` beside
+  `Impactor.exe`. A self-built portable copy works with `impactor-tailnet.exe` in the same folder. A helper that dies or stops answering is started again by itself, at most every 20 seconds, so a passing
+  "Not working" clears on its own.
+
+### "Can't reach it right now"
+- Cause: the phone isn't on Wi-Fi (mobile data alone), Tailscale is off on it, it is switched off, or another VPN is
+  on in its place. A locked phone on a Personal Hotspot also drops off the hotspot within about a minute.
+- What to do: join any Wi-Fi and switch Tailscale on, then press "Check now" in Settings. Otherwise Impactor keeps
+  trying, and warns 2 days before the app stops opening.
+- Right after Impactor opens, it waits up to 15 seconds for Tailscale to connect before it calls a phone unreachable.
+
+### "Not found on your Tailscale"
+- Cause: the phone isn't on the same Tailscale account as the computer, or is there under a name Impactor didn't
+  match.
+- What to do: sign in to the Tailscale app on the phone with the same account as the computer. If it is there under
+  another name, type its Tailscale name into the box under it and press "Save", or pick it from "Is it one of these?".
+
+### "Plug it in once to set it up"
+- Cause: the phone has no remote pairing yet, or refused the one Impactor had (after its trust settings were reset,
+  for example). The notification says "Plug *phone* into this computer once, so Impactor can refresh it from anywhere
+  again."
+- What to do: plug the phone into the computer once, unlocked, and tap Trust.
+
+### "Unlock it and tap Trust"
+- Cause: Impactor is pairing the phone for refresh from anywhere and the phone is waiting for Trust. The notification
+  says "Unlock *phone* and tap Trust to finish setting up refresh from anywhere."
+- What to do: unlock the phone, tap Trust and enter the passcode. If no box appears, unplug the phone and plug it in
+  again. The line clears once the pairing ends, whether or not it was made.
+
+### "*App* needs a full install: plug *phone* in or bring it home."
+- Cause: a refresh that has to send more than 100 MB of changed files through a Tailscale relay (1 GB over a direct
+  connection) is too slow that way. The app waits until the phone is on the cable or the same Wi-Fi, without trying
+  again every 3 minutes.
+- What to do: as the notification says.
+
+### "Sign in to Tailscale again: this computer's sign-in runs out on *day*" or "Open the Tailscale app on *phone* to keep it signed in (it runs out on *day*)"
+- Cause: Tailscale's sign-ins run out after a while, the computer's and the phone's separately.
+- What to do: press "Sign in again" in Settings for the computer; open the Tailscale app on the phone for the phone.
+
+### After "Sign out", the computer is still listed on the Tailscale account
+- Cause: Tailscale gives a program no way to remove its own entry. The old entry shows as offline, and the next
+  sign-in adds a new one with "-1" after its name. Nothing uses the old one.
+- What to do: remove old entries on the Machines page of the Tailscale account, if wanted.
+
+### Reminders (macOS)
+- "Reminders on this Mac aren't in iCloud, so they won't reach your phone": turn on Reminders in the Mac's iCloud
+  settings, so the reminders reach the phone.
+- "Impactor can't reach Reminders any more, so the reminders on your phone won't move. Allow it again in System
+  Settings, Privacy & Security, Reminders.": as it says.
+- A copy built with an ad hoc signature is a new app to macOS after every build, so macOS asks for Reminders access
+  again each time ([BUILDING.md](../BUILDING.md)).
+
+## Disk space
+
+### Gigabytes of folders named `plume_*` in the temp folder
+- Seen as: folders such as `plume_stage_<ID>` in `%TEMP%` on Windows or `$TMPDIR` on macOS, 12 GB or more each after
+  installing a large app.
+- Cause: Impactor 2.7.3 removed each work folder at one point only, so an error, a quit, a tweak or an install to the
+  Mac left it behind.
+- This version: fixed. Every work folder goes when its job ends, however it ends, and folders left by a crash or by an
+  older version are removed at start-up and every hour after ([work-folders.md](work-folders.md)).
+
+## Known gaps
+
+### Not fixed yet
+- Impactor doesn't offer Trust Device by itself when an install fails with "missing PairRecordData", and doesn't
+  explain "user denied pairing trust" in plain words.
+- plumesign's `--udid` takes the device service's number, not a UDID (see above).
+- Old profiles are never removed from the phone: each renewal adds one and removes none. A phone refreshed weekly
+  gathers about 50 a year for each app. No failure from it has been seen.
+- A remote pairing the phone refuses once is moved to the Bin (the Recycle Bin on Windows), so even a passing
+  refusal costs one plug-in on the cable.
+- Refresh from anywhere isn't packaged for Linux, though Settings shows its switch there.
+- Most of Auto Refresh's notifications are in English, whatever the language setting.
+- A phone unplugged in the instant Impactor connects to Apple's device service can stay listed until the service
+  restarts.
+- Signing in with the local anisette provider, which runs only when Apple's Android library has been put in the data
+  folder by hand, can still stop Impactor on an unexpected answer from Apple.
+
+### Not yet proven
+- Auto Refresh and refresh from anywhere have been tested with a paid developer team's profiles only, not with a free
+  Apple ID's 7-day profiles.
+- The "install Status is not an unsigned integer" refusal reported on iOS 27.2 hasn't been reproduced, so the new
+  handling of it is tested only with a refusal made up for the test.
+- The "Installed with another Apple ID" question hasn't been tried on a device, which needs a second team; it uses the
+  same lookup as the same-team case, which has been.
+- Refresh from anywhere with another VPN on the phone.
+- Set up beside Apple's "Apple Devices" app from the Microsoft Store, and Windows' prompt arriving while Impactor isn't
+  the window in front. Set up has been tested on Windows 11 (x64) only.

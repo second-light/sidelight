@@ -1,35 +1,25 @@
-use std::{
-    env,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 use plume_core::MachO;
-use uuid::Uuid;
 
-use crate::{Bundle, Error, PlistInfoTrait, copy_dir_recursively};
+use crate::{Bundle, Error, PlistInfoTrait, copy_dir_recursively, stage::Stage};
 
 const ELLEKIT_BYTES: &[u8] = include_bytes!("./ellekit.deb");
 
 pub struct Tweak {
     path: PathBuf,
     app_bundle: PathBuf,
-    stage_dir: PathBuf,
+    stage: Stage,
 }
 
 impl Tweak {
     pub async fn install_ellekit(app_bundle: &Bundle) -> Result<(), Error> {
-        let stage_dir = env::temp_dir().join(format!("plume_ellekit_{}", Uuid::new_v4()));
-        tokio::fs::create_dir_all(&stage_dir).await?;
+        let stage = Stage::new("ellekit")?;
 
-        let deb_path = stage_dir.join("ellekit.deb");
+        let deb_path = stage.path().join("ellekit.deb");
         tokio::fs::write(&deb_path, ELLEKIT_BYTES).await?;
 
-        let tweak = Tweak::new(&deb_path, app_bundle).await?;
-        tweak.install_deb().await?;
-
-        tokio::fs::remove_dir_all(&stage_dir).await.ok();
-
-        Ok(())
+        Tweak::new(&deb_path, app_bundle).await?.install_deb().await
     }
 
     pub async fn new<P: AsRef<Path>>(tweak_path: P, app_bundle: &Bundle) -> Result<Self, Error> {
@@ -52,13 +42,10 @@ impl Tweak {
             return Err(Error::UnsupportedFileType(file_name.to_string()));
         }
 
-        let stage_dir = env::temp_dir().join(format!("plume_tweak_{}", Uuid::new_v4()));
-        tokio::fs::create_dir_all(&stage_dir).await?;
-
         Ok(Self {
             path: path.to_path_buf(),
             app_bundle: app_bundle.bundle_dir().clone(),
-            stage_dir,
+            stage: Stage::new("tweak")?,
         })
     }
 
@@ -81,18 +68,16 @@ impl Tweak {
             self.install_dylib(&self.path).await?;
         }
 
-        tokio::fs::remove_dir_all(&self.stage_dir).await.ok();
-
         Ok(())
     }
 
     async fn install_deb(&self) -> Result<(), Error> {
         use decompress::ExtractOpts;
 
-        let extract_dir = self.stage_dir.join("deb_contents");
+        let extract_dir = self.stage.path().join("deb_contents");
         tokio::fs::create_dir_all(&extract_dir).await?;
 
-        let ar_extract_dir = self.stage_dir.join("ar_contents");
+        let ar_extract_dir = self.stage.path().join("ar_contents");
         tokio::fs::create_dir_all(&ar_extract_dir).await?;
 
         let ar_path_sync = self.path.clone();

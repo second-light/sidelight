@@ -1,6 +1,7 @@
 use clap::{Parser, Subcommand};
 
 pub mod account;
+pub mod check;
 pub mod device;
 pub mod macho;
 pub mod sign;
@@ -29,4 +30,6 @@ pub enum Commands {
     Account(account::AccountArgs),
     /// Device management commands
     Device(device::DeviceArgs),
+    /// Health checks of Apple's sign-in and developer services (docs/apple-changes.md)
+    Check(check::CheckArgs),
 }

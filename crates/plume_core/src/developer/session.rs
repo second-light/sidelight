@@ -9,7 +9,8 @@ use reqwest::header::HeaderMap;
 use reqwest::header::HeaderValue;
 use uuid::Uuid;
 
-use crate::Error;
+use crate::routes::Routes;
+use crate::{Error, results};
 
 use crate::auth::Account;
 use crate::auth::anisette_data::AnisetteData;
@@ -28,11 +29,9 @@ impl DeveloperSession {
         let adsid = account
             .spd
             .as_ref()
-            .unwrap()
-            .get("adsid")
-            .unwrap()
-            .as_string()
-            .unwrap();
+            .and_then(|spd| spd.get("adsid"))
+            .and_then(plist::Value::as_string)
+            .ok_or(Error::Parse)?;
         let xcode_gs_token = account
             .get_app_token("com.apple.gs.xcode.auth")
             .await?
@@ -76,6 +75,16 @@ impl DeveloperSession {
         Ok(s)
     }
 
+    /// Called once a new sign-in has loaded its teams: the route it went through becomes the one later sign-ins and
+    /// refreshes use. Not before, so a fallback that fails at the app token or the teams never replaces a working route.
+    pub async fn keep_route(&self) {
+        let anisette = self.anisette.lock().await;
+        let dir = anisette.config.configuration_path();
+        if Routes::load(dir).active() != anisette.route {
+            let _ = Routes::remember(dir, &anisette.route);
+        }
+    }
+
     pub fn adsid(&self) -> &String {
         &self.adsid
     }
@@ -86,16 +95,29 @@ impl DeveloperSession {
 }
 
 impl DeveloperSession {
+    /// Adds `result` to the result log, by endpoint.
+    async fn record<T>(&self, url: &str, result: &Result<T, Error>) {
+        let outcome = result.as_ref().map_or_else(results::outcome, |_| "ok".into());
+        let dir = self.anisette.lock().await.config.configuration_path().clone();
+        results::record(&dir, &results::endpoint(url), None, &outcome);
+    }
+
     pub async fn qh_send_request(
         &self,
         url: &str,
         body: Option<Dictionary>,
     ) -> Result<Dictionary, Error> {
+        let result = self.qh_request(url, body).await;
+        self.record(url, &result).await;
+        result
+    }
+
+    async fn qh_request(&self, url: &str, body: Option<Dictionary>) -> Result<Dictionary, Error> {
         let mut headers = HeaderMap::new();
         headers.insert("Content-Type", HeaderValue::from_static("text/x-xml-plist"));
         headers.insert("Accept", HeaderValue::from_static("text/x-xml-plist"));
         self.insert_identity_headers(&mut headers).await;
-        self.insert_anisette_headers(&mut headers).await;
+        self.insert_anisette_headers(&mut headers).await?;
 
         let mut body = body.unwrap_or_default();
         body.insert(
@@ -132,6 +154,17 @@ impl DeveloperSession {
         body: Option<serde_json::Value>,
         request_type: Option<RequestType>,
     ) -> Result<serde_json::Value, Error> {
+        let result = self.v1_request(url, body, request_type).await;
+        self.record(url, &result).await;
+        result
+    }
+
+    async fn v1_request(
+        &self,
+        url: &str,
+        body: Option<serde_json::Value>,
+        request_type: Option<RequestType>,
+    ) -> Result<serde_json::Value, Error> {
         let mut headers = HeaderMap::new();
         headers.insert(
             "Content-Type",
@@ -149,7 +182,7 @@ impl DeveloperSession {
         if let Some(RequestType::Get) = request_type {
             headers.insert("X-HTTP-Method-Override", HeaderValue::from_static("GET"));
         }
-        self.insert_anisette_headers(&mut headers).await;
+        self.insert_anisette_headers(&mut headers).await?;
 
         let mut request_builder = match request_type {
             Some(RequestType::Patch) => self.client.patch(url).headers(headers.clone()),
@@ -193,26 +226,20 @@ impl DeveloperSession {
         );
     }
 
-    async fn insert_anisette_headers(&self, headers: &mut HeaderMap) {
-        let valid_anisette = self.get_anisette().await;
+    async fn insert_anisette_headers(&self, headers: &mut HeaderMap) -> Result<(), Error> {
+        let value = |v: &str| HeaderValue::from_str(v).map_err(|_| Error::Parse);
+        let valid_anisette = self.get_anisette().await?;
         for (k, v) in valid_anisette.generate_headers(false, true, true) {
-            headers.insert(
-                HeaderName::from_bytes(k.as_bytes()).unwrap(),
-                HeaderValue::from_str(&v).unwrap(),
-            );
+            headers.insert(HeaderName::from_bytes(k.as_bytes()).map_err(|_| Error::Parse)?, value(&v)?);
         }
         if let Ok(locale) = valid_anisette.get_header("x-apple-locale") {
-            headers.insert("X-Apple-Locale", HeaderValue::from_str(&locale).unwrap());
+            headers.insert("X-Apple-Locale", value(&locale)?);
         }
+        Ok(())
     }
 
-    // TODO: deduplicate?
-    pub async fn get_anisette(&self) -> AnisetteData {
-        let mut locked = self.anisette.lock().await;
-        if locked.needs_refresh() {
-            *locked = locked.refresh().await.unwrap();
-        }
-        locked.clone()
+    pub async fn get_anisette(&self) -> Result<AnisetteData, Error> {
+        AnisetteData::current(&self.anisette).await
     }
 }
 

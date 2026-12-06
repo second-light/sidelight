@@ -47,18 +47,25 @@ jobs:
         include:
           - target: x86_64-pc-windows-gnu
             arch: x86_64
+            goarch: amd64
             runner: ubuntu-24.04
           - target: i686-pc-windows-gnu
             arch: x86
+            goarch: "386"
             runner: ubuntu-24.04
           - target: aarch64-pc-windows-msvc
             arch: arm64
+            goarch: arm64
             runner: windows-11-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/impactor-tailnet/go.mod
+          cache-dependency-path: tools/impactor-tailnet/go.sum
 
       - name: Install mingw-w64 (x86_64/x86)
         if: matrix.arch == 'x86_64' || matrix.arch == 'x86'
@@ -74,6 +81,18 @@ jobs:
           cp target/${{ matrix.target }}/release/plumeimpactor.exe dist/Impactor-windows-${{ matrix.arch }}-portable.exe
           cp target/${{ matrix.target }}/release/plumesign.exe dist/plumesign-windows-${{ matrix.arch }}.exe
 
+      # The Tailscale helper for refresh from anywhere, with the leave-out list from its build.sh.
+      - name: Build the Tailscale helper (Linux cross-compile)
+        if: matrix.arch != 'arm64'
+        working-directory: tools/impactor-tailnet
+        env:
+          CGO_ENABLED: "0"
+          GOOS: windows
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          mkdir -p ../../dist/helper
+          go build -trimpath -tags "$(sed -n 's/^TAGS=//p' build.sh)" -ldflags "-s -w" -o ../../dist/helper/impactor-tailnet.exe .
+
       - name: Build binaries (Windows ARM64 native)
         if: matrix.arch == 'arm64'
         shell: pwsh
@@ -83,11 +102,31 @@ jobs:
           Copy-Item "target/${{ matrix.target }}/release/plumeimpactor.exe" "dist/Impactor-windows-${{ matrix.arch }}-portable.exe"
           Copy-Item "target/${{ matrix.target }}/release/plumesign.exe" "dist/plumesign-windows-${{ matrix.arch }}.exe"
 
+      - name: Build the Tailscale helper (Windows ARM64 native)
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        working-directory: tools/impactor-tailnet
+        env:
+          CGO_ENABLED: "0"
+          GOOS: windows
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          $tags = (Select-String -Path build.sh -Pattern '^TAGS=(.+)$').Matches.Groups[1].Value
+          New-Item -ItemType Directory -Force -Path ../../dist/helper
+          go build -trimpath -tags $tags -ldflags "-s -w" -o ../../dist/helper/impactor-tailnet.exe .
+
       - name: Upload Bundles
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ${{ env.BINARY_NAME }}-windows-${{ matrix.arch }}
           path: dist/*.exe
+
+      # The installer and the portable zip carry it (Impactor looks for it beside itself).
+      - name: Upload the Tailscale helper
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ env.BINARY_NAME }}-windows-helper-${{ matrix.arch }}
+          path: dist/helper/impactor-tailnet.exe
 
   build-windows-installer:
     runs-on: windows-latest
@@ -104,6 +143,12 @@ jobs:
           name: ${{ env.BINARY_NAME }}-windows-${{ matrix.arch }}
           path: dist
 
+      - name: Download the Tailscale helper
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # 8.0.1
+        with:
+          name: ${{ env.BINARY_NAME }}-windows-helper-${{ matrix.arch }}
+          path: dist/helper
+
       - name: Install NSIS
         run: choco install nsis.portable
 
@@ -112,6 +157,7 @@ jobs:
           mkdir dist\nsis
           copy package\windows\* dist\nsis\
           copy dist\Impactor-windows-${{ matrix.arch }}-portable.exe dist\nsis\plumeimpactor.exe
+          copy dist\helper\impactor-tailnet.exe dist\nsis\impactor-tailnet.exe
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"$').Matches.Groups[1].Value
           makensis /DAPPVERSION=$version dist\nsis\installer.nsi
           move dist\nsis\installer.exe dist\Impactor-windows-${{ matrix.arch }}-setup.exe
@@ -183,6 +229,12 @@ jobs:
         run: |
           brew install create-dmg
 
+      - name: Go, for the Tailscale helper
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/impactor-tailnet/go.mod
+          cache-dependency-path: tools/impactor-tailnet/go.sum
+
       - name: Create Universal Binary
         run: |
           make macos BIN1=dist/slices/${{ env.BINARY_NAME }}-macos-arm64 BIN2=dist/slices/${{ env.BINARY_NAME }}-macos-x86_64 BUNDLE=1 ARCH=universal
@@ -192,8 +244,12 @@ jobs:
         run: |
           mkdir -p dist/dmg
           mv dist/${{ env.BUNDLE_NAME }}.app dist/dmg/
-          codesign --deep --force --options runtime \
+          # The helper first, then the app with its entitlements (Reminders), as the Makefile does.
+          codesign --force --options runtime \
+            --sign "${{ secrets.DEV_ID_IDENTITY_NAME }}" dist/dmg/${{ env.BUNDLE_NAME }}.app/Contents/MacOS/impactor-tailnet
+          codesign --force --options runtime --entitlements package/macos/Impactor.entitlements \
             --sign "${{ secrets.DEV_ID_IDENTITY_NAME }}" dist/dmg/${{ env.BUNDLE_NAME }}.app
+          codesign --verify --deep --strict dist/dmg/${{ env.BUNDLE_NAME }}.app
 
       - name: Create DMG
         run: |
@@ -283,14 +339,42 @@ jobs:
           name: ${{ env.BINARY_NAME }}-macos-universal
           path: prepare/
 
+      - name: Download the Windows x86_64 Tailscale helper
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # 8.0.1
+        with:
+          name: ${{ env.BINARY_NAME }}-windows-helper-x86_64
+          path: helper-x86_64/
+
+      - name: Download the Windows arm64 Tailscale helper
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # 8.0.1
+        with:
+          name: ${{ env.BINARY_NAME }}-windows-helper-arm64
+          path: helper-arm64/
+
+      - name: Download the Windows x86 Tailscale helper
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # 8.0.1
+        with:
+          name: ${{ env.BINARY_NAME }}-windows-helper-x86
+          path: helper-x86/
+
       - name: Prepare Uploads
         run: |
           mkdir -p upload
           shopt -s globstar
+          # Each portable goes out as a zip with its helper beside it, or refresh from anywhere can't start.
+          for arch in x86_64 arm64 x86; do
+            dir="portable/Impactor-windows-$arch-portable"
+            mkdir -p "$dir"
+            mv prepare/**/Impactor-windows-$arch-portable.exe "$dir/Impactor.exe"
+            cp "helper-$arch/impactor-tailnet.exe" tools/impactor-tailnet/THIRD_PARTY_LICENSES.txt "$dir/"
+            (cd portable && zip -r "../upload/Impactor-windows-$arch-portable.zip" "Impactor-windows-$arch-portable")
+          done
           mv prepare/**/*.dmg upload/
           mv prepare/**/*.appimage upload/
           mv prepare/**/*.exe upload/
           mv prepare/**/plumesign* upload/
+          # The licences of the helper's Go modules go with every release that carries the helper.
+          cp tools/impactor-tailnet/THIRD_PARTY_LICENSES.txt upload/
 
       - name: Extract Version
         id: get_version

@@ -53,6 +53,7 @@ pub async fn account_from_session(
     let first_name = account.get_name().0;
     let s = plume_core::developer::DeveloperSession::using_account(account).await?;
     let teams_response = s.qh_list_teams().await?;
+    s.keep_route().await;
     let adsid = s.adsid().clone();
     let xcode_gs_token = s.xcode_gs_token().clone();
 

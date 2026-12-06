@@ -4,6 +4,7 @@
 
 !define APPNAME "PlumeImpactor"
 !define APPEXE  "plumeimpactor.exe"
+!define TAILNETEXE "impactor-tailnet.exe"
 !define COMPANY "Samara"
 
 !ifndef APPVERSION
@@ -53,6 +54,7 @@ Section "Install"
 
     SetOutPath "$INSTDIR"
     File "${APPEXE}"
+    File "${TAILNETEXE}"
 
     ; Start Menu entries
     CreateDirectory "$SMPROGRAMS\${APPNAME}"
@@ -83,6 +85,7 @@ Section "Uninstall"
     RMDir  "$SMPROGRAMS\${APPNAME}"
 
     Delete "$INSTDIR\${APPEXE}"
+    Delete "$INSTDIR\${TAILNETEXE}"
     Delete "$INSTDIR\Uninstall.exe"
 
     RMDir "$INSTDIR"

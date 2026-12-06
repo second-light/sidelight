@@ -5,7 +5,12 @@ use iced::{Alignment, Element, Fill, Task};
 use plume_store::AccountStore;
 use rust_i18n::t;
 
+use super::remote::RemoteSection;
 use crate::appearance;
+use crate::remote::{PhoneState, Snapshot};
+
+/// The Settings page's scroll area (the preview scrolls it to the end).
+pub const SCROLL: &str = "settings";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Team {
@@ -31,6 +36,20 @@ pub enum Message {
     ToggleAutoStart(bool),
     SelectLocale(Option<String>),
     ResetAnisetteData,
+    // Refresh from anywhere (screen/remote.rs)
+    ToggleRemote(bool),
+    PollRemote,
+    RemoteStatus(Snapshot),
+    OpenLoginLink,
+    CopyLoginLink,
+    SignInAgain,
+    SignOutTailscale,
+    SignedOut(Result<(), String>),
+    CheckNow,
+    PhonesChecked(Vec<(String, PhoneState)>),
+    EditName(String, String),
+    TypedName(String, String),
+    ToggleRemindOnPhone(bool),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,6 +87,7 @@ impl std::fmt::Display for LocaleChoice {
 pub struct SettingsScreen {
     teams: HashMap<String, Vec<Team>>,
     loading_teams: Option<String>,
+    pub remote: RemoteSection,
 }
 
 impl SettingsScreen {
@@ -75,6 +95,7 @@ impl SettingsScreen {
         Self {
             teams: HashMap::new(),
             loading_teams: None,
+            remote: RemoteSection::default(),
         }
     }
 
@@ -93,9 +114,42 @@ impl SettingsScreen {
             Message::SelectTeam(_, _) => Task::none(),
             Message::SelectLocale(_) => Task::none(),
             Message::ResetAnisetteData => {
-                let path = crate::defaults::get_data_path().join("state.plist");
-                let _ = std::fs::remove_file(path);
+                plume_core::routes::reset(&crate::defaults::get_data_path());
                 Task::none()
+            }
+            Message::RemoteStatus(snapshot) => {
+                self.remote.set_snapshot(snapshot);
+                Task::none()
+            }
+            Message::PhonesChecked(states) => {
+                self.remote.checked(states);
+                Task::none()
+            }
+            Message::EditName(udid, typed) => {
+                self.remote.edit_name(udid, typed);
+                Task::none()
+            }
+            Message::OpenLoginLink => {
+                // The link is never written to the log, so neither is open's error (it holds it).
+                if let Some(url) = self.remote.login_link()
+                    && open::that(&url).is_err()
+                {
+                    log::warn!("Refresh from anywhere: couldn't open the browser for the Tailscale sign-in");
+                }
+                Task::none()
+            }
+            Message::CopyLoginLink => match self.remote.login_link() {
+                Some(url) => iced::clipboard::write(url),
+                None => Task::none(),
+            },
+            Message::SignedOut(result) => {
+                self.remote.signing_out = false;
+                if let Err(e) = result {
+                    log::warn!("Refresh from anywhere: sign-out: {e}");
+                    let text = t!("remote_sign_out_failed", error = e).to_string();
+                    notify_rust::Notification::new().summary("Impactor").body(&text).show().ok();
+                }
+                Task::done(Message::PollRemote)
             }
             _ => Task::none(),
         }
@@ -184,7 +238,7 @@ impl SettingsScreen {
                 },
             );
 
-            content = content.push(container(scrollable(account_list)).height(Fill).style(
+            content = content.push(container(account_list).width(Fill).style(
                 |theme: &iced::Theme| container::Style {
                     border: iced::Border {
                         width: 1.0,
@@ -211,8 +265,10 @@ impl SettingsScreen {
             .on_press(Message::ResetAnisetteData)
             .style(appearance::s_button),
         );
+        content = content.push(self.remote.view(store));
 
-        content.into()
+        // One page that scrolls: the window's size is fixed, and the new section is below.
+        scrollable(content).id(SCROLL).spacing(4).height(Fill).into()
     }
 
     fn view_auto_start_toggle(&self, auto_start_enabled: bool) -> Element<'_, Message> {

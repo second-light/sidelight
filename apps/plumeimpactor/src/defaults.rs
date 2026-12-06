@@ -36,7 +36,7 @@ pub(crate) fn default_window_settings() -> window::Settings {
 
     window::Settings {
         // Sized to fit the installer screen (the tallest) without scrolling.
-        size: iced::Size::new(575.0, 475.0),
+        size: iced::Size::new(575.0, 500.0),
         position: window::Position::Centered,
         exit_on_close_request: false,
         resizable: false,
@@ -71,4 +71,9 @@ pub fn get_data_path() -> PathBuf {
     fs::create_dir_all(&dir).ok();
 
     dir
+}
+
+/// Where "This is an update" and refreshes keep their records of each app sent to a device.
+pub fn get_update_records_path() -> PathBuf {
+    get_data_path().join("updates")
 }

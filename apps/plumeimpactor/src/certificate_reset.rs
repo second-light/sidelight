@@ -4,6 +4,7 @@ pub(crate) const WARNING: &str = "Impactor needs to reset your certificate. This
 
 #[derive(Debug, Clone)]
 pub struct ConfirmationRequest {
+    pub title: String,
     pub message: String,
     responder: mpsc::Sender<bool>,
 }
@@ -37,9 +38,10 @@ fn request_channel() -> (
     )
 }
 
-pub fn request_confirmation(message: &str) -> bool {
+pub fn request_confirmation(title: &str, message: &str) -> bool {
     let (response_tx, response_rx) = mpsc::channel();
     let request = ConfirmationRequest {
+        title: title.to_string(),
         message: message.to_string(),
         responder: response_tx,
     };
@@ -54,7 +56,7 @@ pub fn request_confirmation(message: &str) -> bool {
 
 pub fn confirm() -> bool {
     log::warn!("{WARNING}");
-    request_confirmation(WARNING)
+    request_confirmation("Certificate reset required", WARNING)
 }
 
 pub fn wait_for_request() -> Option<ConfirmationRequest> {

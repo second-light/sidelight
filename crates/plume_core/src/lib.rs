@@ -1,5 +1,7 @@
 pub mod auth;
 pub mod developer;
+pub mod results;
+pub mod routes;
 mod utils;
 
 pub use apple_codesign::{AppleCodesignError, SettingsScope, SigningSettings, UnifiedSigner};
@@ -41,8 +43,14 @@ pub enum Error {
     AuthSrpWithMessage(i64, String),
     #[error("Authentication extra step required: {0}")]
     ExtraStep(String),
-    #[error("Bad 2FA code")]
-    Bad2faCode,
+    /// A code step Apple refused, in its own words where it gave them
+    #[error("{0}")]
+    TwoFactor(String),
+    #[error("The sign-in has expired. Sign in again for a new code.")]
+    SignInExpired,
+    /// Apple turned this computer away at the first sign-in step, on every route tried
+    #[error("Apple refused the sign-in at its first step ({0}), through every anisette server and Mac identity tried. Try again later, or update Impactor.")]
+    SignInRefused(String),
     #[error("Failed to parse")]
     Parse, // TODO: better parsing errors
     #[error("I/O error: {0}")]
@@ -87,6 +95,9 @@ pub fn client() -> Result<reqwest::Client, Error> {
         // .danger_accept_invalid_certs(true)
         .http1_title_case_headers()
         .connection_verbose(true)
+        // Apple's answers take seconds; never leave the sign-in waiting for ever
+        .connect_timeout(std::time::Duration::from_secs(30))
+        .timeout(std::time::Duration::from_secs(120))
         .build()?;
 
     Ok(client)

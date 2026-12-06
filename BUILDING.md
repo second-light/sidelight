@@ -1,0 +1,82 @@
+# Building Impactor
+
+Impactor is written in Rust. Refresh from anywhere adds one small helper written in Go, `impactor-tailnet`
+(`tools/impactor-tailnet/`, built on Tailscale's `tsnet` library). It ships beside the app, and the app starts it only
+while "Refresh from anywhere" is switched on in Settings.
+
+The release workflow (`.github/workflows/release.yml`) is the reference for every platform. It can be run by hand
+(workflow_dispatch) to build everything without publishing a release.
+
+## What you need
+- **Rust**, stable, through [rustup](https://rustup.rs/).
+- **Go**, the version named in `tools/impactor-tailnet/go.mod` or later (`go version`). `build.sh` uses `$GO` if set,
+  otherwise `go` on the `PATH`.
+- **CMake** and a C/C++ compiler.
+- **macOS:** Xcode or its Command Line Tools (`codesign`, `lipo`, `strip`).
+- **Windows:** NSIS (`makensis`) for the installer, plus `make` and a POSIX shell (Git for Windows' bash is enough).
+- **Linux:** the packages listed in `.github/CONTRIBUTING.md`, and `usbmuxd` at run time.
+
+## macOS
+```sh
+make macos BUNDLE=1 PROFILE=release
+```
+This builds Impactor and plumesign (one package at a time), the helper, and `dist/Impactor.app` with the helper at
+`Contents/MacOS/impactor-tailnet`, then signs both ad hoc and checks the signature. The helper is built for Apple
+silicon, or universal when the app is built universal, as the release workflow does.
+
+To sign with your own certificate, pass its identity (the 40-character hash that
+`security find-identity -v -p codesigning` lists):
+```sh
+make macos BUNDLE=1 PROFILE=release SIGN_IDENTITY=<hash>
+```
+The helper and the app are then signed with the hardened runtime, and the app with
+`package/macos/Impactor.entitlements` (Reminders). An ad hoc signature changes with every build, so macOS asks for the
+Reminders permission again after each one; a real certificate keeps it. Never write the identity into the repository.
+
+**On a Mac with 8 GB of memory**, build without debug info, or the final link alone needs over 5 GB:
+```sh
+CARGO_PROFILE_RELEASE_DEBUG=false make macos BUNDLE=1 PROFILE=release
+```
+
+## Windows
+```sh
+make windows PROFILE=release NSIS=1
+```
+This builds:
+- `dist/Impactor-<suffix>-setup.exe`, the installer. It puts `impactor-tailnet.exe` beside `plumeimpactor.exe` and
+  removes both on uninstall.
+- `dist/Impactor-<suffix>-portable.exe` with `dist/impactor-tailnet.exe`. Keep these two in the same folder, or
+  refresh from anywhere can't start.
+
+The release workflow publishes each portable as a zip holding `Impactor.exe`, `impactor-tailnet.exe` and the helper's
+`THIRD_PARTY_LICENSES.txt`, and attaches the licences file to every release.
+
+## Linux
+```sh
+make linux PROFILE=release APPIMAGE=1
+```
+Refresh from anywhere is not packaged for Linux.
+
+## The helper on its own
+```sh
+tools/impactor-tailnet/build.sh mac       # or mac-universal, windows, windows-x86, windows-arm64, all
+```
+The output goes to `tools/impactor-tailnet/build/`. The build leaves out the parts of Tailscale that Impactor never
+uses: log upload, network flow logs, device posture, the port list, self-update, SSH, Taildrop, the web client, Drive,
+packet capture, TPM and the peer API. The tag list is in `build.sh`. The helper is about 20 MB.
+
+After changing `go.mod`, build the helper once and run `tools/impactor-tailnet/notices.py`. It rewrites
+`THIRD_PARTY_LICENSES.txt`, the licences of every Go module the helper is built from, which belong with every release.
+
+## Tests
+```sh
+cargo test -p plumeimpactor -p plume_utils -p plume_store -p plume_core
+(cd tools/impactor-tailnet && go test -tags "$(sed -n 's/^TAGS=//p' build.sh)" ./...)
+```
+The Go tests take the same leave-out tags as the build, so they need only the modules the helper is built from.
+Three tests are marked `#[ignore]`: they need the Mac's power assertion, the real helper, or a download from Apple on
+Windows. Run one with `cargo test -p <package> <test name> -- --ignored` on a machine that has what it needs.
+
+Builds made with the environment variable `IMPACTOR_TEST_SWITCHES` set at compile time accept extra test switches at
+run time (for example `IMPACTOR_TEST_COMMANDS`, `IMPACTOR_TAILNET_HELPER`, `IMPACTOR_TEST_REFUSE_PROFILE`). Release
+builds ignore them completely.

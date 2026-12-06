@@ -1,0 +1,395 @@
+//! Setting up each phone for refresh from anywhere: its RemotePairing pairing (one Trust tap) and
+//! finding it among the account's Tailscale devices (docs/refresh-from-anywhere.md).
+
+use std::net::IpAddr;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use plume_store::{AccountStore, RefreshDevice, RemoteLink};
+use plume_utils::Device;
+use plume_utils::remote::{TunnelLink, find_door, open_tunnel};
+use rust_i18n::t;
+
+use super::tailnet::{Peer, TailnetHandle, TailnetStatus};
+use super::{PhoneState, hub, store_path};
+use crate::defaults::get_data_path;
+
+/// How long the phone's owner has to tap Trust.
+const TRUST_WAIT: Duration = Duration::from_secs(3 * 60);
+
+/// Tailscale's name for an iPhone or iPad: its model, lower-case, without punctuation (`iPad14,8` → `ipad148`).
+pub fn tailscale_name(product_type: &str) -> String {
+    product_type
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+}
+
+/// A place the phone may be: one of the account's devices, or an address typed in Settings.
+#[derive(Debug)]
+pub enum Candidate<'a> {
+    Peer(&'a Peer),
+    Address(IpAddr),
+}
+
+/// Where to look for the phone, best first: what was typed in Settings, then the account's iOS
+/// devices named after its model (`ipad148`, `ipad148-1`, …), online ones first.
+pub fn candidates<'a>(status: &'a TailnetStatus, base: &str, typed: Option<&str>) -> Vec<Candidate<'a>> {
+    let mut out: Vec<Candidate<'a>> = Vec::new();
+    if let Some(typed) = typed.map(str::trim).filter(|t| !t.is_empty()) {
+        if let Ok(ip) = typed.parse::<IpAddr>() {
+            match status.peers.iter().find(|p| p.ips.contains(&ip)) {
+                Some(p) => out.push(Candidate::Peer(p)),
+                None => return vec![Candidate::Address(ip)],
+            }
+        } else if let Some(p) = status.peers.iter().find(|p| p.name.eq_ignore_ascii_case(typed)) {
+            out.push(Candidate::Peer(p));
+        }
+    }
+    let mut found: Vec<&Peer> = status.peers.iter().filter(|p| p.os == "iOS" && is_named(&p.name, base)).collect();
+    found.sort_by_key(|p| !p.online);
+    for p in found {
+        if !out.iter().any(|c| matches!(c, Candidate::Peer(q) if q.name == p.name)) {
+            out.push(Candidate::Peer(p));
+        }
+    }
+    out
+}
+
+/// True when `name` is the model name `base` or a numbered copy of it (`ipad148`, `ipad148-1`).
+fn is_named(name: &str, base: &str) -> bool {
+    !base.is_empty()
+        && (name == base
+            || name
+                .strip_prefix(base)
+                .and_then(|rest| rest.strip_prefix('-'))
+                .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())))
+}
+
+/// Whether a refusal at `ip` means the phone has forgotten this computer's pairing: it came from
+/// where the phone was last reached, or from the only device on the account named after its model.
+/// Anywhere else it may be another phone of the same model.
+pub fn forgotten(ip: IpAddr, known: &RemoteLink, status: &TailnetStatus) -> bool {
+    if known.address == Some(ip) {
+        return true;
+    }
+    let base = known.name.as_deref().unwrap_or("");
+    let mut named = status.peers.iter().filter(|p| p.os == "iOS" && is_named(&p.name, base));
+    match (named.next(), named.next()) {
+        (Some(only), None) => only.ips.contains(&ip),
+        _ => false,
+    }
+}
+
+/// A pairing file readable only by its owner (Utilities made them readable by everyone).
+pub fn make_private(path: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Ok(meta) = std::fs::metadata(path)
+            && meta.permissions().mode() & 0o077 != 0
+            && let Err(e) = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
+        {
+            log::warn!("Refresh from anywhere: can't make {} private: {e}", path.display());
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+}
+
+/// Every pairing file in `dir` (`plume_<udid>.plist`) made owner-only.
+pub fn make_all_private(dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with("plume_") && name.ends_with(".plist") {
+            make_private(&entry.path());
+        }
+    }
+}
+
+/// A pairing that wasn't made ("Don't Trust", or no answer): the phone stops showing "Unlock it
+/// and tap Trust".
+fn pairing_ended(udid: &str) {
+    let mut hub = hub().lock().unwrap_or_else(|e| e.into_inner());
+    if hub.phones.get(udid) == Some(&PhoneState::NeedsTrust) {
+        hub.phones.remove(udid);
+    }
+}
+
+/// The phone's remote pairing file, made by Utilities or by `pair_phone`.
+pub fn pairing_path(udid: &str) -> PathBuf {
+    get_data_path().join(format!("plume_{udid}.plist"))
+}
+
+/// Makes the phone's remote pairing (it must be on the cable or the same Wi-Fi): one attempt per
+/// phone at a time, the Trust notice first, 3 minutes to answer. On "Don't Trust" or no answer it
+/// stops until the next trigger. Also stores the phone's Tailscale name for `locate`.
+pub async fn pair_phone(device: &Device) {
+    if device.is_mac || device.usbmuxd_device.is_none() {
+        return;
+    }
+    let udid = device.udid.clone();
+    if !hub().lock().unwrap_or_else(|e| e.into_inner()).pairing.insert(udid.clone()) {
+        return;
+    }
+    struct Done(String);
+    impl Drop for Done {
+        fn drop(&mut self) {
+            hub().lock().unwrap_or_else(|e| e.into_inner()).pairing.remove(&self.0);
+        }
+    }
+    let _done = Done(udid.clone());
+
+    if !pairing_path(&udid).exists() {
+        let text = t!("remote_trust_notice", phone = device.name).to_string();
+        log::info!("Notice: {text}");
+        notify_rust::Notification::new().summary("Impactor").body(&text).show().ok();
+        hub().lock().unwrap_or_else(|e| e.into_inner()).phones.insert(udid.clone(), PhoneState::NeedsTrust);
+    }
+    match tokio::time::timeout(TRUST_WAIT, device.ensure_remote_pairing(get_data_path())).await {
+        Ok(Ok(_)) => {
+            make_private(&pairing_path(&udid));
+            log::info!("Refresh from anywhere: {} is paired", device.name);
+        }
+        Ok(Err(e)) => {
+            log::warn!("Refresh from anywhere: pairing {} failed: {e}", device.name);
+            pairing_ended(&udid);
+            return;
+        }
+        Err(_) => {
+            log::warn!("Refresh from anywhere: no answer from {} within 3 minutes", device.name);
+            pairing_ended(&udid);
+            return;
+        }
+    }
+    hub().lock().unwrap_or_else(|e| e.into_inner()).phones.remove(&udid);
+
+    let name = match device.product_type().await {
+        Ok(product) => tailscale_name(&product),
+        Err(e) => {
+            log::warn!("Refresh from anywhere: can't read {}'s model: {e}", device.name);
+            return;
+        }
+    };
+    let saved = AccountStore::load_sync(&Some(store_path())).and_then(|mut store| {
+        let mut link = store.get_refresh_device(&udid).map(|d| d.remote.clone()).unwrap_or_default();
+        if link.name.as_deref() == Some(name.as_str()) {
+            return Ok(());
+        }
+        link.name = Some(name);
+        store.set_remote_link_sync(&udid, link)
+    });
+    if let Err(e) = saved {
+        log::warn!("Refresh from anywhere: can't save {}'s Tailscale name: {e}", device.name);
+    }
+}
+
+/// Triggers (a), (b) and (c): pairs `device` in the background when the switch is on and it's in the
+/// Auto Refresh list.
+pub fn pair_in_background(device: Device) {
+    if device.is_mac {
+        return;
+    }
+    let wanted = AccountStore::load_sync(&Some(store_path()))
+        .is_ok_and(|s| s.remote_refresh() && s.get_refresh_device(&device.udid).is_some());
+    if !wanted {
+        return;
+    }
+    std::thread::spawn(move || {
+        match tokio::runtime::Builder::new_current_thread().enable_all().build() {
+            Ok(rt) => rt.block_on(pair_phone(&device)),
+            Err(e) => log::warn!("Refresh from anywhere: {e}"),
+        }
+    });
+}
+
+/// Trigger (a): every Auto Refresh phone connected now.
+pub fn pair_connected() {
+    let Some(devices) = crate::screen::refresh_daemon_devices() else {
+        return;
+    };
+    let now: Vec<Device> = devices.lock().map(|d| d.values().cloned().collect()).unwrap_or_default();
+    for device in now {
+        pair_in_background(device);
+    }
+}
+
+/// Finds the phone: the stored address first, then `candidates`. The right one is the one whose
+/// door accepts the phone's pairing file; its tunnel is kept. A refusal where only this phone can
+/// be (`forgotten`) means the pairing is gone (`NeedsCable`); nothing found on the account at all,
+/// `NoTailscale`.
+pub async fn locate_and_open(
+    device: &RefreshDevice,
+    handle: &TailnetHandle,
+    status: &TailnetStatus,
+) -> Result<(RemoteLink, TunnelLink), PhoneState> {
+    let path = pairing_path(&device.udid);
+    if !path.exists() {
+        return Err(PhoneState::NeedsCable);
+    }
+    make_private(&path);
+    let known = &device.remote;
+    let mut tries: Vec<IpAddr> = known.address.into_iter().collect();
+    for c in candidates(status, known.name.as_deref().unwrap_or(""), known.typed_name.as_deref()) {
+        let ip = match c {
+            Candidate::Peer(p) if !p.online => continue,
+            Candidate::Peer(p) => p.ips.iter().copied().find(IpAddr::is_ipv4).or(p.ips.first().copied()),
+            Candidate::Address(ip) => Some(ip),
+        };
+        if let Some(ip) = ip.filter(|ip| !tries.contains(ip)) {
+            tries.push(ip);
+        }
+    }
+    if tries.is_empty() {
+        return Err(PhoneState::NoTailscale);
+    }
+    for ip in tries {
+        let connect = |port| async move {
+            handle.connect(ip, port).await.map_err(plume_utils::Error::Other)
+        };
+        let stored_port = known.port.filter(|_| Some(ip) == known.address);
+        let Some(door) = find_door(connect, stored_port).await else {
+            continue;
+        };
+        let Ok(mut pairing) = idevice::remote_pairing::RpPairingFile::read_from_file(&path).await else {
+            return Err(PhoneState::NeedsCable);
+        };
+        match open_tunnel(connect, door, &mut pairing).await {
+            Ok(tunnel) => {
+                let link = RemoteLink {
+                    address: Some(ip),
+                    port: Some(door),
+                    last_reached: Some(chrono::Utc::now()),
+                    ..known.clone()
+                };
+                return Ok((link, tunnel));
+            }
+            Err(plume_utils::Error::PairingRefused) if forgotten(ip, known, status) => {
+                return Err(PhoneState::NeedsCable);
+            }
+            Err(e) => log::info!("Refresh from anywhere: {ip} isn't {} ({e})", device.name),
+        }
+    }
+    Err(PhoneState::NotReachable)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::remote::tailnet::{BackendState, Peer, TailnetStatus};
+
+    fn peer(name: &str, os: &str, online: bool, ip: &str) -> Peer {
+        Peer {
+            name: name.into(),
+            os: os.into(),
+            ips: vec![ip.parse().unwrap()],
+            online,
+            key_expiry: None,
+            direct: false,
+        }
+    }
+
+    fn status() -> TailnetStatus {
+        TailnetStatus {
+            state: BackendState::Running,
+            auth_url: None,
+            self_name: "impactor-mac".into(),
+            key_expiry: None,
+            peers: vec![
+                peer("home-ipad", "iOS", true, "100.64.0.7"),
+                peer("ipad148", "iOS", false, "100.64.0.2"),
+                peer("ipad148-1", "iOS", true, "100.64.0.3"),
+                peer("ipad148-2", "macOS", true, "100.64.0.4"),
+                peer("macbook", "macOS", true, "100.64.0.5"),
+            ],
+        }
+    }
+
+    fn names(c: &[Candidate]) -> Vec<String> {
+        c.iter()
+            .map(|c| match c {
+                Candidate::Peer(p) => p.name.clone(),
+                Candidate::Address(ip) => ip.to_string(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn tailscale_names() {
+        assert_eq!(tailscale_name("iPad14,8"), "ipad148");
+        assert_eq!(tailscale_name("iPhone17,1"), "iphone171");
+        assert_eq!(tailscale_name("iPad8,11"), "ipad811");
+    }
+
+    #[test]
+    fn candidates_by_model_name() {
+        let s = status();
+        assert_eq!(names(&candidates(&s, "ipad148", None)), ["ipad148-1", "ipad148"]);
+    }
+
+    #[test]
+    fn candidates_by_typed_address() {
+        let s = status();
+        assert_eq!(names(&candidates(&s, "ipad148", Some("100.64.0.9"))), ["100.64.0.9"]);
+        assert_eq!(names(&candidates(&s, "ipad148", Some("100.64.0.3"))), ["ipad148-1", "ipad148"]);
+    }
+
+    #[test]
+    fn a_refusal_means_forgotten_only_where_the_phone_must_be() {
+        let s = status();
+        let ip = |a: &str| a.parse::<IpAddr>().unwrap();
+        let link = |address: Option<&str>, name: &str| RemoteLink {
+            address: address.map(ip),
+            name: Some(name.into()),
+            ..RemoteLink::default()
+        };
+        // Where it was last reached.
+        assert!(forgotten(ip("100.64.0.3"), &link(Some("100.64.0.3"), "ipad148"), &s));
+        // Never reached yet: the only device on the account named after its model.
+        assert!(forgotten(ip("100.64.0.7"), &link(None, "home-ipad"), &s));
+        // Two named after its model (an old entry and a new one): either could be another phone.
+        assert!(!forgotten(ip("100.64.0.3"), &link(None, "ipad148"), &s));
+        // Somewhere else altogether.
+        assert!(!forgotten(ip("100.64.0.9"), &link(Some("100.64.0.3"), "ipad148"), &s));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn pairing_files_are_made_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("impactor_private_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mode = |name: &str| std::fs::metadata(dir.join(name)).unwrap().permissions().mode() & 0o777;
+        for name in ["plume_U1.plist", "accounts.json"] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+            std::fs::set_permissions(dir.join(name), std::fs::Permissions::from_mode(0o644)).unwrap();
+        }
+        make_all_private(&dir);
+        let (pairing, other) = (mode("plume_U1.plist"), mode("accounts.json"));
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(pairing, 0o600);
+        assert_eq!(other, 0o644);
+    }
+
+    #[test]
+    fn a_pairing_not_made_stops_asking_for_trust() {
+        let hub = || super::super::hub_lock();
+        hub().phones.insert("trust-1".into(), PhoneState::NeedsTrust);
+        hub().phones.insert("trust-2".into(), PhoneState::NotReachable);
+        pairing_ended("trust-1");
+        pairing_ended("trust-2");
+        assert_eq!(hub().phones.get("trust-1"), None);
+        assert_eq!(hub().phones.get("trust-2"), Some(&PhoneState::NotReachable));
+    }
+
+    #[test]
+    fn candidates_by_typed_name() {
+        let s = status();
+        assert_eq!(names(&candidates(&s, "ipad148", Some("Home-iPad"))), ["home-ipad", "ipad148-1", "ipad148"]);
+    }
+}

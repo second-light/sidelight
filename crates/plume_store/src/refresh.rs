@@ -1,3 +1,4 @@
+use std::net::IpAddr;
 use std::path::PathBuf;
 
 use chrono::{DateTime, Utc};
@@ -10,6 +11,23 @@ pub struct RefreshDevice {
     pub account: String,       // Email
     pub apps: Vec<RefreshApp>, // Device apps to refresh
     pub is_mac: bool,          // m1 sideloading
+    #[serde(default)]
+    pub remote: RemoteLink, // refresh from anywhere (Tailscale); empty until the phone is first reached
+}
+
+// How refresh from anywhere last reached a phone. Optional fields, so older files load.
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq)]
+pub struct RemoteLink {
+    #[serde(default)]
+    pub address: Option<IpAddr>, // its Tailscale address
+    #[serde(default)]
+    pub name: Option<String>, // its Tailscale name when found
+    #[serde(default)]
+    pub port: Option<u16>, // the RemotePairing door that last answered
+    #[serde(default)]
+    pub last_reached: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub typed_name: Option<String>, // a name or address the user typed for a phone not found
 }
 
 // custom entitlements not supported
@@ -20,7 +38,9 @@ pub struct RefreshApp {
     pub name: Option<String>,
     #[serde(default)]
     pub bundle_id: Option<String>,
-    pub scheduled_refresh: DateTime<Utc>, // the scheduled refresh time will happen a day before expiration
+    pub scheduled_refresh: DateTime<Utc>, // when to refresh: a few days (`DAYS_EARLY` in refresh.rs) before expiration
+    #[serde(default)]
+    pub resign_owed: bool, // a new certificate was made since this copy was installed: sign it again, never only new profiles
 }
 
 // to support autorefreshing of apps we need to store a modified copy of the app first

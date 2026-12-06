@@ -24,6 +24,7 @@ pub enum Message {
     RequestTwoFactor {
         sms: bool,
         phones: Vec<(u32, String)>,
+        error: Option<String>,
     },
 }
 
@@ -102,14 +103,14 @@ impl LoginWindow {
 
                 Task::run(Self::perform_login(email, password, rx), |msg| msg)
             }
-            Message::RequestTwoFactor { sms, phones } => {
+            Message::RequestTwoFactor { sms, phones, error } => {
                 self.show_two_factor = true;
                 self.is_logging_in = false;
                 self.two_factor_is_sms = sms;
                 self.trusted_phones = phones;
                 self.two_factor_code.clear();
                 self.login_error = None;
-                self.two_factor_error = None;
+                self.two_factor_error = error;
                 Task::none()
             }
             Message::LoginCancel => {
@@ -138,16 +139,13 @@ impl LoginWindow {
                     Task::none()
                 }
             }
+            // The sign-in has ended, so back to the first screen, where Next starts a new one
             Message::LoginFailed(error) => {
                 self.is_logging_in = false;
-                if self.show_two_factor {
-                    self.two_factor_error = Some(error);
-                    self.login_error = None;
-                } else {
-                    self.two_factor_code.clear();
-                    self.two_factor_error = None;
-                    self.login_error = Some(error);
-                }
+                self.show_two_factor = false;
+                self.two_factor_code.clear();
+                self.two_factor_error = None;
+                self.login_error = Some(error);
                 self.two_factor_tx = None;
                 Task::none()
             }
@@ -357,7 +355,8 @@ impl LoginWindow {
                                 .map(|p| (p.id, p.last_two_digits.clone()))
                                 .collect();
                             let sms = request.method == TwoFactorMethod::Sms;
-                            let _ = bridge_tx.send(Message::RequestTwoFactor { sms, phones });
+                            let error = request.error;
+                            let _ = bridge_tx.send(Message::RequestTwoFactor { sms, phones, error });
 
                             match two_factor_rx.recv() {
                                 Ok(result) => result,

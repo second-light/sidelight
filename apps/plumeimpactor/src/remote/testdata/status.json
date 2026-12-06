@@ -1,0 +1,79 @@
+{
+  "Version": "1.106.3",
+  "BackendState": "Running",
+  "AuthURL": "",
+  "TailscaleIPs": [
+    "100.64.0.1",
+    "fd7a:115c:a1e0::1"
+  ],
+  "Self": {
+    "ID": "nFAKE1CNTRL",
+    "PublicKey": "nodekey:0000000000000000000000000000000000000000000000000000000000000001",
+    "HostName": "impactor-macbook",
+    "DNSName": "impactor-macbook.example-tailnet.ts.net.",
+    "OS": "macOS",
+    "UserID": 1001,
+    "TailscaleIPs": [
+      "100.64.0.1",
+      "fd7a:115c:a1e0::1"
+    ],
+    "CurAddr": "",
+    "Relay": "par",
+    "Online": true,
+    "Active": false,
+    "KeyExpiry": "2027-06-03T06:07:13Z",
+    "LastSeen": "0001-01-01T00:00:00Z"
+  },
+  "MagicDNSSuffix": "example-tailnet.ts.net",
+  "CurrentTailnet": {
+    "Name": "user@example.com",
+    "MagicDNSSuffix": "example-tailnet.ts.net",
+    "MagicDNSEnabled": true
+  },
+  "Peer": {
+    "nodekey:0000000000000000000000000000000000000000000000000000000000000002": {
+      "ID": "nFAKE2CNTRL",
+      "PublicKey": "nodekey:0000000000000000000000000000000000000000000000000000000000000002",
+      "HostName": "localhost",
+      "DNSName": "ipad148.example-tailnet.ts.net.",
+      "OS": "iOS",
+      "UserID": 1001,
+      "TailscaleIPs": [
+        "100.64.0.2",
+        "fd7a:115c:a1e0::2"
+      ],
+      "CurAddr": "203.0.113.7:41641",
+      "Relay": "par",
+      "Online": true,
+      "Active": true,
+      "KeyExpiry": "2027-06-03T03:18:22Z",
+      "LastSeen": "0001-01-01T00:00:00Z"
+    },
+    "nodekey:0000000000000000000000000000000000000000000000000000000000000003": {
+      "ID": "nFAKE3CNTRL",
+      "PublicKey": "nodekey:0000000000000000000000000000000000000000000000000000000000000003",
+      "HostName": "localhost",
+      "DNSName": "iphone183.example-tailnet.ts.net.",
+      "OS": "iOS",
+      "UserID": 1001,
+      "TailscaleIPs": [
+        "100.64.0.3",
+        "fd7a:115c:a1e0::3"
+      ],
+      "CurAddr": "",
+      "Relay": "par",
+      "Online": true,
+      "Active": false,
+      "KeyExpiry": "2027-06-03T06:06:51Z",
+      "LastSeen": "0001-01-01T00:00:00Z"
+    }
+  },
+  "User": {
+    "1001": {
+      "ID": 1001,
+      "LoginName": "user@example.com",
+      "DisplayName": "Example User",
+      "ProfilePicURL": ""
+    }
+  }
+}

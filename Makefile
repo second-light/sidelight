@@ -17,6 +17,10 @@ PREFIX ?= /usr/local
 SUFFIX ?= $(OS)-$(ARCH)
 
 BUNDLE ?= 0
+# The Tailscale helper for refresh from anywhere (tools/impactor-tailnet, built with Go: BUILDING.md).
+TAILNET ?= tools/impactor-tailnet
+# A code-signing identity for the Mac bundle (`security find-identity -v -p codesigning`); empty signs ad hoc.
+SIGN_IDENTITY ?=
 BIN1 ?=
 BIN2 ?=
 
@@ -45,7 +49,8 @@ clean:
 macos:
 	@mkdir -p dist
 ifeq ($(and $(BIN1),$(BIN2)),)
-	@cargo build --bins --workspace --$(PROFILE)
+	@cargo build --$(PROFILE) -p plumeimpactor
+	@cargo build --$(PROFILE) -p plumesign
 	@cp target/$(PROFILE)/plumeimpactor dist/plumeimpactor-$(SUFFIX)
 	@cp target/$(PROFILE)/plumesign dist/plumesign-$(SUFFIX)
 else
@@ -54,14 +59,27 @@ else
 	lipo -create -output dist/$${name}-$(SUFFIX) $(BIN1) $(BIN2)
 endif
 ifeq ($(BUNDLE),1)
-	@cp -R package/macos/Impactor.app dist/Impactor.app
-	@vtool -arch x86_64 -arch arm64 -set-build-version 1 10.12 26.0 -output dist/plumeimpactor-$(SUFFIX) dist/plumeimpactor-$(SUFFIX)
+	@rsync -a --delete --delete-excluded --exclude .keep package/macos/Impactor.app/ dist/Impactor.app/
+	@archs=""; for a in $$(lipo -archs dist/plumeimpactor-$(SUFFIX)); do archs="$$archs -arch $$a"; done; \
+		vtool $$archs -set-build-version 1 10.12 26.0 -output dist/plumeimpactor-$(SUFFIX) dist/plumeimpactor-$(SUFFIX)
 	@cp dist/plumeimpactor-$(SUFFIX) dist/Impactor.app/Contents/MacOS/Impactor
 	@chmod +x dist/Impactor.app/Contents/MacOS/Impactor
 	@strip dist/Impactor.app/Contents/MacOS/Impactor
 	@VERSION=$$(awk '/\[workspace.package\]/,/^$$/' Cargo.toml | sed -nE 's/version *= *"([^"]*)".*/\1/p'); \
 		/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $$VERSION" ./dist/Impactor.app/Contents/Info.plist; \
 		/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $$VERSION" ./dist/Impactor.app/Contents/Info.plist
+	@$(TAILNET)/build.sh $(if $(BIN2),mac-universal,mac)
+	@cp $(TAILNET)/build/impactor-tailnet dist/Impactor.app/Contents/MacOS/impactor-tailnet
+ifeq ($(SIGN_IDENTITY),)
+	@codesign --force --sign - dist/Impactor.app/Contents/MacOS/impactor-tailnet
+	@codesign --force --sign - dist/Impactor.app
+else
+	@codesign --force --options runtime --timestamp=none --sign "$(SIGN_IDENTITY)" \
+		dist/Impactor.app/Contents/MacOS/impactor-tailnet
+	@codesign --force --options runtime --timestamp=none --entitlements package/macos/Impactor.entitlements \
+		--sign "$(SIGN_IDENTITY)" dist/Impactor.app
+endif
+	@codesign --verify --deep --strict dist/Impactor.app
 endif
 
 linux:
@@ -142,10 +160,14 @@ windows:
 	@cargo build --bins --workspace --$(PROFILE)
 	@mkdir -p dist
 	@mkdir -p dist/nsis
+	@cd $(TAILNET) && go build -trimpath -tags "$$(sed -n 's/^TAGS=//p' build.sh)" -ldflags "-s -w" \
+		-o build/impactor-tailnet.exe .
 	@cp target/$(PROFILE)/plumesign.exe dist/plumesign-$(SUFFIX).exe
 	@cp target/$(PROFILE)/plumeimpactor.exe dist/Impactor-$(SUFFIX)-portable.exe
+	@cp $(TAILNET)/build/impactor-tailnet.exe dist/impactor-tailnet.exe
 ifeq ($(NSIS),1)
 	@cp target/$(PROFILE)/plumeimpactor.exe dist/nsis/
+	@cp $(TAILNET)/build/impactor-tailnet.exe dist/nsis/
 	@cp -r package/windows/* dist/nsis/
 	@VERSION=$$(awk '/\[workspace.package\]/,/^$$/' Cargo.toml | sed -nE 's/version *= *"([^"]*)".*/\1/p'); \
 		makensis -DAPPVERSION=$$VERSION dist/nsis/installer.nsi
