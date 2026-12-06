@@ -9,8 +9,8 @@
   "Self": {
     "ID": "nFAKE1CNTRL",
     "PublicKey": "nodekey:0000000000000000000000000000000000000000000000000000000000000001",
-    "HostName": "impactor-macbook",
-    "DNSName": "impactor-macbook.example-tailnet.ts.net.",
+    "HostName": "sidelight-macbook",
+    "DNSName": "sidelight-macbook.example-tailnet.ts.net.",
     "OS": "macOS",
     "UserID": 1001,
     "TailscaleIPs": [

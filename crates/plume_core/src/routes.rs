@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::AnisetteConfiguration;
 
 const FILE: &str = "sign-in-routes.json";
-/// Tried in this order; the first is the one Impactor has always used.
+/// Tried in this order; the first is the one Impactor always used.
 const SERVERS: &[&str] = &[
     "https://mac-ani.jkcoxson.com",
     "https://ani.sidestore.zip",
@@ -114,7 +114,7 @@ pub fn reset(dir: &Path) {
     }
 }
 
-/// `config` set up for `route`. Only the route Impactor has always used (the first server, the built-in Mac) keeps its
+/// `config` set up for `route`. Only the route Impactor always used (the first server, the built-in Mac) keeps its
 /// anisette state in the data folder; any other keeps its own in `anisette/<host>/<Mac>/`, so trying one never replaces
 /// the machine identity the saved sign-in belongs to.
 pub fn apply(config: &AnisetteConfiguration, route: &Route) -> AnisetteConfiguration {
@@ -147,7 +147,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn folder(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("impactor-routes-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("sidelight-routes-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir

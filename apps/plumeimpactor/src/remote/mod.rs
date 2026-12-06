@@ -414,7 +414,7 @@ pub async fn notice_keys(store: &AccountStore) {
     for (key, text) in due {
         hub_lock().key_noticed.insert(key, now);
         log::info!("Notice: {text}");
-        notify_rust::Notification::new().summary("Impactor").body(&text).show().ok();
+        notify_rust::Notification::new().summary("Sidelight").body(&text).show().ok();
     }
 }
 
@@ -436,13 +436,13 @@ pub fn to_bin(path: &Path) -> Result<(), String> {
     bin().delete(path).map_err(|e| e.to_string())
 }
 
-/// A test build's preview of Settings (`IMPACTOR_PREVIEW_REMOTE` = `qr`, `signed-in`, `name-box`,
+/// A test build's preview of Settings (`SIDELIGHT_PREVIEW_REMOTE` = `qr`, `signed-in`, `name-box`,
 /// `not-signed-in`, `away` or `broken`):
 /// made-up Tailscale states for the phones `preview-ipad` and `preview-iphone`, no helper started.
 /// `live` photographs the real helper's state and the settings file's phones instead.
 pub fn preview() -> Option<String> {
-    option_env!("IMPACTOR_TEST_SWITCHES")?;
-    std::env::var("IMPACTOR_PREVIEW_REMOTE").ok()
+    option_env!("SIDELIGHT_TEST_SWITCHES")?;
+    std::env::var("SIDELIGHT_PREVIEW_REMOTE").ok()
 }
 
 fn made_up() -> Option<String> {
@@ -499,7 +499,7 @@ fn preview_snapshot(kind: &str) -> Snapshot {
     Snapshot { status: Ok(status), phones, paired }
 }
 
-/// This computer's name on the tailnet: `impactor-<computer name>`.
+/// This computer's name on the tailnet: `sidelight-<computer name>`.
 pub fn hostname() -> String {
     node_name(&computer_name())
 }
@@ -528,7 +528,7 @@ fn computer_name() -> String {
 /// Lower-case letters, digits and single dashes, at most 63 characters (a DNS label).
 fn node_name(computer: &str) -> String {
     let base = computer.trim().trim_end_matches(".local");
-    let mut out = String::from("impactor");
+    let mut out = String::from("sidelight");
     let mut dash = true;
     for c in base.chars() {
         if c.is_ascii_alphanumeric() {
@@ -575,12 +575,12 @@ mod tests {
     }
 
     /// The real helper, on a test-switch build (the helper path is read from the environment only
-    /// there): IMPACTOR_TEST_SWITCHES=1 IMPACTOR_TAILNET_HELPER=<built helper>
+    /// there): SIDELIGHT_TEST_SWITCHES=1 SIDELIGHT_TAILNET_HELPER=<built helper>
     /// XDG_CONFIG_HOME=<scratch folder> `cargo test -p plumeimpactor helper_process -- --ignored --test-threads=1`.
     #[test]
     #[ignore]
     fn helper_process_restarts_and_stops() {
-        let helper = std::env::var("IMPACTOR_TAILNET_HELPER").expect("IMPACTOR_TAILNET_HELPER");
+        let helper = std::env::var("SIDELIGHT_TAILNET_HELPER").expect("SIDELIGHT_TAILNET_HELPER");
         let pid_of = || hub().lock().unwrap().process.as_ref().map(|p| p.pid());
         let switch = |on| {
             AccountStore::load_sync(&Some(store_path())).unwrap().set_remote_refresh_sync(on).unwrap();
@@ -608,9 +608,9 @@ mod tests {
         // Started again at once, and again over one that was killed a moment ago.
         let state = state_dir();
         let t = std::time::Instant::now();
-        let a = TailnetProcess::start(helper.as_ref(), &state, "impactor-test").unwrap();
+        let a = TailnetProcess::start(helper.as_ref(), &state, "sidelight-test").unwrap();
         std::process::Command::new("kill").args(["-9", &a.pid().to_string()]).status().unwrap();
-        let b = TailnetProcess::start(helper.as_ref(), &state, "impactor-test").unwrap();
+        let b = TailnetProcess::start(helper.as_ref(), &state, "sidelight-test").unwrap();
         assert!(t.elapsed() < std::time::Duration::from_secs(10));
         drop(a);
         drop(b);
@@ -674,10 +674,10 @@ mod tests {
 
     #[test]
     fn node_names() {
-        assert_eq!(node_name("My-MacBook-Air"), "impactor-my-macbook-air");
-        assert_eq!(node_name("DESKTOP_9K2 PC.local"), "impactor-desktop-9k2-pc");
-        assert_eq!(node_name("  "), "impactor");
-        assert_eq!(node_name("Café Mac"), "impactor-caf-mac");
+        assert_eq!(node_name("My-MacBook-Air"), "sidelight-my-macbook-air");
+        assert_eq!(node_name("DESKTOP_9K2 PC.local"), "sidelight-desktop-9k2-pc");
+        assert_eq!(node_name("  "), "sidelight");
+        assert_eq!(node_name("Café Mac"), "sidelight-caf-mac");
         assert!(node_name(&"x".repeat(100)).len() <= 63);
     }
 }

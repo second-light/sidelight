@@ -1,6 +1,6 @@
 # Update installs ("This is an update")
 
-Impactor can install a new build of an app by sending only the files that changed since this computer last installed
+Sidelight can install a new build of an app by sending only the files that changed since this computer last installed
 that app on the device. The device then patches the installed copy, using the same delta format Apple's `devicectl`
 sends. Impactor 2.7.3 always sent the whole app, so changing a few megabytes of a 7.1 GB game meant four minutes of
 sending and installing. As an update, the same install sends 17.7 MB, and sending and installing take two seconds; unpacking and signing on
@@ -8,7 +8,7 @@ the computer take as long as before.
 
 ## Using it
 
-1. Open the `.ipa` in Impactor.
+1. Open the `.ipa` in Sidelight.
 2. In the options list, under "Advanced:", tick "This is an update".
 3. Leave "Mode:" on Install, choose the device and press Install.
 
@@ -16,14 +16,14 @@ The first install with the box ticked sends the whole app, as before, and keeps 
 the same app to the same device with the box ticked sends only what changed. The progress screen is the same
 ("Sending to device...", then "Installing..."); the sending part ends sooner.
 
-When an update isn't possible, Impactor installs the whole app instead, without asking. That happens when this
+When an update isn't possible, Sidelight installs the whole app instead, without asking. That happens when this
 computer has no record of the app on that device, when the app has been installed again since (by another computer or
 another tool), or when the device refuses the patch. In the last two cases the log says
 `Update not possible (...); installing the whole app`.
 
 The box starts unticked each time an app file is opened. It has no effect in Export mode or for installs to the Mac.
 
-Impactor logs only errors unless `RUST_LOG` is set. Started with `RUST_LOG=info`, it logs a line for each install
+Sidelight logs only errors unless `RUST_LOG` is set. Started with `RUST_LOG=info`, it logs a line for each install
 with the box ticked, giving how many files and bytes were sent out of the app's total
 (`Sending 6 of 813 files, ...`).
 
@@ -47,10 +47,10 @@ The code is in `crates/plume_utils/src/update.rs`, reached through `Device::inst
 
 ### The record
 
-After every install through this path, Impactor writes a record of it:
+After every install through this path, Sidelight writes a record of it:
 
-- macOS and Linux: `~/.config/PlumeImpactor/updates/<UDID>/<bundle ID>.txt` (under `$XDG_CONFIG_HOME` when set)
-- Windows: `%APPDATA%\PlumeImpactor\updates\<UDID>\<bundle ID>.txt`
+- macOS and Linux: `~/.config/Sidelight/updates/<UDID>/<bundle ID>.txt` (under `$XDG_CONFIG_HOME` when set)
+- Windows: `%APPDATA%\Sidelight\updates\<UDID>\<bundle ID>.txt`
 
 The first line holds the device's own marks for that install, read from `installation_proxy`: the app's
 `SequenceNumber` and `Path`. Both change with every install and stay the same when the app is only opened. Each
@@ -62,7 +62,7 @@ are left out, as in the normal install.
 On the next install with the box ticked, `install` scans the freshly signed app, hashing every file, and loads the
 record. `send_changes` asks the device for the app's current `SequenceNumber` and `Path`. If they match the record,
 the installed copy is exactly what the record lists, and a delta against it is safe. If they differ, something else
-installed the app in between and the record no longer describes it, so Impactor deletes the record and does a full
+installed the app in between and the record no longer describes it, so Sidelight deletes the record and does a full
 install.
 
 This check is what makes the record trustworthy. An install made without the box, by another tool or from another
@@ -134,12 +134,12 @@ Approaches that didn't work:
 - Hard links on the device, to rebuild the app from the installed copy: AFC refuses them.
 - Keeping an unpacked copy of the app in `PublicStaging` between installs: installd consumes the folder when it
   installs from it.
-- The `#CreateSparseIPA` line `devicectl` sometimes writes into its commands file: it has no effect, so Impactor leaves
+- The `#CreateSparseIPA` line `devicectl` sometimes writes into its commands file: it has no effect, so Sidelight leaves
   it out.
 
 ### Falling back
 
-If the update fails for any reason (the marks differ, an upload fails, installd refuses the delta), Impactor logs it
+If the update fails for any reason (the marks differ, an upload fails, installd refuses the delta), Sidelight logs it
 and does a full install. A sparse package that installd refused is removed from `PublicStaging`, and each update clears
 any old one before it starts. The record is deleted before the full install, so a full install that fails leaves no
 stale record. After a successful install by either route a new record is written. If the device can't be asked for
@@ -148,7 +148,7 @@ its marks at that point, the install still counts as done and the next update se
 ### Full installs
 
 A full install through this path (the first install with the box ticked, and every fall-back) uploads the app with
-Impactor's own code (`send_all`), reading each file in 8 MiB pieces. idevice's install helper, which the plain install
+Sidelight's own code (`send_all`), reading each file in 8 MiB pieces. idevice's install helper, which the plain install
 uses, reads each file whole into memory, which matters for files of several gigabytes. Folders are made first, empty
 ones included.
 
@@ -182,7 +182,7 @@ Wi-Fi. See [auto-refresh.md](auto-refresh.md) and [refresh-from-anywhere.md](ref
 - On an iPad Air (iOS 27.2.1), with a test app under its own bundle ID: files added, changed and removed at the top
   level and inside folders, and whole folders removed, each installed as a delta. Also the fall-back after another tool
   reinstalled the app, and after a damaged record.
-- Through Impactor's window, with a small test app of 9 files: the first install with the box ticked sent all 9, the
+- Through Sidelight's window, with a small test app of 9 files: the first install with the box ticked sent all 9, the
   second only the 4 that re-signing changes.
 - A 7.1 GB game (813 files, unpacked size) on the same iPad Air over the cable, with one file added between the two
   installs:

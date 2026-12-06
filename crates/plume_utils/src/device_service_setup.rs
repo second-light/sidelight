@@ -68,7 +68,7 @@ pub fn package_runs_on(native: &str) -> bool {
 /// Apple signed it, and installs it once Windows has asked the user. Blocks until done: run it on a thread of its own.
 #[cfg(windows)]
 pub fn set_up(mut step: impl FnMut(Step)) -> Result<(), SetupError> {
-    // A work folder: removed when Set up ends, or by the sweep at the next start if Impactor is quit meanwhile.
+    // A work folder: removed when Set up ends, or by the sweep at the next start if Sidelight is quit meanwhile.
     let folder = crate::stage::Stage::new("device_service").map_err(|error| SetupError::Saving(error.to_string()))?;
     let (msi, log) = (folder.path().join(FILE_NAME), folder.path().join("install.log"));
     let result = fetch(&msi, &mut step).and_then(|()| {
@@ -79,7 +79,7 @@ pub fn set_up(mut step: impl FnMut(Step)) -> Result<(), SetupError> {
     });
     // Windows Installer's own log is kept only when installing went wrong, in one place written over each time.
     if result.is_err() && log.exists() {
-        let kept = std::env::temp_dir().join("Impactor device service install.log");
+        let kept = std::env::temp_dir().join("Sidelight device service install.log");
         match std::fs::copy(&log, &kept) {
             Ok(_) => log::warn!("Windows Installer's log of setting up Apple's device service: {}", kept.display()),
             Err(error) => log::warn!("Windows Installer's log couldn't be kept: {error}"),
@@ -377,7 +377,7 @@ mod tests {
     struct Scratch(std::path::PathBuf);
     impl Scratch {
         fn new() -> Self {
-            let folder = std::env::temp_dir().join(format!("impactor-setup-test-{}", uuid::Uuid::new_v4()));
+            let folder = std::env::temp_dir().join(format!("sidelight-setup-test-{}", uuid::Uuid::new_v4()));
             std::fs::create_dir(&folder).unwrap();
             Scratch(folder)
         }

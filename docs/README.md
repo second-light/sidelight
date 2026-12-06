@@ -9,7 +9,7 @@ was tested. [CHANGELOG.md](../CHANGELOG.md) lists every change; [BUILDING.md](..
 | [auto-refresh.md](auto-refresh.md) | Auto Refresh: renewing apps before they stop opening, warnings, retries |
 | [refresh-from-anywhere.md](refresh-from-anywhere.md) | Renewing apps on a phone away from home, through Tailscale |
 | [sign-in.md](sign-in.md) | The Apple ID sign-in fixes: the identity Apple accepts, two-factor codes |
-| [apple-changes.md](apple-changes.md) | Coping with changes on Apple's side, and what Impactor contacts |
+| [apple-changes.md](apple-changes.md) | Coping with changes on Apple's side, and what Sidelight contacts |
 | [keychain.md](keychain.md) | Keeping an app's keychain when installing over another tool's copy |
 | [work-folders.md](work-folders.md) | Cleaning up the staged copies of apps in the temp folder |
 | [windows-device-service.md](windows-device-service.md) | Apple's device service on Windows: following it, and setting it up without iTunes |

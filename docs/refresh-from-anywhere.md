@@ -1,25 +1,25 @@
 # Refresh from anywhere
 
-[Auto Refresh](auto-refresh.md) can renew an app only while the phone is plugged in or on the computer's own Wi-Fi. An app signed with a free Apple ID stops opening after 7 days, so a phone that spends a week away from home comes back with apps that won't open. Refresh from anywhere lets a Mac or Windows PC left on at home renew them wherever the phone is, as long as the phone is joined to some Wi-Fi network (work, a hotel, a café, another phone's Personal Hotspot) and has the Tailscale app switched on. Impactor reaches the phone through Apple's RemotePairing tunnel, the network door iOS 17 and later keep for developer tools, carried across the internet by Tailscale. Tailscale's own Go code runs in a small helper program that ships with Impactor and runs only while the feature is switched on.
+[Auto Refresh](auto-refresh.md) can renew an app only while the phone is plugged in or on the computer's own Wi-Fi. An app signed with a free Apple ID stops opening after 7 days, so a phone that spends a week away from home comes back with apps that won't open. Refresh from anywhere lets a Mac or Windows PC left on at home renew them wherever the phone is, as long as the phone is joined to some Wi-Fi network (work, a hotel, a café, another phone's Personal Hotspot) and has the Tailscale app switched on. Sidelight reaches the phone through Apple's RemotePairing tunnel, the network door iOS 17 and later keep for developer tools, carried across the internet by Tailscale. Tailscale's own Go code runs in a small helper program that ships with Sidelight and runs only while the feature is switched on.
 
 ## What it needs
 
-- A Mac or a Windows PC that stays on with Impactor running. Launch on Startup keeps Impactor in the menu bar or tray. On Windows, use the installer or the portable zip, keeping `impactor-tailnet.exe` beside `Impactor.exe`. Linux is not supported.
+- A Mac or a Windows PC that stays on with Sidelight running. Launch on Startup keeps Sidelight in the menu bar or tray. On Windows, use the installer or the portable zip, keeping `sidelight-tailnet.exe` beside `Sidelight.exe`. Linux is not supported.
 - Apps installed with Auto Refresh ticked.
-- On each iPhone or iPad, the free Tailscale app from the App Store, signed in to the same Tailscale account as Impactor.
+- On each iPhone or iPad, the free Tailscale app from the App Store, signed in to the same Tailscale account as Sidelight.
 - The phone joined to a Wi-Fi network when an app is due. Mobile data alone is not enough (see "Why the phone must be on Wi-Fi").
 
 ## Setting it up
 
 1. On the phone, install Tailscale from the App Store, tap Log in, sign in (for example with Continue with Apple, or a Google, Microsoft or GitHub account), and tap Allow when iOS asks to add a VPN configuration.
-2. In Impactor, install your apps with Auto Refresh ticked, if they aren't already. Keep the phone plugged in, or on the same Wi-Fi as the computer.
-3. Open Settings and turn on "Refresh from anywhere". On a Mac, macOS asks once whether Impactor may use Reminders (see "The reminder on the phone").
-4. Under "Tailscale:", a QR code appears within a few seconds. Scan it with the phone's camera and sign in with the same account as the Tailscale app. If it can't be scanned, use "Open link" or "Copy link" instead. The column then reads "Signed in", with this computer's name in Tailscale, `impactor-<computer name>`.
-5. At the same time, Impactor asks each phone that is plugged in or on the same Wi-Fi to trust this computer, with the notice "Unlock <phone> and tap Trust to finish setting up refresh from anywhere." Unlock the phone, tap Trust and enter its passcode within 3 minutes. A phone that misses it is asked again the next time it is plugged in by cable.
+2. In Sidelight, install your apps with Auto Refresh ticked, if they aren't already. Keep the phone plugged in, or on the same Wi-Fi as the computer.
+3. Open Settings and turn on "Refresh from anywhere". On a Mac, macOS asks once whether Sidelight may use Reminders (see "The reminder on the phone").
+4. Under "Tailscale:", a QR code appears within a few seconds. Scan it with the phone's camera and sign in with the same account as the Tailscale app. If it can't be scanned, use "Open link" or "Copy link" instead. The column then reads "Signed in", with this computer's name in Tailscale, `sidelight-<computer name>`.
+5. At the same time, Sidelight asks each phone that is plugged in or on the same Wi-Fi to trust this computer, with the notice "Unlock <phone> and tap Trust to finish setting up refresh from anywhere." Unlock the phone, tap Trust and enter its passcode within 3 minutes. A phone that misses it is asked again the next time it is plugged in by cable.
 6. Under "Devices:", press "Check now". Each phone should read "Ready · reached just now".
-7. Leave the computer on with Impactor running.
+7. Leave the computer on with Sidelight running.
 
-If a phone reads "Not found on your Tailscale", a box appears under it, "Its Tailscale name", with the account's iPhones and iPads offered under "Is it one of these?". Type or pick the name the Tailscale app on the phone shows for it (or its `100.x.y.z` address) and press Save; Impactor checks it at once.
+If a phone reads "Not found on your Tailscale", a box appears under it, "Its Tailscale name", with the account's iPhones and iPads offered under "Is it one of these?". Type or pick the name the Tailscale app on the phone shows for it (or its `100.x.y.z` address) and press Save; Sidelight checks it at once.
 
 ## What the user sees
 
@@ -33,7 +33,7 @@ The section has the switch, the line "Refreshes your apps from anywhere, as long
 - "Signed in", this computer's Tailscale name and "Sign out"; from 14 days before this computer's sign-in runs out, also "Sign-in ends <date>" and "Sign in again";
 - "Not signed in" and "Sign in";
 - "Starting…";
-- "Not working", with the reason (for example "Impactor's Tailscale helper isn't running").
+- "Not working", with the reason (for example "Sidelight's Tailscale helper isn't running").
 
 "Devices:" lists each iPhone and iPad with Auto Refresh apps, with a coloured dot and one of these lines, then the "Check now" button:
 
@@ -57,7 +57,7 @@ An app whose phone was last reached through Tailscale reads "<app>: runs out in 
 
 - "Unlock <phone> and tap Trust to finish setting up refresh from anywhere."
 - "<app> on <phone> stops opening in 35 hours. Join any Wi-Fi with Tailscale on, or plug it in."
-- "Plug <phone> into this computer once, so Impactor can refresh it from anywhere again."
+- "Plug <phone> into this computer once, so Sidelight can refresh it from anywhere again."
 - "<app> needs a full install: plug <phone> in or bring it home."
 - "Sign in to Tailscale again: this computer's sign-in runs out on <day>" and "Open the Tailscale app on <phone> to keep it signed in (it runs out on <day>)", each at most once a day.
 
@@ -68,11 +68,11 @@ An app whose phone was last reached through Tailscale reads "<app>: runs out in 
 ```
  Computer at home                                  Phone, on any Wi-Fi
  +----------------------------------+              +-----------------------------------+
- | Impactor: the refresh checker    |              | Tailscale app (VPN On Demand)     |
+ | Sidelight: the refresh checker    |              | Tailscale app (VPN On Demand)     |
  |   |                              |              |                                   |
  |   | SOCKS5 proxy on 127.0.0.1    |              | RemotePairing door, TCP 49152     |
  |   v                              |  Tailscale   |   pair-verify with the pairing    |
- | impactor-tailnet (Go, tsnet) ====|=============>|   Apple's TLS-PSK tunnel          |
+ | sidelight-tailnet (Go, tsnet) ====|=============>|   Apple's TLS-PSK tunnel          |
  |                                  | direct or    |     misagent (profiles)           |
  |                                  | relayed      |     installation_proxy, AFC       |
  +----------------------------------+              +-----------------------------------+
@@ -93,10 +93,10 @@ iOS 17 and later have a second door meant for network use: the RemotePairing ser
 | Tailscale | an app on the phone and an account; nothing on the router | Works through home routers without changing their settings. Each device keeps a fixed name and address when its network changes. Has a free personal plan. Used. |
 | ZeroTier | an app on the phone | Works the same way, but has no fixed names without extra set-up. |
 | WireGuard to a home router, or Headscale | router settings, or a server to run | Works, but is beyond most users. |
-| A relay server run for Impactor | a VPN app on the phone anyway, and a server | No gain over Tailscale. |
+| A relay server run for Sidelight | a VPN app on the phone anyway, and a server | No gain over Tailscale. |
 | Port forwarding to the phone | | Impossible: the phone sits behind someone else's router or the mobile network. |
 
-The phone needs Tailscale's own app because a VPN inside a sideloaded app needs Apple's Network Extension capability, which Apple gives only to paid developer accounts. The Tailscale app keeps itself on: while it is enabled it sets a VPN On Demand rule (iOS Settings shows "'Tailscale' will connect on demand"), so it comes back after a restart, an update or a crash. The computer and the phone must be signed in to the same Tailscale account: a device shared in from another account can receive connections but not start them, and Impactor starts the connection to the phone.
+The phone needs Tailscale's own app because a VPN inside a sideloaded app needs Apple's Network Extension capability, which Apple gives only to paid developer accounts. The Tailscale app keeps itself on: while it is enabled it sets a VPN On Demand rule (iOS Settings shows "'Tailscale' will connect on demand"), so it comes back after a restart, an update or a crash. The computer and the phone must be signed in to the same Tailscale account: a device shared in from another account can receive connections but not start them, and Sidelight starts the connection to the phone.
 
 ### Routes with no app on the phone
 
@@ -110,38 +110,38 @@ The phone needs Tailscale's own app because a VPN inside a sideloaded app needs 
 
 ### Why the phone must be on Wi-Fi
 
-iOS opens the developer ports (49152 and 62078) only while the phone is joined to a Wi-Fi network; on mobile data alone they are closed. This is reported by idevice's author and in upstream issue #307; it has not been checked, as the test iPad has no mobile data. Any Wi-Fi counts, another phone's Personal Hotspot included (tested). Turning mobile data off for a moment with a Shortcut, as SideStore's "cellular refresh" does, fails while the phone is locked, so Impactor doesn't try it.
+iOS opens the developer ports (49152 and 62078) only while the phone is joined to a Wi-Fi network; on mobile data alone they are closed. This is reported by idevice's author and in upstream issue #307; it has not been checked, as the test iPad has no mobile data. Any Wi-Fi counts, another phone's Personal Hotspot included (tested). Turning mobile data off for a moment with a Shortcut, as SideStore's "cellular refresh" does, fails while the phone is locked, so Sidelight doesn't try it.
 
 ### The Tailscale helper
 
-Impactor's side of Tailscale is a small Go program, `impactor-tailnet` (`tools/impactor-tailnet/main.go`), built on Tailscale's `tsnet` package (Tailscale 1.106.3, pinned in `go.mod`). It ships inside the Mac app (`Impactor.app/Contents/MacOS/impactor-tailnet`, signed before the app) and on Windows beside `plumeimpactor.exe` in the installer and beside `Impactor.exe` in the portable zip. Impactor starts it only while the switch is on: at launch if the switch was left on, and when the switch is turned on. Turning the switch off stops it.
+Sidelight's side of Tailscale is a small Go program, `sidelight-tailnet` (`tools/sidelight-tailnet/main.go`), built on Tailscale's `tsnet` package (Tailscale 1.106.3, pinned in `go.mod`). It ships inside the Mac app (`Sidelight.app/Contents/MacOS/sidelight-tailnet`, signed before the app) and on Windows beside `Sidelight.exe` in the installer and beside `Sidelight.exe` in the portable zip. Sidelight starts it only while the switch is on: at launch if the switch was left on, and when the switch is turned on. Turning the switch off stops it.
 
-| Tailscale in Impactor | For | Against |
+| Tailscale in Sidelight | For | Against |
 |---|---|---|
 | `tsnet` in a helper program (used) | Tailscale's main code, the same as its apps: direct connections through home routers at the networks' own speed; its status gives the login link, key expiry and the account's devices | A second program to ship and start, about 20 MB |
-| `tailscale-rs` (Tailscale's Rust library) inside Impactor | Rust, nothing extra to ship; worked in a prototype | Relays only (0.1 to 0.3 MB/s measured); marked unstable and insecure until an outside audit, and needs `TS_RS_EXPERIMENT=this_is_unstable_software`; no list of the account's devices; no Intel Mac |
+| `tailscale-rs` (Tailscale's Rust library) inside Sidelight | Rust, nothing extra to ship; worked in a prototype | Relays only (0.1 to 0.3 MB/s measured); marked unstable and insecure until an outside audit, and needs `TS_RS_EXPERIMENT=this_is_unstable_software`; no list of the account's devices; no Intel Mac |
 | `libtailscale` (the Go code as a C library) | Mature and fast | Hands connections over with Unix-only calls (`syscall.Socketpair`, `syscall.UnixRights`), so it doesn't build for Windows |
 | Tailscale's own `tailscaled`, bundled | Mature and fast | Made to run as a system service: more to start, configure and stop |
 
-How Impactor and the helper talk (`apps/plumeimpactor/src/remote/tailnet.rs`):
+How Sidelight and the helper talk (`apps/plumeimpactor/src/remote/tailnet.rs`):
 
-1. `TailnetProcess::start()` runs `impactor-tailnet --state <data folder>/tailscale --hostname impactor-<computer name>` with its standard input, output and error as pipes, and no console window on Windows.
+1. `TailnetProcess::start()` runs `sidelight-tailnet --state <data folder>/tailscale --hostname sidelight-<computer name>` with its standard input, output and error as pipes, and no console window on Windows.
 2. The helper starts a tsnet node and its loopback server (`tsnet.Server.Loopback()`), which listens on 127.0.0.1 only and serves a SOCKS5 proxy onto the tailnet and Tailscale's LocalAPI. tsnet makes a random password for each at every start. The helper writes one JSON line to its standard output, `{"addr": ..., "proxy_cred": ..., "localapi_cred": ...}`, and nothing else.
-3. Impactor reads `/localapi/v0/status` (`TailnetHandle::status()`, `parse_status()`): the `BackendState`, the `AuthURL` while a sign-in waits, this node's key expiry, and each device on the account with its name, system, addresses, whether it is online, its key expiry, and whether the connection to it is direct (`CurAddr` set) or through a relay. Signing in again and signing out are `POST`s to `login-interactive` and `logout`.
+3. Sidelight reads `/localapi/v0/status` (`TailnetHandle::status()`, `parse_status()`): the `BackendState`, the `AuthURL` while a sign-in waits, this node's key expiry, and each device on the account with its name, system, addresses, whether it is online, its key expiry, and whether the connection to it is direct (`CurAddr` set) or through a relay. Signing in again and signing out are `POST`s to `login-interactive` and `logout`.
 4. Connections to a phone go through the proxy (`TailnetHandle::connect()`, with `tokio-socks`). What comes back is a plain Tokio TCP stream, which idevice uses like any other.
-5. The helper runs until its standard input closes. When Impactor quits, crashes or is killed, the operating system closes that pipe and the helper ends. Dropping `TailnetProcess` closes the pipe, and kills the helper if it is still there 2 s later.
+5. The helper runs until its standard input closes. When Sidelight quits, crashes or is killed, the operating system closes that pipe and the helper ends. Dropping `TailnetProcess` closes the pipe, and kills the helper if it is still there 2 s later.
 
-A separate process rather than a library: the Go code can't be linked into Impactor on Windows (see `libtailscale` above), and a process boundary keeps Go's runtime, threads and TLS stack out of Impactor, so the two can't clash. The passwords keep other programs and other users on the computer from using the proxy or reading the status. They travel over the pipe only and are never written to disk or to the log.
+A separate process rather than a library: the Go code can't be linked into Sidelight on Windows (see `libtailscale` above), and a process boundary keeps Go's runtime, threads and TLS stack out of Sidelight, so the two can't clash. The passwords keep other programs and other users on the computer from using the proxy or reading the status. They travel over the pipe only and are never written to disk or to the log.
 
 The rest of its life cycle:
 
 - A lock file in the state folder (`helper.lock`: `flock` on macOS and Linux, `LockFileEx` on Windows) stops two helpers using one folder. A start that finds it held ("state folder in use") is tried again for up to 10 s while the old helper ends.
 - `helper_step()` (`apps/plumeimpactor/src/remote/mod.rs`) starts the helper again when it has died, or when it has left 3 status requests in a row unanswered, but never more often than every 20 s. Starting happens outside the shared lock, so Settings doesn't freeze while a helper starts.
-- A pass that runs while the helper is still connecting waits up to 15 s for it to leave `Starting` (`still_starting()`). Without the wait, the first pass after Impactor opened ran in the same second as the helper's start and gave up until the next pass, 3 minutes later.
+- A pass that runs while the helper is still connecting waits up to 15 s for it to leave `Starting` (`still_starting()`). Without the wait, the first pass after Sidelight opened ran in the same second as the helper's start and gave up until the next pass, 3 minutes later.
 - The HTTP client keeps no idle connections (`pool_max_idle_per_host(0)`). Each request runs on whichever Tokio runtime makes it, and a connection kept from a runtime that had gone idle hung the next request for the whole 10 s timeout.
 - Before the first sign-in, Go writes empty lists and maps in the status as `null`; `null_as_default` reads them as empty. Without it, Settings showed "Not working" and no QR code until a sign-in that couldn't start.
 
-Left out of the helper at build time (the `TAGS` line in `tools/impactor-tailnet/build.sh`, which the release workflow also reads): log upload, network flow logs, device posture (which reads serial numbers), the list of listening ports, self-update, SSH, Taildrop, the web client, Drive, packet capture, TPM and the peer API. The peer API had to go: in userspace mode it listened on a TCP port on every network the computer was on, and with `ts_omit_peerapiserver` `lsof` shows no listening port left. `envknob.SetNoLogsNoSupport()` also turns log upload off at run time. Watched for two minutes at a time, the helper contacted only Tailscale's coordination server before sign-in, and that server and one relay (DERP) server once signed in. The binary holds no address of Tailscale's log server.
+Left out of the helper at build time (the `TAGS` line in `tools/sidelight-tailnet/build.sh`, which the release workflow also reads): log upload, network flow logs, device posture (which reads serial numbers), the list of listening ports, self-update, SSH, Taildrop, the web client, Drive, packet capture, TPM and the peer API. The peer API had to go: in userspace mode it listened on a TCP port on every network the computer was on, and with `ts_omit_peerapiserver` `lsof` shows no listening port left. `envknob.SetNoLogsNoSupport()` also turns log upload off at run time. Watched for two minutes at a time, the helper contacted only Tailscale's coordination server before sign-in, and that server and one relay (DERP) server once signed in. The binary holds no address of Tailscale's log server.
 
 Built with `CGO_ENABLED=0`, `-trimpath` and `-ldflags "-s -w"`, the helper is about 20 MB for Apple silicon and about 22 MB for Windows x86_64.
 
@@ -150,7 +150,7 @@ Built with `CGO_ENABLED=0`, `-trimpath` and `-ldflags "-s -w"`, the helper is ab
 The route was first proven with `tailscale-rs` built into a test program. Three faults had to be fixed there, and each shaped the helper's design:
 
 1. rustls panicked at the first connection ("Could not automatically determine the process-level CryptoProvider"): idevice brings rustls's `ring` engine and tailscale-rs brings `aws-lc`, so neither is the default. Installing `ring`'s provider first fixed it. With the helper in its own process, the two never meet.
-2. The first connection after start-up was reset when it was made before tailscale-rs had picked its relay server. Trying again after 1.5 s fixed it. Impactor now waits for the helper's `BackendState` to be `Running` before connecting.
+2. The first connection after start-up was reset when it was made before tailscale-rs had picked its relay server. Trying again after 1.5 s fixed it. Sidelight now waits for the helper's `BackendState` to be `Running` before connecting.
 3. tailscale-rs's `TcpStream::poll_write` isn't cancel-safe. While a write is pending it keeps the first buffer it was given; called again with a different buffer, it sends the old one and reports the new one as sent. jktcp's adapter cancels writes inside `select!`, so data went missing: the tunnel came up, then its first connection stalled, and a packet capture showed the iPad resending its SYN-ACK while the computer's data was never acknowledged. Handing idevice one end of a 256 KiB `tokio::io::duplex` and copying between its other end and the Tailscale stream with `tokio::io::copy_bidirectional`, which always retries the same bytes, fixed it. Through the helper, idevice gets a plain Tokio TCP stream, which doesn't have the problem.
 
 With those fixes the prototype installed a profile on an iPad Air that was on another phone's hotspot, out of the computer's reach otherwise, in 4.6 s from a standing start. Every packet went through Tailscale's relays at 0.1 to 0.3 MB/s, though: fine for a profile, slow for a re-sign. That is why the shipped design runs Tailscale's Go code, which connects directly where it can.
@@ -165,11 +165,11 @@ Inside Apple's tunnel, idevice runs its own userspace TCP, the `jktcp` crate. Tw
 | 0.1.8, idevice's packet size (15,940 bytes: the link size less 60) | Keeps up to 1 MiB in flight, but large writes timed out: a packet capture showed the iPad stops acknowledging packets of that size. |
 | 0.1.8, 4,000-byte packets | 50 MB sent over AFC at 11.3 MB/s; a profile installed in 0.31 s. |
 
-Packet sizes from 1,220 to 8,000 bytes all worked. Impactor locks `jktcp` at 0.1.8 (idevice's pinned revision builds with it unchanged) and sets `TUNNEL_MSS` (4,000, `crates/plume_utils/src/remote.rs`) on every tunnel it opens, the one Utilities uses to make a pairing file included. Over the internet, with 30 to 80 ms for each round trip, waiting for every packet would be far slower still. The capture came from jktcp's own `pcap()` handle, which `tcpdump -r` reads without administrator rights.
+Packet sizes from 1,220 to 8,000 bytes all worked. Sidelight locks `jktcp` at 0.1.8 (idevice's pinned revision builds with it unchanged) and sets `TUNNEL_MSS` (4,000, `crates/plume_utils/src/remote.rs`) on every tunnel it opens, the one Utilities uses to make a pairing file included. Over the internet, with 30 to 80 ms for each round trip, waiting for every packet would be far slower still. The capture came from jktcp's own `pcap()` handle, which `tcpdump -r` reads without administrator rights.
 
 ### Setting up each phone: the pairing
 
-The remote pairing is the file Impactor's Utilities already make: `plume_<udid>.plist` in the data folder (`Device::ensure_remote_pairing()`, `get_rsd_pairing_file()` in `crates/plume_utils/src/device.rs`). Impactor opens CoreDeviceProxy over usbmuxd, finds the untrusted tunnel service, and pairs with a new identity; the phone asks "Trust This Computer?". An existing file is reused, so a phone already paired there needs no new Trust.
+The remote pairing is the file Sidelight's Utilities already make: `plume_<udid>.plist` in the data folder (`Device::ensure_remote_pairing()`, `get_rsd_pairing_file()` in `crates/plume_utils/src/device.rs`). Sidelight opens CoreDeviceProxy over usbmuxd, finds the untrusted tunnel service, and pairs with a new identity; the phone asks "Trust This Computer?". An existing file is reused, so a phone already paired there needs no new Trust.
 
 `pair_phone()` (`apps/plumeimpactor/src/remote/setup.rs`) runs only with the switch on, only for a phone in the Auto Refresh list, and only when:
 
@@ -179,7 +179,7 @@ The remote pairing is the file Impactor's Utilities already make: `plume_<udid>.
 
 It never runs at launch (`Switched::AtLaunch`, whose `pairs_phones()` is false), nor because a phone joined the Wi-Fi: nobody may be holding the phone, and a Trust box nobody answers blocks the next attempt for a while. One attempt runs per phone at a time, with 3 minutes to answer. When the phone has no pairing file yet, the Trust notice is shown first; an existing file is reused without asking. On "Don't Trust", or no answer, it stops until the next of those occasions, and Settings stops showing "Unlock it and tap Trust".
 
-Once paired, Impactor reads the phone's model (`ProductType`, such as `iPad14,8`) and saves its Tailscale name.
+Once paired, Sidelight reads the phone's model (`ProductType`, such as `iPad14,8`) and saves its Tailscale name.
 
 Pairing files are made readable by their own user only (0600) when made, whenever they are used, and, for every `plume_*.plist` in the data folder, when the switch is turned on. Utilities and Apple's own tools write them readable by every user of the computer.
 
@@ -216,20 +216,20 @@ CoreDevice's own app list (`appservice`) fails over the tunnel ("XPC response mi
 
 ### Keeping the computer awake
 
-A sleeping computer renews nothing. With the switch on and the computer on mains power, Impactor keeps it from idle sleep while any app is due and can still be renewed from here: its phone is paired, it hasn't run out, and it isn't waiting for the cable (`keeps_awake()`; `apps/plumeimpactor/src/awake.rs`). On a Mac this is a power assertion, `PreventUserIdleSystemSleep`, named "Impactor is renewing apps", which `pmset -g assertions` lists. On Windows it is `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` on a thread of its own. Neither needs administrator rights. The display may still turn off, and closing a laptop's lid still puts it to sleep.
+A sleeping computer renews nothing. With the switch on and the computer on mains power, Sidelight keeps it from idle sleep while any app is due and can still be renewed from here: its phone is paired, it hasn't run out, and it isn't waiting for the cable (`keeps_awake()`; `apps/plumeimpactor/src/awake.rs`). On a Mac this is a power assertion, `PreventUserIdleSystemSleep`, named "Sidelight is renewing apps", which `pmset -g assertions` lists. On Windows it is `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` on a thread of its own. Neither needs administrator rights. The display may still turn off, and closing a laptop's lid still puts it to sleep.
 
 The decision is made again after every pass, so the hold ends once nothing is due or the computer goes on battery. Usually it lasts a few minutes every few days; for a phone that can't be reached, it can last until the day its app runs out.
 
 ### The reminder on the phone (Mac only)
 
-If the computer is off, or the phone stays out of reach, the warnings on the computer go unseen. On a Mac, Impactor also keeps a reminder in the Reminders app, which iCloud carries to the phone (`apps/plumeimpactor/src/reminders.rs`, EventKit through the `objc2-event-kit` crate):
+If the computer is off, or the phone stays out of reach, the warnings on the computer go unseen. On a Mac, Sidelight also keeps a reminder in the Reminders app, which iCloud carries to the phone (`apps/plumeimpactor/src/reminders.rs`, EventKit through the `objc2-event-kit` crate):
 
-- one reminder per app per phone, in a Reminders list named "Impactor" in iCloud (made if missing), titled "Refresh <app> on <phone>", with the notes "Join Wi-Fi with Tailscale on, or plug it into the computer.";
+- one reminder per app per phone, in a Reminders list named "Sidelight" in iCloud (made if missing), titled "Refresh <app> on <phone>", with the notes "Join Wi-Fi with Tailscale on, or plug it into the computer.";
 - due, with an alert, 2 days before the app stops opening, moved earlier into the daytime (09:00 to 21:00, the computer's time) when that falls at night (`alert_time()`);
 - moved to the new date after every renewal, by any route, so it goes off only once renewals have stopped, even if the computer has been switched off since; one that was ticked off or deleted is made again at the next renewal;
 - removed by Forget App, or by unticking "Also remind me in the Reminders app".
 
-Reminders are made only while the switch and the tick-box are both on. With the switch off, ones made earlier are still moved after renewals, so none goes off for an app that was renewed (`reminder_step()`). macOS's question about Reminders is asked only when someone is at the computer: when the switch is turned on or the tick-box ticked. The checker never asks, and gives Reminders 30 s at most. Impactor finds its reminder again by its title in any of its 15 languages (`is_for()`), so two Macs on one iCloud account share one reminder and no technical key shows in it. When Reminders access is withdrawn, or the Mac's Reminders aren't kept in iCloud, Impactor says once that it can't reach Reminders and leaves them alone. The app's `Info.plist` carries `NSRemindersFullAccessUsageDescription`, and the signed Mac app the Reminders entitlement needed under the hardened runtime.
+Reminders are made only while the switch and the tick-box are both on. With the switch off, ones made earlier are still moved after renewals, so none goes off for an app that was renewed (`reminder_step()`). macOS's question about Reminders is asked only when someone is at the computer: when the switch is turned on or the tick-box ticked. The checker never asks, and gives Reminders 30 s at most. Sidelight finds its reminder again by its title in any of its 15 languages (`is_for()`), so two Macs on one iCloud account share one reminder and no technical key shows in it. When Reminders access is withdrawn, or the Mac's Reminders aren't kept in iCloud, Sidelight says once that it can't reach Reminders and leaves them alone. The app's `Info.plist` carries `NSRemindersFullAccessUsageDescription`, and the signed Mac app the Reminders entitlement needed under the hardened runtime.
 
 ### Tailscale keys, switching off, signing out
 
@@ -240,18 +240,18 @@ Reminders are made only while the switch and the tick-box are both on. With the 
 ## Security and privacy
 
 - A renewal's traffic is inside Apple's TLS-PSK tunnel, keyed by the pairing, inside Tailscale's encrypted network. A flaw in either layer alone would not expose it.
-- The helper listens on 127.0.0.1 only. Its proxy and its status need passwords made at each start and handed to Impactor over a pipe. The peer API is compiled out, so the helper opens no port on any network and nothing on the tailnet can connect to it.
+- The helper listens on 127.0.0.1 only. Its proxy and its status need passwords made at each start and handed to Sidelight over a pipe. The peer API is compiled out, so the helper opens no port on any network and nothing on the tailnet can connect to it.
 - Log upload, flow logs and device posture are compiled out; the helper talks only to Tailscale's coordination and relay servers.
-- No passwords pass through Impactor: Tailscale's sign-in happens on Tailscale's own web page, reached through the QR code, and the Apple ID sign-in is Impactor's existing one.
+- No passwords pass through Sidelight: Tailscale's sign-in happens on Tailscale's own web page, reached through the QR code, and the Apple ID sign-in is Sidelight's existing one.
 - Pairing files and the helper's state folder (`tailscale/`, 0700, its files 0600) are readable only by their own user on macOS; on Windows both are in the user's own `AppData`.
 - A "Trust This Computer?" box appears only after someone at the computer turned the switch on, installed an app or plugged the phone in. Launch never pairs.
 
 ### Nothing personal in the logs
 
-The Tailscale login link, the helper's two passwords and the Tailscale account's email address are never written to Impactor's log:
+The Tailscale login link, the helper's two passwords and the Tailscale account's email address are never written to Sidelight's log:
 
-- The helper replaces links and email addresses in anything it prints (`redact()`, checked by the Go test `TestRedactHidesLinksAndEmails`). Its own log lines are off unless `IMPACTOR_TAILNET_DEBUG=1` is set, and redacted even then.
-- Impactor's status reader doesn't keep the account's email. `TailnetStatus` and `TailnetHandle` print without the link and the passwords (`debug_print_hides_secrets`), and the log records only the state Settings shows, such as "NeedsLogin, with a sign-in link".
+- The helper replaces links and email addresses in anything it prints (`redact()`, checked by the Go test `TestRedactHidesLinksAndEmails`). Its own log lines are off unless `SIDELIGHT_TAILNET_DEBUG=1` is set, and redacted even then.
+- Sidelight's status reader doesn't keep the account's email. `TailnetStatus` and `TailnetHandle` print without the link and the passwords (`debug_print_hides_secrets`), and the log records only the state Settings shows, such as "NeedsLogin, with a sign-in link".
 - A failure to open the browser is logged without its error, which would hold the link.
 
 In testing, 1,100 lines of log held no login link, and a set-up from nothing left neither a link nor an email address in the log.
@@ -263,8 +263,8 @@ In testing, 1,100 lines of log held no login link, and a set-up from nothing lef
 - A locked phone on another phone's Personal Hotspot drops off the hotspot within about a minute and comes back when unlocked. On ordinary Wi-Fi a locked phone stays joined, and it was renewed while locked.
 - A re-sign sends at most 100 MB through Tailscale's relays and 1 GB over a direct connection; anything bigger waits for the cable or the same Wi-Fi. Direct or relayed is read from the status before the tunnel opens, so the 100 MB limit can apply to a connection that would have turned direct.
 - The menu's "Refresh Now" uses only the cable or the same Wi-Fi.
-- On Windows the helper must sit beside Impactor's program: the installer and the portable zip put it there; a lone portable `.exe` can't start it. Linux shows the switch, but no helper is built for Linux, so Settings shows "Not working".
-- When the helper can't start, Settings says only "Impactor's Tailscale helper isn't running"; the reason is in the log.
+- On Windows the helper must sit beside Sidelight's program: the installer and the portable zip put it there; a lone portable `.exe` can't start it. Linux shows the switch, but no helper is built for Linux, so Settings shows "Not working".
+- When the helper can't start, Settings says only "Sidelight's Tailscale helper isn't running"; the reason is in the log.
 - idevice reports every pair-verify refusal the same way, so a refusal that would have passed on a second try is treated as a forgotten pairing and costs one plug-in by cable. The same goes for a refusal from another phone of the same model that is the only one on the account while this phone is off Tailscale.
 - The " · away" mark isn't cleared when the phone comes home with nothing due. " · away", the advice lines and the running-out notices are in English only.
 - idevice logs "Body length is 24676, but received bytes is 16374" on every tunnel: the service list's reply arrives in more than one piece. All 84 services are read, so it is harmless.
@@ -286,14 +286,14 @@ In testing, 1,100 lines of log held no login link, and a set-up from nothing lef
 - The checker (`refresh.rs`): `route()`, `reminder_step()` and `keeps_awake()`; `awake.rs`: `holds_only_when_on_due_and_on_mains`; `reminders.rs`: `alert_times`, `titles_are_short_and_found_in_any_language`; `update.rs`: `only_what_changed_counts_towards_the_limit`.
 - The settings file (`crates/plume_store/src/store.rs`): `old_file_loads` (a 2.7.3 file), `older_reader_reads_new_file` (2.7.3's types read a file with the new fields), `new_file_round_trips`, `fresh_store_reminds_on_phone`.
 
-`go test` in `tools/impactor-tailnet` runs `TestRedactHidesLinksAndEmails`.
+`go test` in `tools/sidelight-tailnet` runs `TestRedactHidesLinksAndEmails`.
 
 Two tests use the real thing and are marked `#[ignore]`:
 
 - `helper_process_restarts_and_stops` (`remote/mod.rs`) runs the real helper: started by the switch, killed with `kill -9` and started again once 20 s have passed, gone when the switch is turned off, and started twice in a row over a helper killed a moment before. It needs a test build and a scratch data folder, and takes about 21 s:
 
   ```
-  IMPACTOR_TEST_SWITCHES=1 IMPACTOR_TAILNET_HELPER=<built helper> XDG_CONFIG_HOME=<scratch folder> \
+  SIDELIGHT_TEST_SWITCHES=1 SIDELIGHT_TAILNET_HELPER=<built helper> XDG_CONFIG_HOME=<scratch folder> \
     cargo test -p plumeimpactor helper_process -- --ignored --test-threads=1
   ```
 
@@ -310,18 +310,18 @@ An iPad Air on iOS 27.2.1, a Mac with Apple silicon, a paid developer team. Time
 | `tailscale-rs` prototype, iPad on another phone's hotspot (relayed) | 4.6 s | 0.1 MB/s |
 | The helper, iPad on the home Wi-Fi (direct) | 0.46 s cold, then 0.21 to 0.24 s | 12.7 MB/s |
 
-Impactor's own code (`DeviceLink`) through the helper, the iPad on the home Wi-Fi, with a small test app of 9 files (115,018 bytes): the door found in 0.12 to 1.0 s, the tunnel open 0.3 s later, a profile installed 0.48 s from the start. After one file was changed and the app signed again, 5 of the 9 files were sent (115,003 bytes: the executable, `Info.plist`, `CodeResources`, the profile and the changed file), done 2.8 s from the start. With a send limit of 1,000 bytes and no update record, the install stopped with "The whole app (115018 bytes) would have to be sent" before anything was sent; the phone's `PublicStaging` folder was empty before and after.
+Sidelight's own code (`DeviceLink`) through the helper, the iPad on the home Wi-Fi, with a small test app of 9 files (115,018 bytes): the door found in 0.12 to 1.0 s, the tunnel open 0.3 s later, a profile installed 0.48 s from the start. After one file was changed and the app signed again, 5 of the 9 files were sent (115,003 bytes: the executable, `Info.plist`, `CodeResources`, the profile and the changed file), done 2.8 s from the start. With a send limit of 1,000 bytes and no update record, the install stopped with "The whole app (115018 bytes) would have to be sent" before anything was sent; the phone's `PublicStaging` folder was empty before and after.
 
 With the iPad locked, on the home network, the door answered (`allowsIncomingTunnelConnections` true), pair-verify passed, the tunnel came up and misagent accepted a profile in 0.27 s in all; the iPad stayed locked. On the home network the door answers in 0.03 s, and refuses new pairings. Inside the tunnel the iPad lists 84 services and gives all of its 59 profiles in 1.1 s.
 
 ### By hand, in the built app
 
-A test build on a Mac with Apple silicon, with its own data folder (`XDG_CONFIG_HOME`), the iPad Air on iOS 27.2.1, a small test app and a paid developer team. The switch was driven by `IMPACTOR_TEST_COMMANDS`; the Tailscale sign-in and the Trust tap were done on the devices. To be "away", the iPad joined another phone's Personal Hotspot, where the Mac's own device list no longer showed it and its home address stopped answering.
+A test build on a Mac with Apple silicon, with its own data folder (`XDG_CONFIG_HOME`), the iPad Air on iOS 27.2.1, a small test app and a paid developer team. The switch was driven by `SIDELIGHT_TEST_COMMANDS`; the Tailscale sign-in and the Trust tap were done on the devices. To be "away", the iPad joined another phone's Personal Hotspot, where the Mac's own device list no longer showed it and its home address stopped answering.
 
 - **Set-up from nothing, phone on the cable:** paired 11 s after the switch went on, with one Trust tap; the pairing file 0600; Tailscale signed in by QR code within a minute; the iPad reached through a relay on port 49152; no login link and no email in the log.
 - **Switch on:** the QR code 2 s after the switch ("Not signed in" shows for those 2 s, until the helper's first status has a link). Once signed in, running within 2 s. **Off:** the helper gone, the pairing and the saved address kept. **On again:** running in 2 s, with no new QR code and no new Trust.
 - **Check now:** reached the iPad in 1 s through Tailscale.
-- **A renewal from another network:** the app made due and its profile first taken off the iPad; Impactor opened, started the helper, reached the iPad 6 s later through a relay, installed the new profile and moved the next renewal a year on: 16 s from opening to renewed.
+- **A renewal from another network:** the app made due and its profile first taken off the iPad; Sidelight opened, started the helper, reached the iPad 6 s later through a relay, installed the new profile and moved the next renewal a year on: 16 s from opening to renewed.
 - **Same Wi-Fi:** with the Mac and the iPad on one network, the renewal took the local route (8 s) and never asked Tailscale.
 - **Locked, through Tailscale:** the iPad locked on the home Wi-Fi, the Mac on another network: a direct connection (Tailscale's ping 43 ms), renewed in 11 s, the iPad never unlocked.
 - **The app gone from the iPad:** the kept copy signed again and the whole app sent through a relay: 22 s from opening to installed.
@@ -331,33 +331,33 @@ A test build on a Mac with Apple silicon, with its own data folder (`XDG_CONFIG_
 - **Already renewed:** a pass that found a newer profile on the iPad only moved the schedule, through Tailscale.
 - **The iPad restarted:** "Check now" reached it; its door stayed on 49152.
 - **Sign out:** the old state folder in the Bin, a fresh one made (0700), a new QR code 2 s later.
-- **Keeping awake:** with an app due and the iPad out of reach (Aeroplane Mode), `pmset -g assertions` listed "Impactor is renewing apps" after the first pass; on battery, and once the app was no longer due, it was let go at the next pass. With Wi-Fi back on, the next pass reached the iPad through Tailscale in 3 s.
+- **Keeping awake:** with an app due and the iPad out of reach (Aeroplane Mode), `pmset -g assertions` listed "Sidelight is renewing apps" after the first pass; on battery, and once the app was no longer due, it was let go at the next pass. With Wi-Fi back on, the next pass reached the iPad through Tailscale in 3 s.
 - **Reminders:** no question at launch; turning the switch on asked macOS once; the reminder reached an iPhone through iCloud; with the switch off, no reminder was made and nothing was asked.
-- **The helper's life:** started 0.5 to 2.25 s after Impactor; with Impactor killed (`kill -9` or `kill -TERM`), gone within 100 ms; in the signed Mac app, gone within 3 s of quitting.
-- **Windows, from nothing** (installed with the installer, a fresh data folder): Tailscale signed in by QR code, running 20 s after the scan; the test app installed by cable with Auto Refresh ticked; Impactor then asked for Trust and the iPad was paired 20 s later. No Windows Firewall prompt appeared at any point. With the iPad on another network, Impactor reached it through a relay 5 to 7 s after opening and renewed the app in 15 s. The helper ran from the install folder, kept its state in the user's own data folder, and was gone within 10 s of Impactor stopping.
+- **The helper's life:** started 0.5 to 2.25 s after Sidelight; with Sidelight killed (`kill -9` or `kill -TERM`), gone within 100 ms; in the signed Mac app, gone within 3 s of quitting.
+- **Windows, from nothing** (installed with the installer, a fresh data folder): Tailscale signed in by QR code, running 20 s after the scan; the test app installed by cable with Auto Refresh ticked; Sidelight then asked for Trust and the iPad was paired 20 s later. No Windows Firewall prompt appeared at any point. With the iPad on another network, Sidelight reached it through a relay 5 to 7 s after opening and renewed the app in 15 s. The helper ran from the install folder, kept its state in the user's own data folder, and was gone within 10 s of Sidelight stopping.
 
 ### Test-only switches
 
-These work only in builds made with `IMPACTOR_TEST_SWITCHES` set at compile time (`IMPACTOR_TEST_SWITCHES=1 cargo build -p plumeimpactor`); release builds don't have them.
+These work only in builds made with `SIDELIGHT_TEST_SWITCHES` set at compile time (`SIDELIGHT_TEST_SWITCHES=1 cargo build -p plumeimpactor`); release builds don't have them.
 
-- `IMPACTOR_TAILNET_HELPER=<path>`: use this helper rather than the one beside Impactor.
-- `IMPACTOR_TEST_COMMANDS=<file>`: each new line added to the file does what the matching control in Settings does: `settings` (open Settings), `on`, `off`, `check`, `sign-out`; `end` scrolls Settings to its end.
-- `IMPACTOR_PREVIEW_REMOTE=<kind>`: opens Settings with made-up Tailscale states and two made-up phones, without starting a helper: `qr`, `signed-in`, `name-box`, `not-signed-in`, `away` or `broken`; `live` shows the real state instead. With `IMPACTOR_PREVIEW_SHOT=<file>` the window is saved as a PPM picture and Impactor quits; `IMPACTOR_PREVIEW_TOP` keeps Settings at its top, and `IMPACTOR_PREVIEW_WAIT=<ms>` waits longer before the picture.
+- `SIDELIGHT_TAILNET_HELPER=<path>`: use this helper rather than the one beside Sidelight.
+- `SIDELIGHT_TEST_COMMANDS=<file>`: each new line added to the file does what the matching control in Settings does: `settings` (open Settings), `on`, `off`, `check`, `sign-out`; `end` scrolls Settings to its end.
+- `SIDELIGHT_PREVIEW_REMOTE=<kind>`: opens Settings with made-up Tailscale states and two made-up phones, without starting a helper: `qr`, `signed-in`, `name-box`, `not-signed-in`, `away` or `broken`; `live` shows the real state instead. With `SIDELIGHT_PREVIEW_SHOT=<file>` the window is saved as a PPM picture and Sidelight quits; `SIDELIGHT_PREVIEW_TOP` keeps Settings at its top, and `SIDELIGHT_PREVIEW_WAIT=<ms>` waits longer before the picture.
 
-In any build, `IMPACTOR_TAILNET_DEBUG=1` makes the helper write its own redacted log lines, which Impactor copies into its log when the helper ends.
+In any build, `SIDELIGHT_TAILNET_DEBUG=1` makes the helper write its own redacted log lines, which Sidelight copies into its log when the helper ends.
 
 ## Building the helper
 
-`tools/impactor-tailnet/build.sh` builds it into `tools/impactor-tailnet/build/` with Go (`$GO`, or `go` on the `PATH`; the version in `go.mod`):
+`tools/sidelight-tailnet/build.sh` builds it into `tools/sidelight-tailnet/build/` with Go (`$GO`, or `go` on the `PATH`; the version in `go.mod`):
 
 ```
-tools/impactor-tailnet/build.sh mac             # Apple silicon
-tools/impactor-tailnet/build.sh mac-universal   # Apple silicon and Intel in one file
-tools/impactor-tailnet/build.sh windows         # Windows x86_64 (also windows-x86, windows-arm64)
-tools/impactor-tailnet/build.sh all             # mac and windows
+tools/sidelight-tailnet/build.sh mac             # Apple silicon
+tools/sidelight-tailnet/build.sh mac-universal   # Apple silicon and Intel in one file
+tools/sidelight-tailnet/build.sh windows         # Windows x86_64 (also windows-x86, windows-arm64)
+tools/sidelight-tailnet/build.sh all             # mac and windows
 ```
 
-`make macos BUNDLE=1` builds it and puts it in the app, signs it, then signs the app (with `SIGN_IDENTITY`, under the hardened runtime and with the Reminders entitlement; ad hoc otherwise), and checks the result with `codesign --verify --deep --strict`. `make windows` builds it beside Impactor and into the installer. The release workflow builds it for Windows x86_64, x86 and ARM64, for the installers and the portable zips, and into the Mac universal app, signed before the app. With `-trimpath`, the Windows helper built on Windows is byte-identical to one cross-built on a Mac from the same commit.
+`make macos BUNDLE=1` builds it and puts it in the app, signs it, then signs the app (with `SIGN_IDENTITY`, under the hardened runtime and with the Reminders entitlement; ad hoc otherwise), and checks the result with `codesign --verify --deep --strict`. `make windows` builds it beside Sidelight and into the installer. The release workflow builds it for Windows x86_64, x86 and ARM64, for the installers and the portable zips, and into the Mac universal app, signed before the app. With `-trimpath`, the Windows helper built on Windows is byte-identical to one cross-built on a Mac from the same commit.
 
 ## Code map
 
@@ -373,4 +373,4 @@ tools/impactor-tailnet/build.sh all             # mac and windows
 - `crates/plume_utils/src/link.rs`: `DeviceLink`, one way to a phone's services by usbmuxd or the tunnel.
 - `crates/plume_utils/src/device.rs`: `ensure_remote_pairing()`, `product_type()`, and the services that take the link.
 - `crates/plume_store/src/refresh.rs`: `RemoteLink`, what is saved per phone (its address, name, door port, when it was last reached, a typed name).
-- `tools/impactor-tailnet/`: the helper (`main.go`, `lock_unix.go`, `lock_windows.go`, `main_test.go`, `build.sh`).
+- `tools/sidelight-tailnet/`: the helper (`main.go`, `lock_unix.go`, `lock_windows.go`, `main_test.go`, `build.sh`).

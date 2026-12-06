@@ -94,7 +94,7 @@ impl RefreshDaemon {
                 if let Err(e) = result {
                     log::error!("Refresh daemon error: {}", e);
                     notify_rust::Notification::new()
-                        .summary("Impactor")
+                        .summary("Sidelight")
                         .body(&format!("Failed to refresh: {}", e))
                         .show()
                         .ok();
@@ -315,7 +315,7 @@ impl RefreshDaemon {
                 if state == PhoneState::NeedsCable && before != Some(PhoneState::NeedsCable) {
                     let text = rust_i18n::t!("remote_needs_cable_notice", phone = refresh_device.name);
                     log::info!("Notice: {text}");
-                    notify_rust::Notification::new().summary("Impactor").body(&text).show().ok();
+                    notify_rust::Notification::new().summary("Sidelight").body(&text).show().ok();
                 }
                 None
             }
@@ -334,7 +334,7 @@ impl RefreshDaemon {
         noticed.insert(app_path.clone(), Instant::now());
         log::info!("Notice: {text}");
         notify_rust::Notification::new()
-            .summary("Impactor")
+            .summary("Sidelight")
             .body(text)
             .show()
             .ok();
@@ -383,7 +383,7 @@ impl RefreshDaemon {
         // A retry after a failure starts quietly; its outcome still shows.
         if !self.retry_at.lock().unwrap().contains_key(&app.path) {
             notify_rust::Notification::new()
-                .summary("Impactor")
+                .summary("Sidelight")
                 .body(&format!(
                     "Started refreshing {} for {}",
                     app_name(app),
@@ -518,7 +518,7 @@ impl RefreshDaemon {
         log::info!("Successfully refreshed app at {:?}", app.path);
 
         notify_rust::Notification::new()
-            .summary("Impactor")
+            .summary("Sidelight")
             .body(&format!(
                 "Successfully refreshed {} for {}",
                 app_name(app),
@@ -614,9 +614,9 @@ impl RefreshDaemon {
         session: &DeveloperSession,
         team_id: &str,
     ) -> Result<Option<String>, String> {
-        // Test switch, only in builds made with IMPACTOR_TEST_SWITCHES set (docs/auto-refresh.md).
-        if option_env!("IMPACTOR_TEST_SWITCHES").is_some()
-            && std::env::var_os("IMPACTOR_TEST_REFUSE_PROFILE").is_some()
+        // Test switch, only in builds made with SIDELIGHT_TEST_SWITCHES set (docs/auto-refresh.md).
+        if option_env!("SIDELIGHT_TEST_SWITCHES").is_some()
+            && std::env::var_os("SIDELIGHT_TEST_REFUSE_PROFILE").is_some()
         {
             return Ok(Some("refused for a test".to_string()));
         }

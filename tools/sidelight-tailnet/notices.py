@@ -15,6 +15,6 @@ for path, version in re.findall(r"^\t(\S+) (\S+)", open(os.path.join(here, "go.m
     text = open(os.path.join(folder, names[0]), errors="replace").read().strip()
     out.append(f"{'=' * 78}\n{path} {version}\n{'=' * 78}\n\n{text}\n")
 open(os.path.join(here, "THIRD_PARTY_LICENSES.txt"), "w").write(
-    "Licences of the Go modules in impactor-tailnet (the helper for refresh from anywhere).\n\n" + "\n".join(out))
+    "Licences of the Go modules in sidelight-tailnet (the helper for refresh from anywhere).\n\n" + "\n".join(out))
 if missing:
     print("not in the module cache (not used by the builds made so far):\n  " + "\n  ".join(missing), file=sys.stderr)

@@ -1,11 +1,11 @@
 # Work folders
 
-To sign an app, Impactor copies the chosen `.ipa` into a work folder in the system's temp folder and unpacks it there.
+To sign an app, Sidelight copies the chosen `.ipa` into a work folder in the system's temp folder and unpacks it there.
 For a 4 to 5 GB game one folder holds over 12 GB: the copied `.ipa`, the unpacked and signed app, and sometimes a
 re-packed `resigned.ipa`. Impactor 2.7.3 removed each kind of work folder by hand at a single point, so an error, a
 quit, or any path that never reached that point left the folder behind for good. Three folders left after installs of
 one large game came to 40 GB. Every work folder is now removed when its work ends, whichever way it ends, and anything
-a crash or a quit leaves behind is swept away when Impactor starts and every hour after.
+a crash or a quit leaves behind is swept away when Sidelight starts and every hour after.
 
 ## What the user sees
 
@@ -13,7 +13,7 @@ Nothing changes in the window; the disk space simply comes back. The work folder
 `std::env::temp_dir()` returns: `$TMPDIR` on macOS (a folder under `/var/folders/`), `%TEMP%` on Windows, `$TMPDIR` or
 `/tmp` on Linux.
 
-With `RUST_LOG=info`, Impactor logs `Removing a work folder left behind: <path>` for each folder the sweep removes. A
+With `RUST_LOG=info`, Sidelight logs `Removing a work folder left behind: <path>` for each folder the sweep removes. A
 removal that fails is logged as a warning, `Couldn't remove the work folder <path>: <error>`.
 
 ## The folders
@@ -58,7 +58,7 @@ than a day after it last changed.
 
 ### The sweep
 
-`remove_left_stages` runs in the Impactor app on a thread of its own, at start-up and every hour after
+`remove_left_stages` runs in the Sidelight app on a thread of its own, at start-up and every hour after
 (`apps/plumeimpactor/src/main.rs`). It looks at each entry in the temp folder whose name starts with `plume_`:
 
 - A plain file or a link named like a work folder (a symbolic link, or a junction on Windows) is skipped and never
@@ -88,11 +88,11 @@ In `apps/plumeimpactor/src/screen/mod.rs`:
 
 - Closing the window to the menu bar or the system tray goes back to the start screen unless an install is running or
   waiting for a sign-in (`let_go_of_package`). So do an install that ends while the window is closed, a sign-in that
-  ends while it is closed, and an app file that finishes loading after the window was closed. Impactor waiting in the
+  ends while it is closed, and an app file that finishes loading after the window was closed. Sidelight waiting in the
   menu bar holds no copy of an app, and reopening the window shows the start screen.
 - Going back to the start screen drops the old screens on another thread (`navigate_to_screen`), so the window keeps
   responding while gigabytes are deleted.
-- "Quit Impactor" in the menu bar or tray menu drops the screens before calling `process::exit`, which runs no clean-up
+- "Quit Sidelight" in the menu bar or tray menu drops the screens before calling `process::exit`, which runs no clean-up
   of its own. If an install is still running, its copy of the package keeps the folder, and the next sweep removes it.
 - A sign-in window closed with its own close button counts as a cancel (`window::Event::Closed` becomes
   `LoginCancel`), and a cancelled sign-in drops the install that was waiting for it. In 2.7.3 a cancelled sign-in
@@ -102,14 +102,14 @@ In `apps/plumeimpactor/src/screen/mod.rs`:
 
 Set up of Apple's device service downloads Apple Mobile Device Support (about 40 MB) into a
 `Stage::new("device_service")` folder, so quitting or a crash during Set up leaves nothing the sweep won't remove. When
-installing fails, Windows Installer's log is first copied to `%TEMP%\Impactor device service install.log`, written
+installing fails, Windows Installer's log is first copied to `%TEMP%\Sidelight device service install.log`, written
 over each time, so it outlives the folder. See [windows-device-service.md](windows-device-service.md).
 
 ## Limits and known issues
 
-- The macOS Quit command (Command-Q) and logging out end Impactor without the "Quit Impactor" step. The lock is let go
+- The macOS Quit command (Command-Q) and logging out end Sidelight without the "Quit Sidelight" step. The lock is let go
   as the program ends, so the next sweep removes what is left.
-- Only the Impactor app sweeps. A `plumesign` run removes its own folders as it ends; one that is killed leaves its
+- Only the Sidelight app sweeps. A `plumesign` run removes its own folders as it ends; one that is killed leaves its
   folder until the app next starts or sweeps.
 - A folder without a lock file waits a day before the sweep removes it. That covers folders from earlier versions and
   folders on file systems without locks.
@@ -142,8 +142,8 @@ The app on macOS:
 - Opening a tiny test app in the window made `plume_stage_<id>` holding `stage.ipa` and `.in-use`.
 - Install with no Apple ID (the sign-in window opens), then the main window closed: the folder was kept, as the install
   waited for the sign-in. Then the sign-in window closed with its close button: the folder was removed at once and
-  Impactor stayed in the menu bar.
-- Reopening the window showed the start screen. Opening the test app again and then choosing "Quit Impactor" removed
+  Sidelight stayed in the menu bar.
+- Reopening the window showed the start screen. Opening the test app again and then choosing "Quit Sidelight" removed
   the folder.
 - The lock: `plumesign` signing a 500 MB test app while the app started in the same temp folder. The work folder was
   kept, signing finished with a 500 MB signed app, and nothing was left afterwards.
@@ -154,7 +154,7 @@ kept. These Windows checks used the Windows release build. The macOS release bui
 the start screen and removed a planted left folder at start-up.
 
 The unit tests in `stage::tests` run on macOS and Linux (they backdate folders): `left_folders_go_and_used_ones_stay`
-and `set_ups_download_folder_left_by_a_quit_goes_too`. They sweep the real temp folder, as Impactor does, so run them
+and `set_ups_download_folder_left_by_a_quit_goes_too`. They sweep the real temp folder, as Sidelight does, so run them
 with `TMPDIR` set to an empty folder:
 
 ```sh

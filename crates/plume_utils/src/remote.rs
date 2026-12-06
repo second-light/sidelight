@@ -22,7 +22,8 @@ pub const TUNNEL_MSS: usize = 4000;
 pub const DOOR_FIRST: u16 = 49152;
 pub const DOOR_LAST: u16 = 49215;
 
-/// The name Impactor gives itself in RemotePairing messages (the pairing file holds its identity).
+/// The name Sidelight gives itself in RemotePairing messages (the pairing file holds its identity). Kept
+/// from before the rename, so the pairings already made aren't put at risk.
 const HOST: &str = "impactor";
 
 /// The order to try the door in: the one that answered last time first, then 49152 upwards.
@@ -35,7 +36,7 @@ pub fn door_ports(stored: Option<u16>) -> Vec<u16> {
 /// True if a RemotePairing door answers the opening hello within 3 s. Uses a throwaway identity and
 /// stores nothing on the phone.
 pub async fn knock(stream: Box<dyn ReadWrite>) -> bool {
-    let mut throwaway = RpPairingFile::generate("impactor-knock");
+    let mut throwaway = RpPairingFile::generate("sidelight-knock");
     let mut rpc = RemotePairingClient::new(RpPairingSocket::new(stream), HOST, &mut throwaway);
     matches!(timeout(Duration::from_secs(3), rpc.attempt_pair_verify()).await, Ok(Ok(_)))
 }

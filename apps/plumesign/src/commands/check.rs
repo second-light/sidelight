@@ -28,7 +28,7 @@ pub struct CheckArgs {
 pub enum CheckCommands {
     /// Apple's first sign-in step with a made-up address: does Apple let this computer in, route by route?
     SignIn(SignInArgs),
-    /// The routes Impactor would sign in through, as it reads them from a data folder
+    /// The routes Sidelight would sign in through, as it reads them from a data folder
     Routes(RoutesArgs),
     /// The week's test profile on a device, through the saved sign-in: Apple still issues one, and the device still
     /// takes it. Replaces the last week's.
@@ -47,14 +47,14 @@ pub struct ProfileArgs {
 
 #[derive(Debug, Args)]
 pub struct RoutesArgs {
-    /// Impactor's data folder (read only)
+    /// Sidelight's data folder (read only)
     #[arg(long, value_name = "FOLDER")]
     pub data: PathBuf,
 }
 
 #[derive(Debug, Args)]
 pub struct SignInArgs {
-    /// A data folder of the check's own, never Impactor's: its anisette state and result log go there
+    /// A data folder of the check's own, never Sidelight's: its anisette state and result log go there
     #[arg(long, value_name = "FOLDER")]
     pub data: PathBuf,
     /// A made-up address that belongs to nobody; without it, each route gets a new one (Apple locks an address tried
@@ -141,6 +141,7 @@ fn random() -> String {
 }
 
 /// The test profile's App ID, made once per team and kept.
+// The App ID the check registers in the account; kept from before the rename, as Apple counts every new one.
 const WATCH_APP: &str = "Impactor Watch";
 
 /// The profile's expiry date and how many older test profiles came off; or the step that failed and why, in codes.

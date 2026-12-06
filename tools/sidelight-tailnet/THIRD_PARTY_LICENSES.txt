@@ -1,4 +1,4 @@
-Licences of the Go modules in impactor-tailnet (the helper for refresh from anywhere).
+Licences of the Go modules in sidelight-tailnet (the helper for refresh from anywhere).
 
 ==============================================================================
 golang.org/x/sys v0.50.0

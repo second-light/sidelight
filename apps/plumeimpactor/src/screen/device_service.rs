@@ -179,13 +179,13 @@ pub fn view(setup: &Setup) -> Element<'_, Message> {
     line.into()
 }
 
-/// A test build's preview of the line (`IMPACTOR_PREVIEW_DEVICE_SERVICE` = `missing`, `finding`, `downloading`,
+/// A test build's preview of the line (`SIDELIGHT_PREVIEW_DEVICE_SERVICE` = `missing`, `finding`, `downloading`,
 /// `allow`, `installing`, `ready`, `restart`, or `failed` and each failure's own words: `failed-listed`,
 /// `failed-download`, `failed-save`, `failed-apple`, `failed-busy`, `failed-code`), with made-up numbers; nothing is
 /// downloaded or installed.
 pub fn preview() -> Option<Setup> {
-    option_env!("IMPACTOR_TEST_SWITCHES")?;
-    Some(match std::env::var("IMPACTOR_PREVIEW_DEVICE_SERVICE").ok()?.as_str() {
+    option_env!("SIDELIGHT_TEST_SWITCHES")?;
+    Some(match std::env::var("SIDELIGHT_PREVIEW_DEVICE_SERVICE").ok()?.as_str() {
         "missing" => Setup::Missing,
         "finding" => Setup::Downloading { done: 0, total: 0 },
         "downloading" => Setup::Downloading { done: 12_600_000, total: 40_308_736 },

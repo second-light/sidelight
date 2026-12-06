@@ -1,7 +1,7 @@
-# Building Impactor
+# Building Sidelight
 
-Impactor is written in Rust. Refresh from anywhere adds one small helper written in Go, `impactor-tailnet`
-(`tools/impactor-tailnet/`, built on Tailscale's `tsnet` library). It ships beside the app, and the app starts it only
+Sidelight is written in Rust. Refresh from anywhere adds one small helper written in Go, `sidelight-tailnet`
+(`tools/sidelight-tailnet/`, built on Tailscale's `tsnet` library). It ships beside the app, and the app starts it only
 while "Refresh from anywhere" is switched on in Settings.
 
 The release workflow (`.github/workflows/release.yml`) is the reference for every platform. It can be run by hand
@@ -9,7 +9,7 @@ The release workflow (`.github/workflows/release.yml`) is the reference for ever
 
 ## What you need
 - **Rust**, stable, through [rustup](https://rustup.rs/).
-- **Go**, the version named in `tools/impactor-tailnet/go.mod` or later (`go version`). `build.sh` uses `$GO` if set,
+- **Go**, the version named in `tools/sidelight-tailnet/go.mod` or later (`go version`). `build.sh` uses `$GO` if set,
   otherwise `go` on the `PATH`.
 - **CMake** and a C/C++ compiler.
 - **macOS:** Xcode or its Command Line Tools (`codesign`, `lipo`, `strip`).
@@ -20,8 +20,8 @@ The release workflow (`.github/workflows/release.yml`) is the reference for ever
 ```sh
 make macos BUNDLE=1 PROFILE=release
 ```
-This builds Impactor and plumesign (one package at a time), the helper, and `dist/Impactor.app` with the helper at
-`Contents/MacOS/impactor-tailnet`, then signs both ad hoc and checks the signature. The helper is built for Apple
+This builds Sidelight and plumesign (one package at a time), the helper, and `dist/Sidelight.app` with the helper at
+`Contents/MacOS/sidelight-tailnet`, then signs both ad hoc and checks the signature. The helper is built for Apple
 silicon, or universal when the app is built universal, as the release workflow does.
 
 To sign with your own certificate, pass its identity (the 40-character hash that
@@ -30,7 +30,7 @@ To sign with your own certificate, pass its identity (the 40-character hash that
 make macos BUNDLE=1 PROFILE=release SIGN_IDENTITY=<hash>
 ```
 The helper and the app are then signed with the hardened runtime, and the app with
-`package/macos/Impactor.entitlements` (Reminders). An ad hoc signature changes with every build, so macOS asks for the
+`package/macos/Sidelight.entitlements` (Reminders). An ad hoc signature changes with every build, so macOS asks for the
 Reminders permission again after each one; a real certificate keeps it. Never write the identity into the repository.
 
 **On a Mac with 8 GB of memory**, build without debug info, or the final link alone needs over 5 GB:
@@ -43,12 +43,12 @@ CARGO_PROFILE_RELEASE_DEBUG=false make macos BUNDLE=1 PROFILE=release
 make windows PROFILE=release NSIS=1
 ```
 This builds:
-- `dist/Impactor-<suffix>-setup.exe`, the installer. It puts `impactor-tailnet.exe` beside `plumeimpactor.exe` and
+- `dist/Sidelight-<suffix>-setup.exe`, the installer. It puts `sidelight-tailnet.exe` beside `Sidelight.exe` and
   removes both on uninstall.
-- `dist/Impactor-<suffix>-portable.exe` with `dist/impactor-tailnet.exe`. Keep these two in the same folder, or
+- `dist/Sidelight-<suffix>-portable.exe` with `dist/sidelight-tailnet.exe`. Keep these two in the same folder, or
   refresh from anywhere can't start.
 
-The release workflow publishes each portable as a zip holding `Impactor.exe`, `impactor-tailnet.exe` and the helper's
+The release workflow publishes each portable as a zip holding `Sidelight.exe`, `sidelight-tailnet.exe` and the helper's
 `THIRD_PARTY_LICENSES.txt`, and attaches the licences file to every release.
 
 ## Linux
@@ -59,24 +59,24 @@ Refresh from anywhere is not packaged for Linux.
 
 ## The helper on its own
 ```sh
-tools/impactor-tailnet/build.sh mac       # or mac-universal, windows, windows-x86, windows-arm64, all
+tools/sidelight-tailnet/build.sh mac       # or mac-universal, windows, windows-x86, windows-arm64, all
 ```
-The output goes to `tools/impactor-tailnet/build/`. The build leaves out the parts of Tailscale that Impactor never
+The output goes to `tools/sidelight-tailnet/build/`. The build leaves out the parts of Tailscale that Sidelight never
 uses: log upload, network flow logs, device posture, the port list, self-update, SSH, Taildrop, the web client, Drive,
 packet capture, TPM and the peer API. The tag list is in `build.sh`. The helper is about 20 MB.
 
-After changing `go.mod`, build the helper once and run `tools/impactor-tailnet/notices.py`. It rewrites
+After changing `go.mod`, build the helper once and run `tools/sidelight-tailnet/notices.py`. It rewrites
 `THIRD_PARTY_LICENSES.txt`, the licences of every Go module the helper is built from, which belong with every release.
 
 ## Tests
 ```sh
 cargo test -p plumeimpactor -p plume_utils -p plume_store -p plume_core
-(cd tools/impactor-tailnet && go test -tags "$(sed -n 's/^TAGS=//p' build.sh)" ./...)
+(cd tools/sidelight-tailnet && go test -tags "$(sed -n 's/^TAGS=//p' build.sh)" ./...)
 ```
 The Go tests take the same leave-out tags as the build, so they need only the modules the helper is built from.
 Three tests are marked `#[ignore]`: they need the Mac's power assertion, the real helper, or a download from Apple on
 Windows. Run one with `cargo test -p <package> <test name> -- --ignored` on a machine that has what it needs.
 
-Builds made with the environment variable `IMPACTOR_TEST_SWITCHES` set at compile time accept extra test switches at
-run time (for example `IMPACTOR_TEST_COMMANDS`, `IMPACTOR_TAILNET_HELPER`, `IMPACTOR_TEST_REFUSE_PROFILE`). Release
+Builds made with the environment variable `SIDELIGHT_TEST_SWITCHES` set at compile time accept extra test switches at
+run time (for example `SIDELIGHT_TEST_COMMANDS`, `SIDELIGHT_TAILNET_HELPER`, `SIDELIGHT_TEST_REFUSE_PROFILE`). Release
 builds ignore them completely.

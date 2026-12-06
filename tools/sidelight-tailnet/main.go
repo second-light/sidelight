@@ -1,8 +1,8 @@
-// impactor-tailnet: Impactor's Tailscale node (tsnet), started by Impactor while
+// sidelight-tailnet: Sidelight's Tailscale node (tsnet), started by Sidelight while
 // "Refresh from anywhere" is on. It prints one JSON line with its loopback address
 // and two passwords, then runs until its standard input closes.
 //
-//	impactor-tailnet --state <folder> --hostname <name>
+//	sidelight-tailnet --state <folder> --hostname <name>
 //
 // Exit codes: 0 after standard input closed, 2 bad arguments, 1 a start failure
 // (one line on standard error; "state folder in use" when another copy holds it).
@@ -41,12 +41,12 @@ func fail(code int, format string, a ...any) {
 }
 
 func main() {
-	flags := flag.NewFlagSet("impactor-tailnet", flag.ContinueOnError)
+	flags := flag.NewFlagSet("sidelight-tailnet", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	state := flags.String("state", "", "state folder")
 	hostname := flags.String("hostname", "", "node name")
 	if err := flags.Parse(os.Args[1:]); err != nil || *state == "" || *hostname == "" || flags.NArg() != 0 {
-		fail(2, "usage: impactor-tailnet --state <folder> --hostname <name>")
+		fail(2, "usage: sidelight-tailnet --state <folder> --hostname <name>")
 	}
 
 	// No log upload to Tailscale, whatever else happens.
@@ -72,7 +72,7 @@ func main() {
 
 	discard := func(string, ...any) {}
 	logf := discard
-	if os.Getenv("IMPACTOR_TAILNET_DEBUG") == "1" {
+	if os.Getenv("SIDELIGHT_TAILNET_DEBUG") == "1" {
 		std := log.New(os.Stderr, "", log.LstdFlags)
 		logf = func(format string, a ...any) { std.Print(redact(fmt.Sprintf(format, a...))) }
 	}
@@ -92,7 +92,7 @@ func main() {
 		fail(1, "stdout: %v", err)
 	}
 
-	// Run until Impactor's end of standard input closes (a quit or a crash), or a stop signal.
+	// Run until Sidelight's end of standard input closes (a quit or a crash), or a stop signal.
 	done := make(chan struct{}, 2)
 	go func() { io.Copy(io.Discard, os.Stdin); done <- struct{}{} }()
 	sig := make(chan os.Signal, 1)

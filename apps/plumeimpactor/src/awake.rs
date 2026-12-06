@@ -42,7 +42,7 @@ mod mac {
 
     pub fn hold() -> Option<u32> {
         let kind = CFString::new("PreventUserIdleSystemSleep");
-        let name = CFString::new("Impactor is renewing apps");
+        let name = CFString::new("Sidelight is renewing apps");
         let mut id = 0u32;
         let r = unsafe { IOPMAssertionCreateWithName(kind.as_concrete_TypeRef(), 255, name.as_concrete_TypeRef(), &mut id) };
         (r == 0).then_some(id)
@@ -128,7 +128,7 @@ mod tests {
     fn holds_and_lets_go() {
         let listed = || {
             let out = std::process::Command::new("pmset").args(["-g", "assertions"]).output().unwrap();
-            String::from_utf8_lossy(&out.stdout).contains("Impactor is renewing apps")
+            String::from_utf8_lossy(&out.stdout).contains("Sidelight is renewing apps")
         };
         println!("on mains: {}", on_mains());
         let hold = KeepAwake::hold().expect("held");

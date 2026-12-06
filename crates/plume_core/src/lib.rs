@@ -49,7 +49,7 @@ pub enum Error {
     #[error("The sign-in has expired. Sign in again for a new code.")]
     SignInExpired,
     /// Apple turned this computer away at the first sign-in step, on every route tried
-    #[error("Apple refused the sign-in at its first step ({0}), through every anisette server and Mac identity tried. Try again later, or update Impactor.")]
+    #[error("Apple refused the sign-in at its first step ({0}), through every anisette server and Mac identity tried. Try again later, or update Sidelight.")]
     SignInRefused(String),
     #[error("Failed to parse")]
     Parse, // TODO: better parsing errors

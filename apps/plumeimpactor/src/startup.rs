@@ -24,7 +24,7 @@ pub(crate) fn auto_start_enabled() -> bool {
 pub(crate) fn set_auto_start_enabled(enabled: bool) -> Result<(), String> {
     if enabled && translocated() {
         return Err(
-            "Move Impactor into the Applications folder first, then tick Launch on Startup again."
+            "Move Sidelight into the Applications folder first, then tick Launch on Startup again."
                 .into(),
         );
     }
@@ -149,8 +149,8 @@ mod tests {
     #[test]
     fn entry_paths_survive_quoting() {
         let paths = [
-            r"C:\PC Work\Impactor 2.7.3 with Update (Windows x64).exe",
-            r#"/home/a b/odd \"name\" `$x` \$ \\ end/Impactor.AppImage"#,
+            r"C:\Program Files (x86)\Sidelight 1.0 (x64)\Sidelight.exe",
+            r#"/home/a b/odd \"name\" `$x` \$ \\ end/Sidelight.AppImage"#,
         ];
         for path in paths {
             for desktop_entry in [false, true] {
@@ -161,9 +161,9 @@ mod tests {
                 assert_eq!(unquoted(&line, desktop_entry), Some(PathBuf::from(path)), "{line}");
             }
         }
-        let old = r"C:\old place\Impactor.exe --tray";
-        assert_eq!(unquoted(old, false), Some(PathBuf::from(r"C:\old place\Impactor.exe")));
-        assert_eq!(unquoted(r"C:\Impactor.exe", false), None);
+        let old = r"C:\old place\Sidelight.exe --tray";
+        assert_eq!(unquoted(old, false), Some(PathBuf::from(r"C:\old place\Sidelight.exe")));
+        assert_eq!(unquoted(r"C:\Sidelight.exe", false), None);
     }
 
     #[test]

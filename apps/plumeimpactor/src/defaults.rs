@@ -1,6 +1,6 @@
 use std::{
     env, fs,
-    path::{Path, PathBuf},
+    path::PathBuf,
 };
 
 use iced::window;
@@ -27,7 +27,7 @@ pub(crate) fn default_window_settings() -> window::Settings {
 
     #[cfg(target_os = "linux")]
     let platform_specific = window::settings::PlatformSpecific {
-        application_id: String::from("dev.khcrysalis.PlumeImpactor"),
+        application_id: String::from(APP_ID),
         ..Default::default()
     };
 
@@ -48,7 +48,7 @@ pub(crate) fn default_window_settings() -> window::Settings {
 
 fn load_window_icon() -> window::Icon {
     let bytes = include_bytes!(
-        "../../../package/linux/icons/hicolor/64x64/apps/dev.khcrysalis.PlumeImpactor.png"
+        "../../../package/linux/icons/hicolor/64x64/apps/io.github.second-light.Sidelight.png"
     );
     let image = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
         .expect("Failed to load icon bytes")
@@ -57,16 +57,23 @@ fn load_window_icon() -> window::Icon {
     window::icon::from_rgba(image.into_raw(), width, height).unwrap()
 }
 
-pub fn get_data_path() -> PathBuf {
-    let base = if cfg!(windows) {
+/// The app's ID: the Mac bundle ID, and the app ID on Linux.
+pub const APP_ID: &str = "io.github.second-light.Sidelight";
+
+/// The data folder's name, in `data_base()` (Impactor's was `PlumeImpactor`: takeover.rs).
+pub const DATA_FOLDER: &str = "Sidelight";
+
+/// Where the data folder lives: `%APPDATA%` on Windows, else `$XDG_CONFIG_HOME` or `~/.config`.
+pub fn data_base() -> PathBuf {
+    PathBuf::from(if cfg!(windows) {
         env::var("APPDATA").unwrap()
     } else {
-        env::var("XDG_CONFIG_HOME").unwrap_or_else(|_| {
-            env::var("HOME").unwrap() + "/.config"
-        })
-    };
+        env::var("XDG_CONFIG_HOME").unwrap_or_else(|_| env::var("HOME").unwrap() + "/.config")
+    })
+}
 
-    let dir = Path::new(&base).join("PlumeImpactor");
+pub fn get_data_path() -> PathBuf {
+    let dir = data_base().join(DATA_FOLDER);
 
     fs::create_dir_all(&dir).ok();
 

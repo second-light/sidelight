@@ -1,27 +1,29 @@
 # Troubleshooting
 
-Problems that can come up with this version of Impactor, grouped by area. Each entry gives what appears on screen
+Problems that can come up with this version of Sidelight, grouped by area. Each entry gives what appears on screen
 (the exact message where there is one), the cause, what to do, and whether this version already deals with it. The
 feature documents linked from each entry explain the fixes in depth.
 
 ## Getting more detail
-- Impactor writes its log to standard error, at the level set by `RUST_LOG`. Quit Impactor from the menu bar or tray
+- Sidelight writes its log to standard error, at the level set by `RUST_LOG`. Quit Sidelight from the menu bar or tray
   first (only one copy runs at a time), then start it from a terminal:
 
   ```sh
   # macOS
-  RUST_LOG=info /Applications/Impactor.app/Contents/MacOS/Impactor
+  RUST_LOG=info /Applications/Sidelight.app/Contents/MacOS/Sidelight
   ```
 
   ```bat
   :: Windows (cmd). Release builds have no console window, so send the log to a file.
   set RUST_LOG=info
-  "C:\Program Files\PlumeImpactor\plumeimpactor.exe" 2> "%USERPROFILE%\Desktop\impactor.log"
+  "C:\Program Files\Sidelight\Sidelight.exe" 2> "%USERPROFILE%\Desktop\sidelight.log"
   ```
 
   `RUST_LOG=plume_utils=debug` adds each phone attaching to and leaving Apple's device service.
-- Impactor's data folder is `%APPDATA%\PlumeImpactor` on Windows, and `~/.config/PlumeImpactor` on macOS and Linux
-  (`$XDG_CONFIG_HOME/PlumeImpactor` when that is set).
+- Sidelight's data folder is `%APPDATA%\Sidelight` on Windows, and `~/.config/Sidelight` on macOS and Linux
+  (`$XDG_CONFIG_HOME/Sidelight` when that is set). Before version 1.0 the app was called Impactor and kept its data in
+  `PlumeImpactor` in the same place; Sidelight moves that folder to its own on its first launch, unless it already has
+  one. Impactor has to be quit first: while it runs, Sidelight says so and closes.
   `results.log` there records Apple's answer to every sign-in and developer-service call, as codes only, never an
   email, password or token ([apple-changes.md](apple-changes.md)).
 
@@ -39,7 +41,7 @@ feature documents linked from each entry explain the fixes in depth.
 - Cause: Impactor 2.7.3 connected to Apple's device service once, at start-up. Opening iTunes can replace iTunes from
   Apple's website with the Microsoft Store version, which removes Apple Mobile Device Support; any stop, restart or
   replacement of the service left Impactor's list empty for good.
-- This version: fixed. Impactor follows the service, lists the phones again within about 2 seconds of the service starting,
+- This version: fixed. Sidelight follows the service, lists the phones again within about 2 seconds of the service starting,
   and chooses the same phone again ([windows-device-service.md](windows-device-service.md)).
 
 ### "Apple's device service hasn't started." after Set up
@@ -55,19 +57,19 @@ The line under it says why:
 |---|---|
 | Apple's list of downloads didn't include it. Try again later. | Try again later. If it persists, install iTunes from Apple's website, which includes Apple Mobile Device Support. |
 | The download from Apple didn't finish. Check your internet. | Check the connection, then press "Try again". |
-| Impactor couldn't save the download. Check there's free space. | Free some space on the drive that holds the temp folder, then "Try again". |
+| Sidelight couldn't save the download. Check there's free space. | Free some space on the drive that holds the temp folder, then "Try again". |
 | The download wasn't signed by Apple, so it wasn't used. | Something changed the file on the way (a proxy or security software). The file is never installed. Try again on another network. |
 | Windows wasn't allowed to make the change. | Press "Try again" and choose Yes when Windows asks. On a managed PC, an administrator has to allow it. |
 | Another installation is under way. Try again once it ends. | Wait for the other installer (often Windows Update) to finish. |
-| Apple's installer stopped with code *N*. | Windows Installer's own log is kept at `%TEMP%\Impactor device service install.log`. |
+| Apple's installer stopped with code *N*. | Windows Installer's own log is kept at `%TEMP%\Sidelight device service install.log`. |
 
 ### Set up isn't offered on Windows on ARM or 32-bit Windows
 - Cause: Apple's package carries an x64 USB driver only, and Apple's catalogue lists no ARM package.
-- What to do: Impactor can't set the service up on these PCs; it has to come from Apple's own software. That route
+- What to do: Sidelight can't set the service up on these PCs; it has to come from Apple's own software. That route
   hasn't been tried on them.
 
 ### No phone on Linux
-- Cause: Linux has no Apple service; Impactor talks to the open-source `usbmuxd` daemon instead.
+- Cause: Linux has no Apple service; Sidelight talks to the open-source `usbmuxd` daemon instead.
 - What to do: install `usbmuxd` from the distribution's packages and make sure it is running.
 
 ### The phone flashes on the cable and never appears
@@ -93,7 +95,7 @@ The line under it says why:
 ### "Trust This Computer?" on the phone
 - Cause: the phone hasn't been paired with this computer's device service. Installs, Trust Device and refresh from
   anywhere all need the pairing.
-- What to do: unlock the phone, tap Trust and enter the passcode. If Impactor says "device is locked", unlock the phone
+- What to do: unlock the phone, tap Trust and enter the passcode. If Sidelight says "device is locked", unlock the phone
   and try again; if it says "pairing trust dialog pending", answer the box on the phone first, then try again.
 
 ### "missing PairRecordData in pair record response" (Windows)
@@ -101,12 +103,12 @@ The line under it says why:
 - Cause: the phone has never been paired with this PC's Apple device service, so there is no pairing record (Windows
   keeps them in `C:\ProgramData\Apple\Lockdown`). Common after the device service was reinstalled or replaced.
 - What to do: plug the phone in, unlock it, open Utilities and press "Trust Device", then tap Trust on the phone and
-  enter the passcode. Impactor says "Device paired successfully!" and installs work again.
-- This version: Trust Device pairs first time with the service Set up installs. Impactor doesn't yet offer Trust Device
+  enter the passcode. Sidelight says "Device paired successfully!" and installs work again.
+- This version: Trust Device pairs first time with the service Set up installs. Sidelight doesn't yet offer Trust Device
   by itself when an install fails this way.
 
 ### "user denied pairing trust", with no box on the phone
-- Cause: this is the phone's own answer, not Impactor's. iOS gives it at once, without showing a box, when pairing was
+- Cause: this is the phone's own answer, not Sidelight's. iOS gives it at once, without showing a box, when pairing was
   already refused on the current cable connection: "Don't Trust" was tapped, or a box another program raised was
   dismissed.
 - What to do: unplug the phone, plug it in again, unlock it, press "Trust Device" straight away and tap Trust.
@@ -123,10 +125,10 @@ The line under it says why:
 - Cause: the anisette server Impactor 2.7.3 used presented every computer as a Mac on macOS 10.12.6. Apple refuses
   that identity on the calls that send and check codes, so codes never came, and accounts that only get codes by text
   message couldn't sign in. First reported as issue 305 on the original project.
-- This version: fixed. Impactor presents a current Mac, and keeps a list of anisette servers to move on to if one is
+- This version: fixed. Sidelight presents a current Mac, and keeps a list of anisette servers to move on to if one is
   refused ([sign-in.md](sign-in.md), [apple-changes.md](apple-changes.md)).
 - If a code still doesn't appear: on an iPhone, iPad or Mac signed in to the same Apple Account, open Settings, your
-  name, Sign-In & Security, and choose Get Verification Code, then type that code into Impactor's code box. "Send via
+  name, Sign-In & Security, and choose Get Verification Code, then type that code into Sidelight's code box. "Send via
   SMS" under "Didn't get a code?" asks for a text instead. Stop after two or three failed rounds: Apple then limits the
   account for some hours.
 
@@ -153,9 +155,9 @@ These all came from the sign-in in 2.7.3 and are fixed here ([sign-in.md](sign-i
 - What to do: start the sign-in again from the email screen; a new code is sent.
 
 ### "Apple refused the sign-in at its first step (...), through every anisette server and Mac identity tried."
-- Cause: Apple turned the computer away before the password step on every route Impactor knows. Usually a change on
+- Cause: Apple turned the computer away before the password step on every route Sidelight knows. Usually a change on
   Apple's side, or every anisette server down at once.
-- What to do: try again later, and check for a newer Impactor ([apple-changes.md](apple-changes.md)).
+- What to do: try again later, and check for a newer Sidelight ([apple-changes.md](apple-changes.md)).
 
 ### "Authentication SRP error -20209 ... This Apple Account has been locked for security reasons"
 - Cause: Apple locks an account after too many sign-in attempts in a short time (for example, a dozen within an hour).
@@ -164,15 +166,15 @@ These all came from the sign-in in 2.7.3 and are fixed here ([sign-in.md](sign-i
 ## Installing
 
 ### "Developer API error 1100 ... Your session has expired. Please log in."
-- Cause: the sign-in Impactor keeps for the Apple ID has run out at Apple. Impactor keeps a token, not the password,
+- Cause: the sign-in Sidelight keeps for the Apple ID has run out at Apple. Sidelight keeps a token, not the password,
   so it can't sign in again by itself. Auto Refresh uses the same token and fails the same way until it is renewed.
 - What to do: in Settings, press "Add Account" and sign in with the same Apple ID. The new sign-in replaces the old
   one. If the Apple ID belongs to more than one team, choose the team again. Then install again.
 
-### "Certificate reset required": "Impactor needs to reset your certificate. This breaks existing SideStore and AltStore installs."
-- Cause: Impactor needs a new development certificate (for example on a new computer), and the team already has as
+### "Certificate reset required": "Sidelight needs to reset your certificate. This breaks existing SideStore and AltStore installs."
+- Cause: Sidelight needs a new development certificate (for example on a new computer), and the team already has as
   many as Apple allows.
-- What to do: Continue lets Impactor revoke one of the team's existing certificates. Apps another tool, such as
+- What to do: Continue lets Sidelight revoke one of the team's existing certificates. Apps another tool, such as
   SideStore or AltStore, signed with that certificate stop working; Cancel stops the install.
 - This version: after a new certificate, Auto Refresh signs every app of that Apple ID again in full, rather than
   sending only new profiles to apps still signed with the old certificate (which reported "Successfully refreshed"
@@ -192,11 +194,11 @@ Apple doesn't publish these numbers; they are what sideloading tools consistentl
   its files, but the new copy can't read what the old one kept in the keychain, so some apps start afresh, and a game
   may save its new start over the old progress.
 - What to do: to keep the data, choose Cancel and install with the Apple ID used before.
-- This version: new. With the same Apple ID, Impactor signs the new copy with the old copy's keychain groups, so an
+- This version: new. With the same Apple ID, Sidelight signs the new copy with the old copy's keychain groups, so an
   app first installed by another tool keeps its keychain items ([keychain.md](keychain.md)).
 
 ### An app appears twice, or starts afresh, after switching sideloading tool or Apple ID
-- Cause: Impactor gives each app a bundle ID of its own: the app's own plus `.` and the signing team's ID (for example
+- Cause: Sidelight gives each app a bundle ID of its own: the app's own plus `.` and the signing team's ID (for example
   `com.example.app.ABCDE12345`). iOS keeps each app's data under its bundle ID, so a different Apple ID, or a tool that
   picks IDs differently, makes a second app with empty data beside the first.
 - What to do: the old app still has its data unless it was deleted. To keep using it, sign it again with the same tool
@@ -216,7 +218,7 @@ Apple doesn't publish these numbers; they are what sideloading tools consistentl
 
 ### "This is an update" sent the whole app
 - Cause: expected the first time, and whenever the copy on the phone doesn't match what this computer last sent
-  (installed another way or from another computer, or reinstalled). Impactor then falls back to a full install by
+  (installed another way or from another computer, or reinstalled). Sidelight then falls back to a full install by
   itself and remembers it for next time ([fast-update.md](fast-update.md)).
 
 ### plumesign: "Device ID ... not found" with `--udid`
@@ -242,10 +244,10 @@ Apple doesn't publish these numbers; they are what sideloading tools consistentl
   when installing ([auto-refresh.md](auto-refresh.md)).
 
 ## Auto Refresh
-Auto Refresh needs Impactor running (closing the window leaves it in the menu bar or tray; "Launch on Startup" in
+Auto Refresh needs Sidelight running (closing the window leaves it in the menu bar or tray; "Launch on Startup" in
 Settings starts it with the computer), the computer on and awake, and the phone reachable: plugged in, unlocked on the
 same Wi-Fi, or, with refresh from anywhere, on any Wi-Fi with Tailscale on. An app is due 3 days before its profile
-ends, and Impactor checks every 3 minutes ([auto-refresh.md](auto-refresh.md)).
+ends, and Sidelight checks every 3 minutes ([auto-refresh.md](auto-refresh.md)).
 
 ### "*App* on *device* stops opening in *N* days." or "... has run out and won't open until it's refreshed."
 - Cause: the app is due and its phone hasn't been reachable. The notification comes from 2 days before the app stops
@@ -254,13 +256,13 @@ ends, and Impactor checks every 3 minutes ([auto-refresh.md](auto-refresh.md)).
   refresh from anywhere on: join any Wi-Fi with Tailscale on, or plug it in.
 
 ### "Couldn't refresh *app* on *device*: *reason*. Trying again in 30 minutes."
-- Cause: the refresh failed for the reason given. Impactor tries again after 30 minutes, then waits twice as long each
+- Cause: the refresh failed for the reason given. Sidelight tries again after 30 minutes, then waits twice as long each
   time, up to 6 hours, notifying at most once every 12 hours for each app.
 - What to do: deal with the reason if it is one of the messages in this document (an expired sign-in, for example);
   otherwise the retries usually get through.
 
 ### "the device has *version*, but the copy kept for refreshing is *version*. Install it again with Auto Refresh ticked"
-- Cause: the app on the phone has been updated since Impactor kept its copy for refreshing. Impactor never puts a
+- Cause: the app on the phone has been updated since Sidelight kept its copy for refreshing. Sidelight never puts a
   different version over the one on the phone.
 - What to do: install the new version with "Auto Refresh" ticked.
 
@@ -273,47 +275,47 @@ ends, and Impactor checks every 3 minutes ([auto-refresh.md](auto-refresh.md)).
 - This version: fixed. Unplugging a phone that is also listed over Wi-Fi keeps it in Auto Refresh's list, and the
   cable entry is used again when it is plugged back in ([auto-refresh.md](auto-refresh.md)).
 
-### "Launch on Startup" doesn't start Impactor, or is refused
-- Cause: the start-up entry named wherever Impactor was when the box was ticked; a moved or replaced copy started
+### "Launch on Startup" doesn't start Sidelight, or is refused
+- Cause: in Impactor 2.7.3 the start-up entry named wherever the app was when the box was ticked; a moved or replaced copy started
   nothing. On macOS a downloaded app run from where it was downloaded runs from a temporary place.
-- What to do: on macOS, if Impactor says "Move Impactor into the Applications folder first, then tick Launch on
+- What to do: on macOS, if Sidelight says "Move Sidelight into the Applications folder first, then tick Launch on
   Startup again.", do that.
 - This version: the entry follows the app when it is moved (into Applications on macOS, anywhere on Windows), and on
   Windows it is written in quotes, so a path with spaces is read as one ([auto-refresh.md](auto-refresh.md)).
 
 ## Refresh from anywhere
 Refresh from anywhere renews apps on a phone away from home through Tailscale ([refresh-from-anywhere.md](refresh-from-anywhere.md)).
-The phone needs the Tailscale app, switched on, and any Wi-Fi network: iOS opens the ports Impactor uses only on
+The phone needs the Tailscale app, switched on, and any Wi-Fi network: iOS opens the ports Sidelight uses only on
 Wi-Fi, never on mobile data alone. Another phone's Personal Hotspot counts as Wi-Fi.
 
-### "Not working" under Tailscale in Settings, with "Impactor's Tailscale helper isn't running"
-- Cause: Impactor can't find or start its Tailscale helper, `impactor-tailnet`, which must sit beside Impactor's own
+### "Not working" under Tailscale in Settings, with "Sidelight's Tailscale helper isn't running"
+- Cause: Sidelight can't find or start its Tailscale helper, `sidelight-tailnet`, which must sit beside Sidelight's own
   program. Linux builds have none.
-- What to do: on Windows, use the installer, or unpack the whole portable zip and keep `impactor-tailnet.exe` beside
-  `Impactor.exe`. A self-built portable copy works with `impactor-tailnet.exe` in the same folder. A helper that dies or stops answering is started again by itself, at most every 20 seconds, so a passing
+- What to do: on Windows, use the installer, or unpack the whole portable zip and keep `sidelight-tailnet.exe` beside
+  `Sidelight.exe`. A self-built portable copy works with `sidelight-tailnet.exe` in the same folder. A helper that dies or stops answering is started again by itself, at most every 20 seconds, so a passing
   "Not working" clears on its own.
 
 ### "Can't reach it right now"
 - Cause: the phone isn't on Wi-Fi (mobile data alone), Tailscale is off on it, it is switched off, or another VPN is
   on in its place. A locked phone on a Personal Hotspot also drops off the hotspot within about a minute.
-- What to do: join any Wi-Fi and switch Tailscale on, then press "Check now" in Settings. Otherwise Impactor keeps
+- What to do: join any Wi-Fi and switch Tailscale on, then press "Check now" in Settings. Otherwise Sidelight keeps
   trying, and warns 2 days before the app stops opening.
-- Right after Impactor opens, it waits up to 15 seconds for Tailscale to connect before it calls a phone unreachable.
+- Right after Sidelight opens, it waits up to 15 seconds for Tailscale to connect before it calls a phone unreachable.
 
 ### "Not found on your Tailscale"
-- Cause: the phone isn't on the same Tailscale account as the computer, or is there under a name Impactor didn't
+- Cause: the phone isn't on the same Tailscale account as the computer, or is there under a name Sidelight didn't
   match.
 - What to do: sign in to the Tailscale app on the phone with the same account as the computer. If it is there under
   another name, type its Tailscale name into the box under it and press "Save", or pick it from "Is it one of these?".
 
 ### "Plug it in once to set it up"
-- Cause: the phone has no remote pairing yet, or refused the one Impactor had (after its trust settings were reset,
-  for example). The notification says "Plug *phone* into this computer once, so Impactor can refresh it from anywhere
+- Cause: the phone has no remote pairing yet, or refused the one Sidelight had (after its trust settings were reset,
+  for example). The notification says "Plug *phone* into this computer once, so Sidelight can refresh it from anywhere
   again."
 - What to do: plug the phone into the computer once, unlocked, and tap Trust.
 
 ### "Unlock it and tap Trust"
-- Cause: Impactor is pairing the phone for refresh from anywhere and the phone is waiting for Trust. The notification
+- Cause: Sidelight is pairing the phone for refresh from anywhere and the phone is waiting for Trust. The notification
   says "Unlock *phone* and tap Trust to finish setting up refresh from anywhere."
 - What to do: unlock the phone, tap Trust and enter the passcode. If no box appears, unplug the phone and plug it in
   again. The line clears once the pairing ends, whether or not it was made.
@@ -336,7 +338,7 @@ Wi-Fi, never on mobile data alone. Another phone's Personal Hotspot counts as Wi
 ### Reminders (macOS)
 - "Reminders on this Mac aren't in iCloud, so they won't reach your phone": turn on Reminders in the Mac's iCloud
   settings, so the reminders reach the phone.
-- "Impactor can't reach Reminders any more, so the reminders on your phone won't move. Allow it again in System
+- "Sidelight can't reach Reminders any more, so the reminders on your phone won't move. Allow it again in System
   Settings, Privacy & Security, Reminders.": as it says.
 - A copy built with an ad hoc signature is a new app to macOS after every build, so macOS asks for Reminders access
   again each time ([BUILDING.md](../BUILDING.md)).
@@ -354,7 +356,7 @@ Wi-Fi, never on mobile data alone. Another phone's Personal Hotspot counts as Wi
 ## Known gaps
 
 ### Not fixed yet
-- Impactor doesn't offer Trust Device by itself when an install fails with "missing PairRecordData", and doesn't
+- Sidelight doesn't offer Trust Device by itself when an install fails with "missing PairRecordData", and doesn't
   explain "user denied pairing trust" in plain words.
 - plumesign's `--udid` takes the device service's number, not a UDID (see above).
 - Old profiles are never removed from the phone: each renewal adds one and removes none. A phone refreshed weekly
@@ -363,10 +365,10 @@ Wi-Fi, never on mobile data alone. Another phone's Personal Hotspot counts as Wi
   refusal costs one plug-in on the cable.
 - Refresh from anywhere isn't packaged for Linux, though Settings shows its switch there.
 - Most of Auto Refresh's notifications are in English, whatever the language setting.
-- A phone unplugged in the instant Impactor connects to Apple's device service can stay listed until the service
+- A phone unplugged in the instant Sidelight connects to Apple's device service can stay listed until the service
   restarts.
 - Signing in with the local anisette provider, which runs only when Apple's Android library has been put in the data
-  folder by hand, can still stop Impactor on an unexpected answer from Apple.
+  folder by hand, can still stop Sidelight on an unexpected answer from Apple.
 
 ### Not yet proven
 - Auto Refresh and refresh from anywhere have been tested with a paid developer team's profiles only, not with a free
@@ -376,5 +378,5 @@ Wi-Fi, never on mobile data alone. Another phone's Personal Hotspot counts as Wi
 - The "Installed with another Apple ID" question hasn't been tried on a device, which needs a second team; it uses the
   same lookup as the same-team case, which has been.
 - Refresh from anywhere with another VPN on the phone.
-- Set up beside Apple's "Apple Devices" app from the Microsoft Store, and Windows' prompt arriving while Impactor isn't
+- Set up beside Apple's "Apple Devices" app from the Microsoft Store, and Windows' prompt arriving while Sidelight isn't
   the window in front. Set up has been tested on Windows 11 (x64) only.

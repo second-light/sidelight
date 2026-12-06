@@ -8,7 +8,7 @@ use std::sync::OnceLock;
 
 const INSTALL_IMAGE: &[u8] = include_bytes!("./general.png");
 const INSTALL_IMAGE_HEIGHT: f32 = 130.0;
-const GITHUB_URL: &str = "https://github.com/claration/Impactor";
+const GITHUB_URL: &str = "https://github.com/second-light/sidelight";
 const DONATE_URL: &str = "https://github.com/sponsors/claration";
 
 #[derive(Debug, Clone)]

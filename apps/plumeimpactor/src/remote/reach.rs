@@ -28,7 +28,7 @@ pub fn reach_advice(is_mac: bool, remote_on: bool, device: &str) -> String {
     } else if remote_on {
         " Join any Wi-Fi with Tailscale on, or plug it in.".to_string()
     } else {
-        format!(" Unlock {device} on the same Wi-Fi as this computer, or plug it in, so Impactor can refresh it.")
+        format!(" Unlock {device} on the same Wi-Fi as this computer, or plug it in, so Sidelight can refresh it.")
     }
 }
 
@@ -61,7 +61,7 @@ async fn reach_inner(device: &RefreshDevice) -> Result<(Device, RemoteLink, bool
         })
     };
     let mut status = ask().await?;
-    // A helper started a moment ago (Impactor just opened) connects within seconds: wait up to 15.
+    // A helper started a moment ago (Sidelight just opened) connects within seconds: wait up to 15.
     for _ in 0..30 {
         if !still_starting(&status.state) {
             break;
@@ -167,7 +167,7 @@ mod tests {
         assert_eq!(reach_advice(false, true, "My iPad"), " Join any Wi-Fi with Tailscale on, or plug it in.");
         assert_eq!(
             reach_advice(false, false, "My iPad"),
-            " Unlock My iPad on the same Wi-Fi as this computer, or plug it in, so Impactor can refresh it."
+            " Unlock My iPad on the same Wi-Fi as this computer, or plug it in, so Sidelight can refresh it."
         );
         assert_eq!(reach_advice(true, true, "My Mac"), "");
     }

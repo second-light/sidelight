@@ -1,4 +1,4 @@
-module impactor-tailnet
+module sidelight-tailnet
 
 go 1.27.4
 

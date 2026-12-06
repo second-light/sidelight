@@ -206,7 +206,7 @@ impl RemoteSection {
             .into()
     }
 
-    /// The name box under a device Impactor can't find, with the account's iPhones and iPads to pick.
+    /// The name box under a device Sidelight can't find, with the account's iPhones and iPads to pick.
     fn view_name_box<'a>(
         &'a self,
         udid: &str,
@@ -400,7 +400,7 @@ pub fn expiring(expiry: Option<DateTime<Utc>>, now: DateTime<Utc>) -> Option<Dat
     expiry.filter(|at| *at - now <= chrono::Duration::days(KEY_WARNING_DAYS))
 }
 
-/// A day in the language Impactor shows: "Tuesday 8 December" (notices and reminders).
+/// A day in the language Sidelight shows: "Tuesday 8 December" (notices and reminders).
 pub fn day(at: DateTime<Utc>) -> String {
     in_words(at, true, &rust_i18n::locale())
 }
@@ -417,7 +417,7 @@ pub fn in_words(at: DateTime<Utc>, long: bool, lang: &str) -> String {
     at.with_timezone(&Local).format_localized(&order, names_for(lang)).to_string()
 }
 
-/// The date library's month and day names for one of Impactor's languages (English otherwise).
+/// The date library's month and day names for one of Sidelight's languages (English otherwise).
 fn names_for(lang: &str) -> chrono::Locale {
     use chrono::Locale::*;
     let lang = lang.to_ascii_lowercase().replace('-', "_");
@@ -482,7 +482,7 @@ pub struct PhoneRow {
     pub udid: String,
     pub name: String,
     pub line: String,
-    /// The name box: only for a phone Impactor can't find among the account's devices.
+    /// The name box: only for a phone Sidelight can't find among the account's devices.
     pub name_box: bool,
     /// "Open Tailscale on it by …" when the phone's Tailscale key runs out soon.
     pub key_line: Option<String>,
@@ -606,7 +606,7 @@ mod tests {
         TailnetStatus {
             state,
             auth_url: auth_url.map(str::to_string),
-            self_name: "impactor-macbook".into(),
+            self_name: "sidelight-macbook".into(),
             key_expiry: None,
             peers,
         }
@@ -646,7 +646,7 @@ mod tests {
         assert_eq!(line(Ok(status(BackendState::Running, Some(url), vec![]))), TailscaleLine::Qr(url.into()));
         assert_eq!(
             line(Ok(status(BackendState::Running, None, vec![]))),
-            TailscaleLine::SignedIn("impactor-macbook".into())
+            TailscaleLine::SignedIn("sidelight-macbook".into())
         );
         assert_eq!(line(Ok(status(BackendState::NeedsLogin, None, vec![]))), TailscaleLine::NotSignedIn);
         assert_eq!(line(Ok(status(BackendState::Starting, None, vec![]))), TailscaleLine::Starting);

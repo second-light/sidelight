@@ -6,7 +6,7 @@ changed. The original Impactor repository is archived and 2.7.3 was its last rel
 Most of 2026's sign-in breaks were fixed by asking a different anisette server or presenting a different computer to
 Apple, which a program can try by itself. So this version carries a short list of anisette servers and Mac identities
 and moves on when Apple turns one away, keeps a local log of what Apple answered, and gives maintainers
-`plumesign check` commands that show a break before users meet it. This page also lists everything Impactor contacts.
+`plumesign check` commands that show a break before users meet it. This page also lists everything Sidelight contacts.
 
 The sign-in itself, and the current-Mac identity, are described in [sign-in.md](sign-in.md).
 
@@ -18,7 +18,7 @@ Impactor's own sign-in fixes from 2.6.1 to 2.7.3, and the two in this version:
 |---|---|---|---|
 | 2.6.1 (September 2026) | the default anisette server answered with a web page instead of data | another default server | server |
 | 2.6.2, 2.6.3 (September) | Apple refused sign-ins presenting as Xcode, with a 503 web page | the identity line names `com.apple.akd` | identity |
-| 2.7.0 (October) | Apple answered -80045 to the identity Impactor sent | separate identities for the address lookup and for sign-in | identity |
+| 2.7.0 (October) | Apple answered -80045 to the identity Sidelight sent | separate identities for the address lookup and for sign-in | identity |
 | 2.7.1 (October) | Apple refused the new sign-in identity too (503) | the identity of iTunes on Windows | identity |
 | 2.7.2 (October) | -27952 ("Update iCloud for Windows"), -80046 after the code, developer error 1100 | the default server moved to `mac-ani.jkcoxson.com`, and the Mac it reports is used | server, identity |
 | 2.7.3 (November) | Apple refused anisette header values written in lower case (403) | header letters kept as sent | headers |
@@ -48,7 +48,7 @@ agent that goes with it (`Route` and `Identity` in `crates/plume_core/src/routes
    something that isn't its usual plist (in practice a web page), `email_pass` returns `Error::SignInRefused`, and
    `login_with_anisette` starts the step again through the next candidate whose server answers.
 4. When no candidate is left, the user sees: "Apple refused the sign-in at its first step (HTTP 503), through every
-   anisette server and Mac identity tried. Try again later, or update Impactor."
+   anisette server and Mac identity tried. Try again later, or update Sidelight."
 
 Besides an anisette server that fails, only that first request moves on. A refusal there means Apple turned the
 computer away before looking at the account, the one clear sign that another route may help. Apple's answers about the
@@ -78,9 +78,9 @@ out.
 
 ### `sign-in-routes.json`
 
-The active route and the lists live in `sign-in-routes.json` in the data folder (`~/.config/PlumeImpactor/` on macOS,
-or `$XDG_CONFIG_HOME/PlumeImpactor/`; `%APPDATA%\PlumeImpactor\` on Windows). The file is optional: missing,
-unreadable, or with an empty list, it means the built-in lists. Impactor writes it only when it keeps a new route, and
+The active route and the lists live in `sign-in-routes.json` in the data folder (`~/.config/Sidelight/` on macOS,
+or `$XDG_CONFIG_HOME/Sidelight/`; `%APPDATA%\Sidelight\` on Windows). The file is optional: missing,
+unreadable, or with an empty list, it means the built-in lists. Sidelight writes it only when it keeps a new route, and
 when Reset Anisette Data runs while it exists, each time through a `.new` file that is then renamed.
 
 ```json
@@ -146,14 +146,14 @@ Every sign-in step and developer-service call adds one JSON line to `results.log
 - `server` and `mac`: the route, on `anisette` and `password step` lines. `mac` is the identity presented to Apple, not
   the user's computer.
 - `outcome`: `ok`, `signed in`, `code needed`, `apple <code>` (Apple's error code), `apple <code> (http <status>)`
-  (developer service), `http <status>`, `refused, HTTP 503`, `code refused`, `sign-in expired`, `stopped in Impactor`
+  (developer service), `http <status>`, `refused, HTTP 503`, `code refused`, `sign-in expired`, `stopped in Sidelight`
   (cancelled by the user), `anisette server failed`, `no connection`, or `error`.
-- `by`: present only when the environment variable `IMPACTOR_RESULTS_BY` is set, so lines added by a maintainer's
-  checks (for example `IMPACTOR_RESULTS_BY=check plumesign account devices`) can be told apart from the app's own.
+- `by`: present only when the environment variable `SIDELIGHT_RESULTS_BY` is set, so lines added by a maintainer's
+  checks (for example `SIDELIGHT_RESULTS_BY=check plumesign account devices`) can be told apart from the app's own.
 
 It never holds an email, password, token, team or device ID, device name, or Apple's message text: outcomes are codes,
 and developer-service addresses are cut down to their endpoint's words, without IDs or the query. Past about 400 KB it
-keeps the last 2,000 lines. It is written only on the user's computer; Impactor never reads it back and never sends it
+keeps the last 2,000 lines. It is written only on the user's computer; Sidelight never reads it back and never sends it
 anywhere. It is there so the user, or anyone the user shows it to, can see exactly what Apple answered and when.
 
 ## Health checks for maintainers
@@ -173,10 +173,10 @@ Runs Apple's first password step through each route with a made-up address and a
 needed, and Apple's answer shows whether it lets the computer in through that route.
 
 ```
-plumesign check sign-in --data /tmp/impactor-check
+plumesign check sign-in --data /tmp/sidelight-check
 ```
 
-`--data` must be a folder of its own, never Impactor's data folder: the check sets up its own anisette identity there
+`--data` must be a folder of its own, never Sidelight's data folder: the check sets up its own anisette identity there
 for each route, and writes its own `results.log`. Routes come from that folder's `sign-in-routes.json`, or the built-in
 lists when it has none. Each line reads `<server> <Mac> <verdict> <detail>`:
 
@@ -192,7 +192,7 @@ To try a single route, such as a new identity before it goes into `sign-in-route
 `--mac` (the client info line and user agent joined by `||`):
 
 ```
-plumesign check sign-in --data /tmp/impactor-check \
+plumesign check sign-in --data /tmp/sidelight-check \
   --server https://mac-ani.jkcoxson.com \
   --mac '<MacBookPro17,1> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>||akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0'
 ```
@@ -204,10 +204,10 @@ either: Apple answers it with -1 ("Unexpected response from IDMS Server"), which
 ### `plumesign check routes`
 
 ```
-plumesign check routes --data ~/.config/PlumeImpactor
+plumesign check routes --data ~/.config/Sidelight
 ```
 
-Prints the routes as Impactor would read them from a data folder, without changing anything: one `active` line, then a
+Prints the routes as Sidelight would read them from a data folder, without changing anything: one `active` line, then a
 `server` line for each server and a `mac` line for each identity.
 
 ### `plumesign check profile`
@@ -217,13 +217,13 @@ plumesign check profile --team <TEAM> --udid <UDID>
 ```
 
 Checks that Apple still issues a profile and the device still takes it, with the saved sign-in (the selected account
-in the data folder, which the app and `plumesign account login` share). It registers an App ID named "Impactor Watch"
+in the data folder, which the app and `plumesign account login` share). It registers an App ID named "Sidelight Watch"
 (`watch.impactor.<team>`) once per team and keeps it, asks Apple for that App ID's team provisioning profile, installs
 the profile on the device (by cable or Wi-Fi), and removes the device's older profiles for that App ID. No app, data
 or other profile on the device is touched. It prints `installed <expiry date> <n> old removed`, or
 `failed <step> <reason>` where the step is `account`, `app id`, `profile`, `device`, `install` or `tidy`. On a free
 account the App ID counts once towards Apple's limit of 10 a week. Its developer-service calls go into the app's own
-result log, so run it with `IMPACTOR_RESULTS_BY` set.
+result log, so run it with `SIDELIGHT_RESULTS_BY` set.
 
 ### The account lists
 
@@ -237,9 +237,9 @@ Run `check sign-in` to see which routes still get through. If none do, try the i
 sideloaders use with `--server` and `--mac`. Once one is accepted, it can go into a user's `sign-in-routes.json` at
 once, and into `routes.rs` for the next version.
 
-## What Impactor contacts
+## What Sidelight contacts
 
-In the code, the only web clients Impactor uses are the anisette client (`3rdparty/omnisette`), Apple's sign-in and
+In the code, the only web clients Sidelight uses are the anisette client (`3rdparty/omnisette`), Apple's sign-in and
 developer service (`plume_core::client`), the Tailscale helper's local address (`127.0.0.1` only) and Windows' Set up
 (`crates/plume_utils/src/device_service_setup.rs`). Devices are reached through `idevice`.
 
@@ -249,8 +249,8 @@ developer service (`plume_core::client`), the Tailscale helper's local address (
 | Apple's developer service, `developerservices2.apple.com` | adding an account, installing, refreshing | requests about the user's own certificates, App IDs, registered devices (each device's ID) and profiles |
 | The anisette server: `mac-ani.jkcoxson.com`, or the next in the route list if it fails | signing in, and before developer-service calls when the data is over a minute old | a random identifier made on this computer, the anisette state Apple issued for it, Apple's provisioning messages during set-up, and, like any server, the computer's IP address; never the Apple ID, password, codes or tokens |
 | The user's own iPhone or iPad | installing and refreshing | the app and its profile, by cable or Wi-Fi through Apple's device service, or through Tailscale when refreshing from anywhere |
-| Tailscale's servers | only while "Refresh from anywhere" is on | the helper `impactor-tailnet` (Tailscale's own `tsnet`) joins the user's own tailnet as a device of its own and talks only to Tailscale's coordination and relay servers; log upload is left out of the build (`ts_omit_logtail` in `build.sh`) and switched off at run time ([refresh-from-anywhere.md](refresh-from-anywhere.md)) |
-| Reminders, macOS only | only when "Also remind me in the Reminders app" is ticked | reminders written to a list called "Impactor" in the Mac's Reminders; macOS's own iCloud sync carries them to the phone, and Impactor sends nothing to iCloud itself |
+| Tailscale's servers | only while "Refresh from anywhere" is on | the helper `sidelight-tailnet` (Tailscale's own `tsnet`) joins the user's own tailnet as a device of its own and talks only to Tailscale's coordination and relay servers; log upload is left out of the build (`ts_omit_logtail` in `build.sh`) and switched off at run time ([refresh-from-anywhere.md](refresh-from-anywhere.md)) |
+| Reminders, macOS only | only when "Also remind me in the Reminders app" is ticked | reminders written to a list called "Sidelight" in the Mac's Reminders; macOS's own iCloud sync carries them to the phone, and Sidelight sends nothing to iCloud itself |
 | Apple's software catalogue (`swscan.apple.com`) and downloads (`swcdn.apple.com`), Windows only | only when the user presses Set up on the main page | two requests over https: the catalogue, then Apple Mobile Device Support (about 40 MB), which must be signed by Apple before it is installed ([windows-device-service.md](windows-device-service.md)) |
 | GitHub | only when the GitHub or Donate button is pressed | the page opens in the browser |
 
@@ -301,5 +301,5 @@ route file stay in the data folder, and nothing is collected or sent anywhere el
   sets (`set_anisette_url_v3`, `set_client_identity`).
 - `apps/plumeimpactor/src/screen/settings.rs`: Reset Anisette Data.
 - `apps/plumesign/src/commands/check.rs`: `check sign-in`, `check routes`, `check profile`.
-- What Impactor contacts: `crates/plume_utils/src/device_service_setup.rs`, `apps/plumeimpactor/src/remote/tailnet.rs`,
-  `tools/impactor-tailnet/main.go`, `apps/plumeimpactor/src/reminders.rs`, `apps/plumeimpactor/src/screen/general.rs`.
+- What Sidelight contacts: `crates/plume_utils/src/device_service_setup.rs`, `apps/plumeimpactor/src/remote/tailnet.rs`,
+  `tools/sidelight-tailnet/main.go`, `apps/plumeimpactor/src/reminders.rs`, `apps/plumeimpactor/src/screen/general.rs`.

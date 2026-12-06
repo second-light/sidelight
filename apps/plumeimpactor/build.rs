@@ -18,6 +18,9 @@ fn main() -> io::Result<()> {
             _ => panic!("unsupported env"),
         };
         res.set_icon("../../package/windows/icon.ico");
+        // Shown in Task Manager and the file's properties; otherwise the crate's name.
+        res.set("ProductName", "Sidelight");
+        res.set("FileDescription", "Sidelight");
         res.compile()?;
     }
     Ok(())

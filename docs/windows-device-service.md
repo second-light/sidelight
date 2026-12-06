@@ -1,6 +1,6 @@
 # Apple's device service on Windows
 
-Impactor reaches an iPhone or iPad through Apple's device service (usbmuxd), the background service every sideloading
+Sidelight reaches an iPhone or iPad through Apple's device service (usbmuxd), the background service every sideloading
 tool uses to talk to a phone on the cable or on the same Wi-Fi. Windows has no such service of its own: it comes with
 Apple's software. Impactor 2.7.3 had two problems with that. It connected to the service once, at start-up, so when the
 service stopped, restarted or was replaced while Impactor ran, the device list stayed empty until Impactor itself was
@@ -17,7 +17,7 @@ even though the new service gives it a new number.
 
 The usual way this happens on Windows: opening iTunes can replace iTunes from Apple's website with the Microsoft Store
 version, and Windows Installer then removes Apple Mobile Device Support with it. The Store version runs a copy of the
-service of its own from when iTunes is opened. Impactor finds the new service without being restarted.
+service of its own from when iTunes is opened. Sidelight finds the new service without being restarted.
 
 ### Setting up Apple's device service without iTunes
 When Windows has no device service, the main page shows a line under the bar with the device list:
@@ -27,19 +27,19 @@ This PC needs Apple's device service.
 It finds your iPhone or iPad. About 40 MB from Apple, no iTunes.            [Set up]
 ```
 
-1. Press "Set up". Impactor downloads Apple Mobile Device Support from Apple, about 40 MB.
+1. Press "Set up". Sidelight downloads Apple Mobile Device Support from Apple, about 40 MB.
 2. Windows asks whether to allow the app to make changes. Choose Yes.
 3. When the line says "Apple's device service is ready.", plug in the iPhone or iPad. The line goes as soon as a phone
    appears.
 
-Each state of the line, in the app's English wording (every state is translated into all 15 of Impactor's languages):
+Each state of the line, in the app's English wording (every state is translated into all 15 of Sidelight's languages):
 
 | State | Headline | Line under it | Button |
 |---|---|---|---|
 | Missing | This PC needs Apple's device service. | It finds your iPhone or iPad. About 40 MB from Apple, no iTunes. | Set up |
 | Finding the installer | Getting Apple's device service… | It finds your iPhone or iPad. About 40 MB from Apple, no iTunes. | |
 | Downloading | Getting Apple's device service… | 13 of 40 MB | |
-| Waiting for Windows | Windows is asking to allow the change. | Choose Yes so Impactor can install it. | |
+| Waiting for Windows | Windows is asking to allow the change. | Choose Yes so Sidelight can install it. | |
 | Installing | Installing Apple's device service… | Downloaded from Apple, now putting it in place. | |
 | Ready | Apple's device service is ready. | Plug in your iPhone or iPad. | |
 | Needs a restart | Apple's device service hasn't started. | Restart the PC, then plug in your iPhone or iPad. | |
@@ -51,7 +51,7 @@ The reasons a set-up can fail, as the line gives them:
 |---|---|
 | Apple's catalogue couldn't be read, or doesn't list the installer | Apple's list of downloads didn't include it. Try again later. |
 | The download failed, or wasn't the size Apple lists | The download from Apple didn't finish. Check your internet. |
-| The download couldn't be written to disk | Impactor couldn't save the download. Check there's free space. |
+| The download couldn't be written to disk | Sidelight couldn't save the download. Check there's free space. |
 | The file isn't signed by Apple | The download wasn't signed by Apple, so it wasn't used. |
 | Windows' prompt was refused (or the installer's code 1602) | Windows wasn't allowed to make the change. |
 | Another installer was running | Another installation is under way. Try again once it ends. |
@@ -64,8 +64,8 @@ installed, and only on a 64-bit Intel or AMD PC (see "When Set up is offered" be
 
 ### Apple's device service
 On Windows the service listens on `127.0.0.1:27015`; on macOS and Linux it is the Unix socket `/var/run/usbmuxd`.
-Setting `USBMUXD_SOCKET_ADDRESS` points Impactor somewhere else (an `address:port`, or on macOS and Linux a socket
-path), which tools that stand in for Apple's service, such as netmuxd, rely on. Every connection Impactor and plumesign
+Setting `USBMUXD_SOCKET_ADDRESS` points Sidelight somewhere else (an `address:port`, or on macOS and Linux a socket
+path), which tools that stand in for Apple's service, such as netmuxd, rely on. Every connection Sidelight and plumesign
 make to the service now reads it; in 2.7.3 several used the default address regardless: the device listener,
 the phone's name, Trust Device, Install Pairing, `get_device_for_id` and plumesign's `device` command.
 
@@ -135,7 +135,7 @@ Each phone attaching becomes a `Device` through `Device::new`, which asks the ph
 phone after it. `name_of` now gives up after 10 seconds and the phone is listed without a name.
 
 #### Choosing again
-`Impactor::chosen` in `apps/plumeimpactor/src/screen/mod.rs` keeps the UDID of the phone last
+`Sidelight::chosen` in `apps/plumeimpactor/src/screen/mod.rs` keeps the UDID of the phone last
 chosen in the list (or the first phone listed). Two functions in `device_watch.rs` decide what is selected:
 - `choose_again(chosen, current, new)`: a phone that has just appeared becomes the selection when it is the chosen
   phone and something else is selected, or when it is the chosen phone's cable entry while its Wi-Fi entry is
@@ -152,7 +152,7 @@ again every 2 s", and one line when it answers again, "Apple's device service is
 or leaving is logged at debug level (`RUST_LOG=plume_utils=debug`) by its service number and connection type only.
 
 ### When Set up is offered
-The line's state lives in `Impactor::device_service`, an `Option<Setup>`, and the rules that change it are plain
+The line's state lives in `Sidelight::device_service`, an `Option<Setup>`, and the rules that change it are plain
 functions in `apps/plumeimpactor/src/screen/device_service.rs`, each with unit tests.
 
 `after_service(line, answering, can_set_up)` runs on each `Service` report. The offer (`Setup::Missing`) appears when the
@@ -180,11 +180,11 @@ The routes to a working device service on Windows, and what each costs the user:
 | iTunes from Apple's website | installs iTunes | opening it can replace it with the Store version, which removes Apple Mobile Device Support |
 | The Microsoft Store iTunes | installs it, and opens it after every restart of the PC | the service only exists from when iTunes is first opened |
 | Apple's "Apple Devices" app from the Microsoft Store | installs it, no administrator rights | not known whether its service runs while the app is closed |
-| A device service of Impactor's own, talking to Apple's USB driver directly (as netmuxd does) | gives administrator rights | Apple's driver interface isn't documented; the alternative, replacing Apple's driver with a generic one, breaks iTunes and doesn't work on Windows on ARM; no Wi-Fi |
+| A device service of Sidelight's own, talking to Apple's USB driver directly (as netmuxd does) | gives administrator rights | Apple's driver interface isn't documented; the alternative, replacing Apple's driver with a generic one, breaks iTunes and doesn't work on Windows on ARM; no Wi-Fi |
 | Apple Mobile Device Support alone, downloaded from Apple (this version) | presses Set up and allows one Windows prompt | depends on Apple's catalogue continuing to list the installer |
 
 Apple Mobile Device Support on its own gives a permanent background service that finds phones on the cable and over
-Wi-Fi with nothing to keep open, which is what Auto Refresh needs. Impactor doesn't ship Apple's installer, which is
+Wi-Fi with nothing to keep open, which is what Auto Refresh needs. Sidelight doesn't ship Apple's installer, which is
 Apple's software under Apple's licence; it downloads it from Apple when the user presses Set up.
 
 How other tools handled Windows at the time of writing:
@@ -199,7 +199,7 @@ How other tools handled Windows at the time of writing:
 | iPhoneMirror | only Apple Mobile Device Support, downloaded from Apple | not applicable |
 | netmuxd (experimental) | only Apple's USB driver, which it talks to directly; administrator rights | not applicable |
 
-Impactor pairs a phone itself too: Utilities, Trust Device (`Device::pair` in `device.rs`) makes the pairing and saves
+Sidelight pairs a phone itself too: Utilities, Trust Device (`Device::pair` in `device.rs`) makes the pairing and saves
 the record through the service. With the service Set up installs, it pairs first time.
 
 ### Finding the installer
@@ -214,7 +214,7 @@ takes the newest package that is:
   32-bit installer, posted alongside the 64-bit one, is ignored by its name;
 - of a believable size, 1 MB to 200 MB.
 
-The catalogue lists its packages at plain http addresses; Impactor rewrites the address to https. The catalogue gives no
+The catalogue lists its packages at plain http addresses; Sidelight rewrites the address to https. The catalogue gives no
 checksum, so Apple's signature (below) is the real check on the file. In December 2026 the newest is version 19.4.0.10,
 posted on 4 March 2026 (the one in iTunes 12.13.10.3), 40,308,736 bytes.
 
@@ -225,7 +225,7 @@ soon as more arrives than listed, and checks the total at the end. A failed down
 told once per whole megabyte (`by_megabyte`), about 40 updates instead of one per network chunk.
 
 The file goes into a work folder of its own in the temp folder, `plume_device_service_<ID>` (a `Stage`, see
-[work-folders.md](work-folders.md)). The folder is removed when Set up ends, however it ends. If Impactor is quit or
+[work-folders.md](work-folders.md)). The folder is removed when Set up ends, however it ends. If Sidelight is quit or
 crashes meanwhile, the sweep at the next start, and every hour after, removes it.
 
 ### Checking Apple's signature
@@ -249,9 +249,9 @@ msiexec.exe /i "<work folder>\AppleMobileDeviceSupport64.msi" /qn /norestart /l*
 
 It is started with `ShellExecuteExW` and the `runas` verb, so Windows shows its prompt asking the user to allow the
 change. The call returns once the prompt has been answered; the line then moves from "Windows is asking to allow the
-change." to "Installing Apple's device service…", and Impactor waits for the installer to end.
+change." to "Installing Apple's device service…", and Sidelight waits for the installer to end.
 
-| Windows Installer's code | Meaning in Impactor |
+| Windows Installer's code | Meaning in Sidelight |
 |---|---|
 | 0 | installed |
 | 3010 | installed; Windows would like a restart, which phones don't need |
@@ -260,7 +260,7 @@ change." to "Installing Apple's device service…", and Impactor waits for the i
 | anything else | "Apple's installer stopped with code *N*." |
 
 Windows Installer's own verbose log is kept only when installing fails: it is copied to
-`%TEMP%\Impactor device service install.log`, written over each time, and its path goes into Impactor's log.
+`%TEMP%\Sidelight device service install.log`, written over each time, and its path goes into Sidelight's log.
 
 Set up runs on a thread of its own (`set_up` in `screen/device_service.rs`, calling
 `plume_utils::device_service_setup::set_up`). Each step comes back as `Message::DeviceServiceStep`, and the outcome as
@@ -294,7 +294,7 @@ are shorter. The strings are the `devsvc_*` keys in `locales/*.toml`.
 - Set up depends on Apple's catalogue listing `AppleMobileDeviceSupport64.msi`. If Apple stops listing it, the line
   says "Apple's list of downloads didn't include it. Try again later." The same installer is part of Apple's iTunes for
   Windows from apple.com, which installs Apple Mobile Device Support with it.
-- If Impactor isn't the window in front when the download finishes, Windows shows its prompt as a flashing button on
+- If Sidelight isn't the window in front when the download finishes, Windows shows its prompt as a flashing button on
   the taskbar rather than on top; the line waits on "Windows is asking to allow the change." until it is answered. No
   program can bring itself to the front to avoid that.
 - Set up contacts only `swscan.apple.com` and `swcdn.apple.com`, only when pressed, and sends nothing about the user.
@@ -338,28 +338,28 @@ Stopped: the warning at once, then quiet, with the app at 5 to 7% of one core, i
 Started again: answering 2 seconds later.
 
 ### On Windows 11 (x64)
-- With the Microsoft Store iTunes and no iTunes window open: Impactor started with no device service gave one warning
+- With the Microsoft Store iTunes and no iTunes window open: Sidelight started with no device service gave one warning
   and nothing more for a minute. iTunes opened: "answering again" within a second of the service listening, and an
   iPhone and an iPad attached over Wi-Fi. iTunes quit and its device process stopped: the warning at once and both
   phones gone. iTunes opened again: both back within a second. Memory (working set) 210.04 MB before and 210.06 MB
   after, handles 423 and 435: nothing building up.
 - With the choosing-again rules: the service off and on twice, one warning each time and "answering again" within 2
   seconds. The two phones attached in the opposite order after the restart, and the same phone stayed chosen.
-- A real Set up, Impactor started as an ordinary user with iTunes closed: Apple's 40 MB arrived in about a second,
+- A real Set up, Sidelight started as an ordinary user with iTunes closed: Apple's 40 MB arrived in about a second,
   Windows' prompt came up on top, and 2 seconds after Yes, Apple Mobile Device Support 19.4.0.10 was installed with its
   service running (Automatic, as LocalService). The listener found it at once, an iPhone appeared over Wi-Fi a second
   later, and the line went. The work folder was gone. Holding the download open while Windows Installer read it caused
   no trouble.
 - Beside the Microsoft Store iTunes: with the service from Set up installed, iTunes used it and started no device
-  process of its own; Impactor kept its phone and logged no warning. A fresh start with the service installed shows no
+  process of its own; Sidelight kept its phone and logged no warning. A fresh start with the service installed shows no
   line at all.
 - Trust Device with an iPad Air on the cable, using the service from Set up: the iPad asked "Trust This Computer?",
-  Trust was tapped, and Impactor said "Device paired successfully!" the first time.
+  Trust was tapped, and Sidelight said "Device paired successfully!" the first time.
 - Every language in every state, photographed at 100% display scaling: no line wraps and nothing moves between states.
 
 ### Previewing the line
-In a build made with `IMPACTOR_TEST_SWITCHES` set at compile time, the environment variable
-`IMPACTOR_PREVIEW_DEVICE_SERVICE` shows the line in one state with made-up numbers, downloading and installing nothing:
+In a build made with `SIDELIGHT_TEST_SWITCHES` set at compile time, the environment variable
+`SIDELIGHT_PREVIEW_DEVICE_SERVICE` shows the line in one state with made-up numbers, downloading and installing nothing:
 `missing`, `finding`, `downloading`, `allow`, `installing`, `ready`, `restart`, `failed`, and each failure's own words:
 `failed-listed`, `failed-download`, `failed-save`, `failed-apple`, `failed-busy`, `failed-code`. A preview keeps its
 state whatever the device service does. Release builds ignore the variable.
@@ -376,7 +376,7 @@ state whatever the device service does. Release builds ignore the variable.
   `install`, `msiexec`.
 - `apps/plumeimpactor/src/screen/device_service.rs`: the line (`Setup`, `view`), its rules (`after_service`,
   `after_phone`, `after_setup`, `after_wait`), `failure_words`, `can_set_up`, `set_up`, `preview`.
-- `apps/plumeimpactor/src/screen/mod.rs`: `Impactor::chosen`, `Impactor::device_service`, `service_silent_since`, and
+- `apps/plumeimpactor/src/screen/mod.rs`: `Sidelight::chosen`, `Sidelight::device_service`, `service_silent_since`, and
   the messages `DeviceConnected`, `DeviceDisconnected`, `DeviceServiceAnswering`, `SetUpDeviceService`,
   `DeviceServiceStep`, `DeviceServiceSetUp`, `DeviceServiceWaited`.
 - `crates/plume_utils/src/stage.rs`: the work folder the download goes into.

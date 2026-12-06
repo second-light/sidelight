@@ -1,4 +1,4 @@
-//! What Apple answered Impactor's sign-ins and developer-service calls: one JSON line each in `results.log` beside
+//! What Apple answered Sidelight's sign-ins and developer-service calls: one JSON line each in `results.log` beside
 //! the data, for spotting Apple's changes (docs/apple-changes.md). Codes only, never an email, password, token or ID.
 
 use std::{
@@ -21,8 +21,8 @@ pub fn record(dir: &Path, step: &str, route: Option<&Route>, outcome: &str) {
     }
     let t = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let mut line = serde_json::json!({ "t": t, "step": step, "outcome": outcome });
-    // A health check marks its own calls, so it doesn't count them as Impactor's
-    if let Ok(by) = std::env::var("IMPACTOR_RESULTS_BY") {
+    // A health check marks its own calls, so it doesn't count them as Sidelight's
+    if let Ok(by) = std::env::var("SIDELIGHT_RESULTS_BY") {
         line["by"] = by.into();
     }
     if let Some(route) = route {
@@ -49,7 +49,7 @@ fn trim(path: &Path) {
 /// An error in a few words: Apple's code where it gave one.
 pub fn outcome(e: &Error) -> String {
     match e {
-        Error::AuthSrpWithMessage(0, _) => "stopped in Impactor".into(),
+        Error::AuthSrpWithMessage(0, _) => "stopped in Sidelight".into(),
         Error::AuthSrpWithMessage(code, _) => format!("apple {code}"),
         Error::DeveloperApi { result_code, http_code, .. } => {
             format!("apple {result_code} (http {})", http_code.unwrap_or(0))

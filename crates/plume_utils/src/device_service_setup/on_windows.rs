@@ -174,7 +174,7 @@ mod tests {
     struct Scratch(PathBuf);
     impl Scratch {
         fn new() -> Self {
-            let folder = std::env::temp_dir().join(format!("impactor-setup-test-{}", uuid::Uuid::new_v4()));
+            let folder = std::env::temp_dir().join(format!("sidelight-setup-test-{}", uuid::Uuid::new_v4()));
             std::fs::create_dir(&folder).unwrap();
             Scratch(folder)
         }

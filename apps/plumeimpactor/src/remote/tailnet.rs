@@ -1,4 +1,4 @@
-//! Impactor's Tailscale node: the `impactor-tailnet` helper (Tailscale's Go `tsnet`), started while
+//! Sidelight's Tailscale node: the `sidelight-tailnet` helper (Tailscale's Go `tsnet`), started while
 //! "Refresh from anywhere" is on. It gives a SOCKS5 proxy onto the tailnet and Tailscale's LocalAPI on
 //! 127.0.0.1, each behind a password made at its start (docs/refresh-from-anywhere.md).
 //! Never logged: the login link, the two passwords, the account's email.
@@ -77,7 +77,7 @@ impl TailnetProcess {
             let mut all = String::new();
             let _ = stderr.read_to_string(&mut all);
             for l in all.lines() {
-                log::warn!("impactor-tailnet: {l}");
+                log::warn!("sidelight-tailnet: {l}");
             }
             let _ = etx.send(all);
         });
@@ -310,7 +310,7 @@ where
     Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
 }
 
-/// Reads `/localapi/v0/status`. Only what Impactor uses is kept (the account's email isn't).
+/// Reads `/localapi/v0/status`. Only what Sidelight uses is kept (the account's email isn't).
 pub fn parse_status(json: &str) -> Result<TailnetStatus, String> {
     let raw: RawStatus =
         serde_json::from_str(json).map_err(|e| format!("Tailscale status unreadable: {e}"))?;
@@ -345,15 +345,15 @@ pub fn parse_status(json: &str) -> Result<TailnetStatus, String> {
     })
 }
 
-/// The helper beside Impactor's own program (`Impactor.app/Contents/MacOS/`, or beside `Impactor.exe`).
-/// Test builds (made with IMPACTOR_TEST_SWITCHES) honour IMPACTOR_TAILNET_HELPER.
+/// The helper beside Sidelight's own program (`Sidelight.app/Contents/MacOS/`, or beside `Sidelight.exe`).
+/// Test builds (made with SIDELIGHT_TEST_SWITCHES) honour SIDELIGHT_TAILNET_HELPER.
 pub fn helper_path() -> PathBuf {
-    if option_env!("IMPACTOR_TEST_SWITCHES").is_some()
-        && let Some(p) = std::env::var_os("IMPACTOR_TAILNET_HELPER")
+    if option_env!("SIDELIGHT_TEST_SWITCHES").is_some()
+        && let Some(p) = std::env::var_os("SIDELIGHT_TAILNET_HELPER")
     {
         return PathBuf::from(p);
     }
-    let name = if cfg!(windows) { "impactor-tailnet.exe" } else { "impactor-tailnet" };
+    let name = if cfg!(windows) { "sidelight-tailnet.exe" } else { "sidelight-tailnet" };
     std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.join(name)))
@@ -370,7 +370,7 @@ mod tests {
         let st = parse_status(FIXTURE).unwrap();
         assert_eq!(st.state, BackendState::Running);
         assert_eq!(st.auth_url, None);
-        assert_eq!(st.self_name, "impactor-macbook");
+        assert_eq!(st.self_name, "sidelight-macbook");
         assert!(st.key_expiry.is_some());
         let ipad = st.peers.iter().find(|p| p.name == "ipad148").unwrap();
         assert_eq!(ipad.os, "iOS");
@@ -398,14 +398,14 @@ mod tests {
     fn parse_status_reads_nulls_before_sign_in() {
         let st = parse_status(
             r#"{"BackendState":"NeedsLogin","AuthURL":"https://login.tailscale.com/a/abc123","TailscaleIPs":null,
-                "Self":{"HostName":"impactor-x","DNSName":"","OS":"macOS","TailscaleIPs":null,"Online":false,
+                "Self":{"HostName":"sidelight-x","DNSName":"","OS":"macOS","TailscaleIPs":null,"Online":false,
                         "KeyExpiry":null,"CurAddr":""},
                 "Peer":{"k":{"HostName":null,"DNSName":null,"OS":null,"TailscaleIPs":null,"Online":null,"CurAddr":null}},
                 "User":null,"Health":null}"#,
         )
         .unwrap();
         assert_eq!(st.state, BackendState::NeedsLogin);
-        assert_eq!(st.self_name, "impactor-x");
+        assert_eq!(st.self_name, "sidelight-x");
         assert_eq!(st.peers.len(), 1);
         assert!(st.peers[0].ips.is_empty() && !st.peers[0].online && !st.peers[0].direct);
     }

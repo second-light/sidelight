@@ -1,5 +1,5 @@
 //! The reminder on the phone (Mac only): one reminder per app per phone in the iCloud Reminders
-//! list "Impactor", going off two days before the app stops opening (docs/refresh-from-anywhere.md).
+//! list "Sidelight", going off two days before the app stops opening (docs/refresh-from-anywhere.md).
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -14,8 +14,9 @@ use objc2_event_kit::{
 use objc2_foundation::{NSArray, NSDate, NSDateComponents, NSError, NSString};
 use plume_store::RefreshApp;
 
-/// The Reminders list Impactor keeps its reminders in.
-const LIST: &str = "Impactor";
+/// The Reminders list Sidelight keeps its reminders in; Impactor's list is renamed to it.
+const LIST: &str = "Sidelight";
+const OLD_LIST: &str = "Impactor";
 
 /// When the reminder goes off: two days before the app stops opening, moved into the daytime
 /// (09:00 to 21:00, this computer's time), always earlier, never later.
@@ -38,8 +39,8 @@ pub fn title(app: &str, phone: &str) -> String {
     rust_i18n::t!("reminder_title", app = app, phone = phone).to_string()
 }
 
-/// Whether a reminder in Impactor's own list is this app's on this phone: its title, in any of
-/// Impactor's languages, so two Macs on one iCloud share it and nothing technical shows in it.
+/// Whether a reminder in Sidelight's own list is this app's on this phone: its title, in any of
+/// Sidelight's languages, so two Macs on one iCloud share it and nothing technical shows in it.
 pub fn is_for(found: &str, app: &str, phone: &str) -> bool {
     rust_i18n::available_locales!()
         .iter()
@@ -53,7 +54,7 @@ pub enum Access {
     NotInICloud,
 }
 
-/// Whether Impactor may use Reminders, and whether they reach the phone (iCloud).
+/// Whether Sidelight may use Reminders, and whether they reach the phone (iCloud).
 pub fn access() -> Access {
     let status = unsafe { EKEventStore::authorizationStatusForEntityType(EKEntityType::Reminder) };
     if status != EKAuthorizationStatus::FullAccess {
@@ -84,18 +85,26 @@ fn icloud(store: &EKEventStore) -> Option<Retained<EKSource>> {
         .find(|s| unsafe { s.sourceType() == EKSourceType::CalDAV && s.title().to_string() == "iCloud" })
 }
 
-/// The list "Impactor" in iCloud, if there is one.
-fn find_list(store: &EKEventStore, source: &EKSource) -> Option<Retained<EKCalendar>> {
+/// The list called `title` in iCloud, if there is one.
+fn find_list(store: &EKEventStore, source: &EKSource, title: &str) -> Option<Retained<EKCalendar>> {
     unsafe { store.calendarsForEntityType(EKEntityType::Reminder) }.to_vec().into_iter().find(|c| unsafe {
-        c.title().to_string() == LIST
+        c.title().to_string() == title
             && c.source().is_some_and(|s| s.sourceIdentifier().to_string() == source.sourceIdentifier().to_string())
     })
 }
 
-/// The list "Impactor" in iCloud, made if missing (only with `make`).
+/// The list "Sidelight" in iCloud (Impactor's list, renamed, the first time), made if missing (only
+/// with `make`).
 fn list(store: &EKEventStore, make: bool) -> Result<Option<Retained<EKCalendar>>, String> {
     let source = icloud(store).ok_or("Reminders on this Mac aren't in iCloud")?;
-    if let Some(list) = find_list(store, &source) {
+    if let Some(list) = find_list(store, &source, LIST) {
+        return Ok(Some(list));
+    }
+    if let Some(list) = find_list(store, &source, OLD_LIST) {
+        unsafe {
+            list.setTitle(&NSString::from_str(LIST));
+            store.saveCalendar_commit_error(&list, true).map_err(|e| e.localizedDescription().to_string())?;
+        }
         return Ok(Some(list));
     }
     if !make {
@@ -146,7 +155,7 @@ fn usable() -> bool {
         }
         .to_string();
         log::info!("Notice: {text}");
-        notify_rust::Notification::new().summary("Impactor").body(&text).show().ok();
+        notify_rust::Notification::new().summary("Sidelight").body(&text).show().ok();
     }
     ok
 }

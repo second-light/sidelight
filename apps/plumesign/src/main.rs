@@ -34,7 +34,9 @@ pub fn get_data_path() -> PathBuf {
         })
     };
 
-    let dir = Path::new(&base).join("PlumeImpactor");
+    // Sidelight's folder; Impactor's until Sidelight has brought it over (on its first launch).
+    let (new, old) = (Path::new(&base).join("Sidelight"), Path::new(&base).join("PlumeImpactor"));
+    let dir = if !new.exists() && old.is_dir() { old } else { new };
 
     fs::create_dir_all(&dir).ok();
 

@@ -4,12 +4,12 @@ iOS apps keep small secrets in the keychain: sign-in tokens and, for some games,
 An app can read only the keychain items in the access groups its signature lists, and sideloading tools choose those
 groups in different ways. When Impactor 2.7.3 installed an app over a copy another tool had installed with the same
 Apple ID, the app kept its files but could no longer see its keychain items. A game that keeps its save key there then
-starts a new game, and the new game saves over the old progress. Impactor now reads how the installed copy was signed
+starts a new game, and the new game saves over the old progress. Sidelight now reads how the installed copy was signed
 and signs the new copy with the same groups.
 
 ## Using it
 
-There is nothing to switch on. When installing with an Apple ID to an iPhone or iPad on the cable or Wi-Fi, Impactor
+There is nothing to switch on. When installing with an Apple ID to an iPhone or iPad on the cable or Wi-Fi, Sidelight
 first looks for a copy of the app already on the device:
 
 - No copy there: it installs as usual.
@@ -59,7 +59,7 @@ signature doesn't list. They aren't deleted, only hidden: signing the app with t
 3. In `sign_single_bundle`, after the usual merge, `MobileProvision::keep_keychain_groups` puts the installed copy's
    groups first, keeping only those of the signing team, and adds the merge's own groups after them. The app reads its
    old items, and new items keep going into the same group as before. The merge's groups stay in the list, so items an
-   earlier Impactor install wrote stay visible too.
+   install by Impactor 2.7.3 wrote stay visible too.
 
 The check runs after `modify_bundle`, so a custom bundle ID is the one looked up, and before `register_bundle` and
 `sign_bundle`.
@@ -71,7 +71,7 @@ title of its own.
 
 ### Where it runs
 
-- Impactor's window: `run_installation` in `apps/plumeimpactor/src/subscriptions.rs`, for Apple ID signing.
+- Sidelight's window: `run_installation` in `apps/plumeimpactor/src/subscriptions.rs`, for Apple ID signing.
 - plumesign: `apps/plumesign/src/commands/sign.rs`, with `--apple-id` and a device.
 - Auto Refresh: `resign_and_reinstall` in `apps/plumeimpactor/src/refresh.rs`, when a refresh signs the app again.
 

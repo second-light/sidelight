@@ -8,7 +8,7 @@ on:
 env:
   BINARY_NAME: plumeimpactor
   BINARY_NAME_CLI: plumesign
-  BUNDLE_NAME: Impactor
+  BUNDLE_NAME: Sidelight
 
 jobs:
   build-linux:
@@ -64,8 +64,8 @@ jobs:
           targets: ${{ matrix.target }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: tools/impactor-tailnet/go.mod
-          cache-dependency-path: tools/impactor-tailnet/go.sum
+          go-version-file: tools/sidelight-tailnet/go.mod
+          cache-dependency-path: tools/sidelight-tailnet/go.sum
 
       - name: Install mingw-w64 (x86_64/x86)
         if: matrix.arch == 'x86_64' || matrix.arch == 'x86'
@@ -78,20 +78,20 @@ jobs:
         run: |
           cargo build --bins --workspace --release --target ${{ matrix.target }}
           mkdir -p dist
-          cp target/${{ matrix.target }}/release/plumeimpactor.exe dist/Impactor-windows-${{ matrix.arch }}-portable.exe
+          cp target/${{ matrix.target }}/release/plumeimpactor.exe dist/Sidelight-windows-${{ matrix.arch }}-portable.exe
           cp target/${{ matrix.target }}/release/plumesign.exe dist/plumesign-windows-${{ matrix.arch }}.exe
 
       # The Tailscale helper for refresh from anywhere, with the leave-out list from its build.sh.
       - name: Build the Tailscale helper (Linux cross-compile)
         if: matrix.arch != 'arm64'
-        working-directory: tools/impactor-tailnet
+        working-directory: tools/sidelight-tailnet
         env:
           CGO_ENABLED: "0"
           GOOS: windows
           GOARCH: ${{ matrix.goarch }}
         run: |
           mkdir -p ../../dist/helper
-          go build -trimpath -tags "$(sed -n 's/^TAGS=//p' build.sh)" -ldflags "-s -w" -o ../../dist/helper/impactor-tailnet.exe .
+          go build -trimpath -tags "$(sed -n 's/^TAGS=//p' build.sh)" -ldflags "-s -w" -o ../../dist/helper/sidelight-tailnet.exe .
 
       - name: Build binaries (Windows ARM64 native)
         if: matrix.arch == 'arm64'
@@ -99,13 +99,13 @@ jobs:
         run: |
           cargo build --bins --workspace --release --target ${{ matrix.target }}
           New-Item -ItemType Directory -Force -Path dist
-          Copy-Item "target/${{ matrix.target }}/release/plumeimpactor.exe" "dist/Impactor-windows-${{ matrix.arch }}-portable.exe"
+          Copy-Item "target/${{ matrix.target }}/release/plumeimpactor.exe" "dist/Sidelight-windows-${{ matrix.arch }}-portable.exe"
           Copy-Item "target/${{ matrix.target }}/release/plumesign.exe" "dist/plumesign-windows-${{ matrix.arch }}.exe"
 
       - name: Build the Tailscale helper (Windows ARM64 native)
         if: matrix.arch == 'arm64'
         shell: pwsh
-        working-directory: tools/impactor-tailnet
+        working-directory: tools/sidelight-tailnet
         env:
           CGO_ENABLED: "0"
           GOOS: windows
@@ -113,7 +113,7 @@ jobs:
         run: |
           $tags = (Select-String -Path build.sh -Pattern '^TAGS=(.+)$').Matches.Groups[1].Value
           New-Item -ItemType Directory -Force -Path ../../dist/helper
-          go build -trimpath -tags $tags -ldflags "-s -w" -o ../../dist/helper/impactor-tailnet.exe .
+          go build -trimpath -tags $tags -ldflags "-s -w" -o ../../dist/helper/sidelight-tailnet.exe .
 
       - name: Upload Bundles
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -121,12 +121,12 @@ jobs:
           name: ${{ env.BINARY_NAME }}-windows-${{ matrix.arch }}
           path: dist/*.exe
 
-      # The installer and the portable zip carry it (Impactor looks for it beside itself).
+      # The installer and the portable zip carry it (Sidelight looks for it beside itself).
       - name: Upload the Tailscale helper
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ${{ env.BINARY_NAME }}-windows-helper-${{ matrix.arch }}
-          path: dist/helper/impactor-tailnet.exe
+          path: dist/helper/sidelight-tailnet.exe
 
   build-windows-installer:
     runs-on: windows-latest
@@ -156,17 +156,17 @@ jobs:
         run: |
           mkdir dist\nsis
           copy package\windows\* dist\nsis\
-          copy dist\Impactor-windows-${{ matrix.arch }}-portable.exe dist\nsis\plumeimpactor.exe
-          copy dist\helper\impactor-tailnet.exe dist\nsis\impactor-tailnet.exe
+          copy dist\Sidelight-windows-${{ matrix.arch }}-portable.exe dist\nsis\Sidelight.exe
+          copy dist\helper\sidelight-tailnet.exe dist\nsis\sidelight-tailnet.exe
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"$').Matches.Groups[1].Value
           makensis /DAPPVERSION=$version dist\nsis\installer.nsi
-          move dist\nsis\installer.exe dist\Impactor-windows-${{ matrix.arch }}-setup.exe
+          move dist\nsis\installer.exe dist\Sidelight-windows-${{ matrix.arch }}-setup.exe
 
       - name: Upload Installer
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ${{ env.BINARY_NAME }}-windows-installer-${{ matrix.arch }}
-          path: dist/Impactor-windows-${{ matrix.arch }}-setup.exe
+          path: dist/Sidelight-windows-${{ matrix.arch }}-setup.exe
 
   build-macos-slices:
     strategy:
@@ -232,8 +232,8 @@ jobs:
       - name: Go, for the Tailscale helper
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: tools/impactor-tailnet/go.mod
-          cache-dependency-path: tools/impactor-tailnet/go.sum
+          go-version-file: tools/sidelight-tailnet/go.mod
+          cache-dependency-path: tools/sidelight-tailnet/go.sum
 
       - name: Create Universal Binary
         run: |
@@ -246,8 +246,8 @@ jobs:
           mv dist/${{ env.BUNDLE_NAME }}.app dist/dmg/
           # The helper first, then the app with its entitlements (Reminders), as the Makefile does.
           codesign --force --options runtime \
-            --sign "${{ secrets.DEV_ID_IDENTITY_NAME }}" dist/dmg/${{ env.BUNDLE_NAME }}.app/Contents/MacOS/impactor-tailnet
-          codesign --force --options runtime --entitlements package/macos/Impactor.entitlements \
+            --sign "${{ secrets.DEV_ID_IDENTITY_NAME }}" dist/dmg/${{ env.BUNDLE_NAME }}.app/Contents/MacOS/sidelight-tailnet
+          codesign --force --options runtime --entitlements package/macos/Sidelight.entitlements \
             --sign "${{ secrets.DEV_ID_IDENTITY_NAME }}" dist/dmg/${{ env.BUNDLE_NAME }}.app
           codesign --verify --deep --strict dist/dmg/${{ env.BUNDLE_NAME }}.app
 
@@ -363,18 +363,18 @@ jobs:
           shopt -s globstar
           # Each portable goes out as a zip with its helper beside it, or refresh from anywhere can't start.
           for arch in x86_64 arm64 x86; do
-            dir="portable/Impactor-windows-$arch-portable"
+            dir="portable/Sidelight-windows-$arch-portable"
             mkdir -p "$dir"
-            mv prepare/**/Impactor-windows-$arch-portable.exe "$dir/Impactor.exe"
-            cp "helper-$arch/impactor-tailnet.exe" tools/impactor-tailnet/THIRD_PARTY_LICENSES.txt "$dir/"
-            (cd portable && zip -r "../upload/Impactor-windows-$arch-portable.zip" "Impactor-windows-$arch-portable")
+            mv prepare/**/Sidelight-windows-$arch-portable.exe "$dir/Sidelight.exe"
+            cp "helper-$arch/sidelight-tailnet.exe" tools/sidelight-tailnet/THIRD_PARTY_LICENSES.txt "$dir/"
+            (cd portable && zip -r "../upload/Sidelight-windows-$arch-portable.zip" "Sidelight-windows-$arch-portable")
           done
           mv prepare/**/*.dmg upload/
           mv prepare/**/*.appimage upload/
           mv prepare/**/*.exe upload/
           mv prepare/**/plumesign* upload/
           # The licences of the helper's Go modules go with every release that carries the helper.
-          cp tools/impactor-tailnet/THIRD_PARTY_LICENSES.txt upload/
+          cp tools/sidelight-tailnet/THIRD_PARTY_LICENSES.txt upload/
 
       - name: Extract Version
         id: get_version

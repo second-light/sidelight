@@ -148,7 +148,7 @@ pub async fn pair_phone(device: &Device) {
     if !pairing_path(&udid).exists() {
         let text = t!("remote_trust_notice", phone = device.name).to_string();
         log::info!("Notice: {text}");
-        notify_rust::Notification::new().summary("Impactor").body(&text).show().ok();
+        notify_rust::Notification::new().summary("Sidelight").body(&text).show().ok();
         hub().lock().unwrap_or_else(|e| e.into_inner()).phones.insert(udid.clone(), PhoneState::NeedsTrust);
     }
     match tokio::time::timeout(TRUST_WAIT, device.ensure_remote_pairing(get_data_path())).await {
@@ -298,7 +298,7 @@ mod tests {
         TailnetStatus {
             state: BackendState::Running,
             auth_url: None,
-            self_name: "impactor-mac".into(),
+            self_name: "sidelight-mac".into(),
             key_expiry: None,
             peers: vec![
                 peer("home-ipad", "iOS", true, "100.64.0.7"),
@@ -362,7 +362,7 @@ mod tests {
     #[test]
     fn pairing_files_are_made_owner_only() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("impactor_private_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("sidelight_private_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mode = |name: &str| std::fs::metadata(dir.join(name)).unwrap().permissions().mode() & 0o777;
         for name in ["plume_U1.plist", "accounts.json"] {

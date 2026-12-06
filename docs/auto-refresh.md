@@ -16,8 +16,8 @@ What it does now:
 ## Using it
 
 1. Add your Apple ID in Settings. Auto Refresh works only with Apple ID signing.
-2. Open an app file, tick "Auto Refresh" on the install page, and install it on the iPhone or iPad, by cable or over Wi-Fi. Impactor keeps a signed copy of the app for later ("Saving for refresh...").
-3. Leave Impactor running. Closing the window leaves it in the menu bar (Mac) or the system tray (Windows). To have it start with the computer, tick "Launch on Startup" in Settings; it then starts in the menu bar or tray with no window.
+2. Open an app file, tick "Auto Refresh" on the install page, and install it on the iPhone or iPad, by cable or over Wi-Fi. Sidelight keeps a signed copy of the app for later ("Saving for refresh...").
+3. Leave Sidelight running. Closing the window leaves it in the menu bar (Mac) or the system tray (Windows). To have it start with the computer, tick "Launch on Startup" in Settings; it then starts in the menu bar or tray with no window.
 4. Let the phone be reachable now and then: plugged in, or on the same Wi-Fi as the computer with Wi-Fi syncing turned on for it (Finder on a Mac; iTunes or the Apple Devices app on Windows). With [refresh from anywhere](refresh-from-anywhere.md) on, any Wi-Fi network will do.
 
 An app is renewed 3 days before its profile ends. A free account's app is therefore due 4 days after it was installed.
@@ -27,7 +27,7 @@ The menu bar or tray menu has an "Auto-Refresh Apps" submenu: each phone, then e
 Notifications:
 
 - "Started refreshing <app> for <phone>" and "Successfully refreshed <app> for <phone>".
-- "<app> on <phone> stops opening in 2 days. Unlock <phone> on the same Wi-Fi as this computer, or plug it in, so Impactor can refresh it." Once an app has run out: "<app> on <phone> has run out and won't open until it's refreshed."
+- "<app> on <phone> stops opening in 2 days. Unlock <phone> on the same Wi-Fi as this computer, or plug it in, so Sidelight can refresh it." Once an app has run out: "<app> on <phone> has run out and won't open until it's refreshed."
 - "Couldn't refresh <app> on <phone>: <reason>. Trying again in 30 minutes."
 
 The warnings and failure notices are also written to the log as `Notice: ...`.
@@ -48,7 +48,7 @@ A phone that isn't in reach is not a failed refresh. It is tried again quietly a
 
 `renewal()` decides between them:
 
-- **New profiles only** (`Renewal::Profiles`): the app is on the phone and was signed with the current certificate. Impactor asks Apple for new profiles (`register_bundle`) and hands each one to the phone's profile service, misagent (`Device::install_profile`). Nothing is reinstalled and the app's data is untouched. This is the usual case, and it takes a few seconds.
+- **New profiles only** (`Renewal::Profiles`): the app is on the phone and was signed with the current certificate. Sidelight asks Apple for new profiles (`register_bundle`) and hands each one to the phone's profile service, misagent (`Device::install_profile`). Nothing is reinstalled and the app's data is untouched. This is the usual case, and it takes a few seconds.
 - **Sign again** (`Renewal::Resign`): the app is gone from the phone, a new certificate was made since it was installed, or the target is a Mac (iOS apps installed on an Apple silicon Mac are always installed again). The kept copy is signed again and, on a phone, installed with `install_app_update()` (`crates/plume_utils/src/update.rs`), which sends only the files the new signature changed when this computer made the last install, and the whole app otherwise. Before signing, `Signer::keep_installed_keychain()` reads the keychain groups of the copy on the phone and signs with the same ones, so the app still finds what it kept in the keychain.
 
 Before either, `qh_ensure_device()` makes sure the phone is on the developer team, since a new profile only lists the team's devices.
@@ -67,7 +67,7 @@ Before signing an app again over a copy on the phone, `refresh_app()` compares t
 
 When a refresh has to make a new signing certificate (the old one was revoked or reset), every app of that Apple ID, on every phone, is still signed with the old one. New profiles alone would not make them open, yet 2.7.3 sent only profiles to every app after the pass that made the certificate, and reported success. Now the pass that makes it calls `AccountStore::mark_resign_owed_sync()`, which sets `resign_owed` on each of those apps in `accounts.json`. `renewal()` takes the profiles-only route only when nothing is owed, and the mark is cleared only after a real re-sign. The mark is saved before the renewal goes on, so it survives a refresh that stops part way.
 
-A certificate reset still asks first: the question opens Impactor's window, and the checker waits for the answer.
+A certificate reset still asks first: the question opens Sidelight's window, and the checker waits for the answer.
 
 ### Renewed by another computer
 
@@ -81,23 +81,23 @@ A failed refresh is tried again after 30 minutes (`RETRY_AFTER`); each failure i
 
 ### The cable and Wi-Fi
 
-usbmuxd lists a phone with Wi-Fi syncing on twice, once for the cable and once for the network, both with the same UDID. 2.7.3 kept the checker's list of phones by UDID, so the cable's disconnect removed the phone while its network entry was still listed; usbmuxd sends no new event for the network entry, so the phone stayed forgotten until it left the network or Impactor restarted.
+usbmuxd lists a phone with Wi-Fi syncing on twice, once for the cable and once for the network, both with the same UDID. 2.7.3 kept the checker's list of phones by UDID, so the cable's disconnect removed the phone while its network entry was still listed; usbmuxd sends no new event for the network entry, so the phone stayed forgotten until it left the network or Sidelight restarted.
 
 Now `Message::DeviceDisconnected` (`apps/plumeimpactor/src/screen/mod.rs`) keeps the phone in the checker's list through any entry still listed, and `Message::DeviceConnected` lets a network entry replace a cable entry only when the cable entry has gone. When both are there, the cable is used (`on_cable()`, `crates/plume_utils/src/device_watch.rs`).
 
 ### Launch on Startup
 
-Launch on Startup (`apps/plumeimpactor/src/startup.rs`, through the `auto-launcher` crate) writes a LaunchAgent on the Mac (`~/Library/LaunchAgents/Impactor.plist`), a `Run` value under `HKEY_CURRENT_USER` on Windows, and an XDG autostart entry on Linux, each running Impactor with `--tray`.
+Launch on Startup (`apps/plumeimpactor/src/startup.rs`, through the `auto-launcher` crate) writes a LaunchAgent on the Mac (`~/Library/LaunchAgents/Sidelight.plist`), a `Run` value under `HKEY_CURRENT_USER` on Windows, and an XDG autostart entry on Linux, each running Sidelight with `--tray`.
 
 In 2.7.3 the entry named whichever copy of Impactor ticked the box. Moved, replaced by a copy in another folder, or ticked in a copy macOS was running from a temporary place (App Translocation, for a downloaded app not yet moved), it started nothing. Now:
 
 - At every launch, `keep_auto_start_current()` reads the program the entry names and points it at the running copy when that program is gone, or, on a Mac, when the running copy is in an Applications folder. Any other copy, such as a development build run from elsewhere, leaves the entry alone.
-- Ticking the box in a translocated copy is refused with "Move Impactor into the Applications folder first, then tick Launch on Startup again."
+- Ticking the box in a translocated copy is refused with "Move Sidelight into the Applications folder first, then tick Launch on Startup again."
 - On Windows and Linux the path is written in quotes (`quoted()`). `auto-launcher` writes `<path> --tray` as it is, and a space in the path then makes Windows try each part in turn (`C:\Program.exe` first, for a path under `C:\Program Files`) and splits a Linux desktop entry. An unquoted entry written by an earlier version is still read (`unquoted()`).
 
 ### What is stored
 
-Impactor's data folder is `PlumeImpactor` in `~/.config` on macOS and Linux (or in `$XDG_CONFIG_HOME` when it is set) and in `%APPDATA%` on Windows.
+Sidelight's data folder is `Sidelight` in `~/.config` on macOS and Linux (or in `$XDG_CONFIG_HOME` when it is set) and in `%APPDATA%` on Windows.
 
 - `accounts.json`: under `refreshes`, one `RefreshDevice` per phone (UDID, name, Apple ID, `is_mac`, its apps and, for refresh from anywhere, `remote`), each app a `RefreshApp` (`path`, `name`, `bundle_id`, `scheduled_refresh`, `resign_owed`). The new fields are optional, so files written by 2.7.3 load, and 2.7.3 can still read files written by this version.
 - `refresh_store/<name>-<uuid>.app`: the kept signed copy of each app. Installing the same app again with Auto Refresh replaces its entry and removes the old copy, only after the new list is saved and only inside `refresh_store`.
@@ -107,7 +107,7 @@ A finished refresh reads `accounts.json` again and changes only its own app's sc
 
 ## Limits and known issues
 
-- The computer must be on with Impactor running, and the phone must be reachable before the app runs out: plugged in, on the same Wi-Fi, or, with [refresh from anywhere](refresh-from-anywhere.md), on any Wi-Fi with Tailscale on.
+- The computer must be on with Sidelight running, and the phone must be reachable before the app runs out: plugged in, on the same Wi-Fi, or, with [refresh from anywhere](refresh-from-anywhere.md), on any Wi-Fi with Tailscale on.
 - Refresh Now in the menu uses only the cable or the same Wi-Fi.
 - Old profiles are never removed from the phone. Each renewal adds one, so a phone renewed weekly gathers about 50 a year for each app; an iPad used for testing held 64. No failure from it has been seen.
 - Each app keeps a full signed copy in `refresh_store`.
@@ -136,11 +136,11 @@ An iPad Air on iOS 27.2.1, on Wi-Fi only, a small test app and a paid developer 
 - **Running out:** a made-up phone that never connects, its app due 2 days ago: the notice "... stops opening in 23 hours. Unlock ...".
 - **The cable in and out:** the locked iPad attached over USB twice, for under 3 s each time, while its Wi-Fi entry stayed (the case that used to drop the phone). The app, made due, was renewed at the next pass over Wi-Fi in 7 s. Attaches this short show only in usbmuxd's own log, `/usr/bin/log show --predicate 'process == "usbmuxd"'` (the full path, as zsh has a `log` builtin); polling usbmuxd's device list every 10 s missed both.
 - **Launch on Startup, Mac** (a throwaway home folder): an entry naming a copy that is gone moves to the running one; an entry naming a copy that exists is left alone by a copy elsewhere; a copy in an Applications folder takes it over; a copy in an `AppTranslocation` folder leaves it; with Launch on Startup off no entry is made.
-- **Launch on Startup, Windows** (release builds): an entry naming a copy that is gone, quoted or as an earlier version wrote it, became `"<this program>" --tray`; an entry naming another program that exists was left alone; the written value, run as a command line, started Impactor in the tray in 4 s.
+- **Launch on Startup, Windows** (release builds): an entry naming a copy that is gone, quoted or as an earlier version wrote it, became `"<this program>" --tray`; an entry naming another program that exists was left alone; the written value, run as a command line, started Sidelight in the tray in 4 s.
 
 ### Test switch
 
-In a build made with `IMPACTOR_TEST_SWITCHES` set at compile time (`IMPACTOR_TEST_SWITCHES=1 cargo build -p plumeimpactor`), running Impactor with `IMPACTOR_TEST_REFUSE_PROFILE=1` makes every profile "refused", to exercise the fallback. Release builds are made without the variable, so the switch isn't in them. A test build can be given its own data folder with `XDG_CONFIG_HOME` (macOS, Linux) or `APPDATA` (Windows).
+In a build made with `SIDELIGHT_TEST_SWITCHES` set at compile time (`SIDELIGHT_TEST_SWITCHES=1 cargo build -p plumeimpactor`), running Sidelight with `SIDELIGHT_TEST_REFUSE_PROFILE=1` makes every profile "refused", to exercise the fallback. Release builds are made without the variable, so the switch isn't in them. A test build can be given its own data folder with `XDG_CONFIG_HOME` (macOS, Linux) or `APPDATA` (Windows).
 
 ## Code map
 

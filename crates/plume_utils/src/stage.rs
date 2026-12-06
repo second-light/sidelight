@@ -95,7 +95,7 @@ fn remove(dir: &Path) {
     }
 }
 
-#[cfg(all(test, unix))] // it sweeps the temp folder, as Impactor does: set TMPDIR to an empty folder
+#[cfg(all(test, unix))] // it sweeps the temp folder, as Sidelight does: set TMPDIR to an empty folder
 mod tests {
     use super::*;
     use std::time::SystemTime;
@@ -140,7 +140,7 @@ mod tests {
     fn set_ups_download_folder_left_by_a_quit_goes_too() {
         let mut quit = Stage::new("device_service").unwrap();
         let dir = quit.path().clone();
-        quit.lock.take(); // Impactor quit during Set up: its lock is let go,
+        quit.lock.take(); // Sidelight quit during Set up: its lock is let go,
         std::mem::forget(quit); // and nothing removed the folder.
         remove_left_stages();
         assert!(!dir.exists());

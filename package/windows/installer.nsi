@@ -2,10 +2,10 @@
 ; Modern NSIS Installer for a Single EXE (64-bit)
 ;===========================================================
 
-!define APPNAME "PlumeImpactor"
-!define APPEXE  "plumeimpactor.exe"
-!define TAILNETEXE "impactor-tailnet.exe"
-!define COMPANY "Samara"
+!define APPNAME "Sidelight"
+!define APPEXE  "Sidelight.exe"
+!define TAILNETEXE "sidelight-tailnet.exe"
+!define COMPANY "Second Light"
 
 !ifndef APPVERSION
     !error "APPVERSION must be defined when building the installer"

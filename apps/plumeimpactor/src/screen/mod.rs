@@ -52,7 +52,7 @@ fn poll_ticks(secs: &u64) -> futures::channel::mpsc::UnboundedReceiver<Message> 
     rx
 }
 
-/// A test build's remote control (`IMPACTOR_TEST_COMMANDS=<file>`): each new line of the file,
+/// A test build's remote control (`SIDELIGHT_TEST_COMMANDS=<file>`): each new line of the file,
 /// `settings`, `on`, `off`, `check` or `sign-out`, does what that button does in Settings; `end`
 /// scrolls Settings to its end.
 fn test_commands(path: &String) -> futures::channel::mpsc::UnboundedReceiver<Message> {
@@ -155,7 +155,7 @@ pub enum Message {
     TestScrollEnd,
 }
 
-pub struct Impactor {
+pub struct Sidelight {
     current_screen: ImpactorScreen,
     previous_screen: Option<Box<ImpactorScreen>>,
     installer_screen: Option<package::PackageScreen>,
@@ -193,7 +193,7 @@ enum ImpactorScreen {
     Progress(progress::ProgressScreen),
 }
 
-impl Impactor {
+impl Sidelight {
     pub fn new() -> (Self, Task<Message>) {
         let mut tray = ImpactorTray::new();
         let store = Self::init_account_store_sync();
@@ -255,11 +255,11 @@ impl Impactor {
         Ok(store)
     }
 
-    /// A test build's preview of Settings (`IMPACTOR_PREVIEW_REMOTE`): opens Settings, scrolls to
-    /// the new section (not with `IMPACTOR_PREVIEW_TOP`), saves the window to
-    /// `IMPACTOR_PREVIEW_SHOT` (a PPM picture), and quits. With `IMPACTOR_PREVIEW_IPA` (an app
+    /// A test build's preview of Settings (`SIDELIGHT_PREVIEW_REMOTE`): opens Settings, scrolls to
+    /// the new section (not with `SIDELIGHT_PREVIEW_TOP`), saves the window to
+    /// `SIDELIGHT_PREVIEW_SHOT` (a PPM picture), and quits. With `SIDELIGHT_PREVIEW_IPA` (an app
     /// file) it opens the install page for that app instead, to compare the two; with
-    /// `IMPACTOR_PREVIEW_DEVICE_SERVICE` it stays on the main page.
+    /// `SIDELIGHT_PREVIEW_DEVICE_SERVICE` it stays on the main page.
     fn preview_task(window: window::Id) -> Task<Message> {
         let main_page = device_service::preview().is_some();
         let wait = |ms: u64| {
@@ -273,18 +273,18 @@ impl Impactor {
             })
             .discard()
         };
-        let open = match std::env::var_os("IMPACTOR_PREVIEW_IPA") {
+        let open = match std::env::var_os("SIDELIGHT_PREVIEW_IPA") {
             Some(ipa) => Task::done(Message::MainScreen(general::Message::FilesDropped(vec![ipa.into()]))),
             None if main_page => Task::none(),
             None => Task::done(Message::NavigateToScreen(ImpactorScreenType::Settings)),
         };
         open.chain(wait(2000))
-            .chain(match std::env::var_os("IMPACTOR_PREVIEW_TOP") {
+            .chain(match std::env::var_os("SIDELIGHT_PREVIEW_TOP") {
                 None if !main_page => iced::widget::operation::snap_to_end(settings::SCROLL),
                 _ => Task::none(),
             })
             .chain(wait(
-                std::env::var("IMPACTOR_PREVIEW_WAIT").ok().and_then(|ms| ms.parse().ok()).unwrap_or(1500),
+                std::env::var("SIDELIGHT_PREVIEW_WAIT").ok().and_then(|ms| ms.parse().ok()).unwrap_or(1500),
             ))
             .chain(window::screenshot(window).map(Message::PreviewShot))
     }
@@ -764,7 +764,7 @@ impl Impactor {
                             if let Err(err) = crate::startup::set_auto_start_enabled(enabled) {
                                 log::error!("Failed to update auto-start: {err}");
                                 notify_rust::Notification::new()
-                                    .summary("Impactor")
+                                    .summary("Sidelight")
                                     .body(&err)
                                     .show()
                                     .ok();
@@ -1048,7 +1048,7 @@ impl Impactor {
                                                     e
                                                 );
                                                 notify_rust::Notification::new()
-                                                    .summary("Impactor")
+                                                    .summary("Sidelight")
                                                     .body(&format!(
                                                         "Failed to refresh {} for {}: {}",
                                                         crate::refresh::app_name(app),
@@ -1135,7 +1135,7 @@ impl Impactor {
             Message::StartInstallation => Task::none(),
             Message::TestScrollEnd => iced::widget::operation::snap_to_end(settings::SCROLL),
             Message::PreviewShot(shot) => {
-                if let Some(path) = std::env::var_os("IMPACTOR_PREVIEW_SHOT") {
+                if let Some(path) = std::env::var_os("SIDELIGHT_PREVIEW_SHOT") {
                     let (w, h) = (shot.size.width, shot.size.height);
                     let mut ppm = format!("P6\n{w} {h}\n255\n").into_bytes();
                     for px in shot.rgba.chunks_exact(4) {
@@ -1151,7 +1151,7 @@ impl Impactor {
     }
 
     /// The tick-box "Also remind me on my iPhone or iPad": on, a reminder for every app now (macOS
-    /// asks once); off, every reminder Impactor made goes.
+    /// asks once); off, every reminder Sidelight made goes.
     #[cfg(target_os = "macos")]
     fn remind_every_app(store: &AccountStore, on: bool) {
         let phones: Vec<_> = store.refreshes().values().filter(|d| !d.is_mac).cloned().collect();
@@ -1236,8 +1236,8 @@ impl Impactor {
             _ => None,
         });
 
-        let test_commands_subscription = match std::env::var("IMPACTOR_TEST_COMMANDS") {
-            Ok(path) if option_env!("IMPACTOR_TEST_SWITCHES").is_some() => {
+        let test_commands_subscription = match std::env::var("SIDELIGHT_TEST_COMMANDS") {
+            Ok(path) if option_env!("SIDELIGHT_TEST_SWITCHES").is_some() => {
                 Subscription::run_with(path, test_commands)
             }
             _ => Subscription::none(),
@@ -1392,7 +1392,7 @@ impl Impactor {
     }
 
     /// Back to the start unless an install is running or waiting for a sign-in, so the chosen
-    /// app's work folder (12 GB for a big game) isn't kept while Impactor waits in the menu bar.
+    /// app's work folder (12 GB for a big game) isn't kept while Sidelight waits in the menu bar.
     fn let_go_of_package(&mut self) -> bool {
         let installing = matches!(&self.current_screen, ImpactorScreen::Progress(p) if p.is_installing);
         if installing || self.pending_installation {

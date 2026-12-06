@@ -1,4 +1,4 @@
-ID := dev.khcrysalis.PlumeImpactor
+ID := io.github.second-light.Sidelight
 ifeq ($(OS),Windows_NT)
 OS := windows
 # TODO: i don't know how to get this on windows
@@ -17,8 +17,8 @@ PREFIX ?= /usr/local
 SUFFIX ?= $(OS)-$(ARCH)
 
 BUNDLE ?= 0
-# The Tailscale helper for refresh from anywhere (tools/impactor-tailnet, built with Go: BUILDING.md).
-TAILNET ?= tools/impactor-tailnet
+# The Tailscale helper for refresh from anywhere (tools/sidelight-tailnet, built with Go: BUILDING.md).
+TAILNET ?= tools/sidelight-tailnet
 # A code-signing identity for the Mac bundle (`security find-identity -v -p codesigning`); empty signs ad hoc.
 SIGN_IDENTITY ?=
 BIN1 ?=
@@ -37,7 +37,7 @@ FLATPAK_SHARED_MODULES_COMMIT ?= d1a2cf59d137b47abc07297ecd35a5af9b5e16f4
 FLATPAK_BUILDER_DIR ?= ./.flatpak-out/
 FLATPAK_BUILDER_MANIFEST ?= $(ID).json
 FLATPAK_BUNDLE_REPO ?= ~/.local/share/flatpak/repo
-FLATPAK_BUNDLE_FILENAME ?= Impactor-$(SUFFIX).flatpak
+FLATPAK_BUNDLE_FILENAME ?= Sidelight-$(SUFFIX).flatpak
 FLATPAK_BUNDLE_NAME ?= $(ID)
 
 clean:
@@ -59,27 +59,27 @@ else
 	lipo -create -output dist/$${name}-$(SUFFIX) $(BIN1) $(BIN2)
 endif
 ifeq ($(BUNDLE),1)
-	@rsync -a --delete --delete-excluded --exclude .keep package/macos/Impactor.app/ dist/Impactor.app/
+	@rsync -a --delete --delete-excluded --exclude .keep package/macos/Sidelight.app/ dist/Sidelight.app/
 	@archs=""; for a in $$(lipo -archs dist/plumeimpactor-$(SUFFIX)); do archs="$$archs -arch $$a"; done; \
 		vtool $$archs -set-build-version 1 10.12 26.0 -output dist/plumeimpactor-$(SUFFIX) dist/plumeimpactor-$(SUFFIX)
-	@cp dist/plumeimpactor-$(SUFFIX) dist/Impactor.app/Contents/MacOS/Impactor
-	@chmod +x dist/Impactor.app/Contents/MacOS/Impactor
-	@strip dist/Impactor.app/Contents/MacOS/Impactor
+	@cp dist/plumeimpactor-$(SUFFIX) dist/Sidelight.app/Contents/MacOS/Sidelight
+	@chmod +x dist/Sidelight.app/Contents/MacOS/Sidelight
+	@strip dist/Sidelight.app/Contents/MacOS/Sidelight
 	@VERSION=$$(awk '/\[workspace.package\]/,/^$$/' Cargo.toml | sed -nE 's/version *= *"([^"]*)".*/\1/p'); \
-		/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $$VERSION" ./dist/Impactor.app/Contents/Info.plist; \
-		/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $$VERSION" ./dist/Impactor.app/Contents/Info.plist
+		/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $$VERSION" ./dist/Sidelight.app/Contents/Info.plist; \
+		/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $$VERSION" ./dist/Sidelight.app/Contents/Info.plist
 	@$(TAILNET)/build.sh $(if $(BIN2),mac-universal,mac)
-	@cp $(TAILNET)/build/impactor-tailnet dist/Impactor.app/Contents/MacOS/impactor-tailnet
+	@cp $(TAILNET)/build/sidelight-tailnet dist/Sidelight.app/Contents/MacOS/sidelight-tailnet
 ifeq ($(SIGN_IDENTITY),)
-	@codesign --force --sign - dist/Impactor.app/Contents/MacOS/impactor-tailnet
-	@codesign --force --sign - dist/Impactor.app
+	@codesign --force --sign - dist/Sidelight.app/Contents/MacOS/sidelight-tailnet
+	@codesign --force --sign - dist/Sidelight.app
 else
 	@codesign --force --options runtime --timestamp=none --sign "$(SIGN_IDENTITY)" \
-		dist/Impactor.app/Contents/MacOS/impactor-tailnet
-	@codesign --force --options runtime --timestamp=none --entitlements package/macos/Impactor.entitlements \
-		--sign "$(SIGN_IDENTITY)" dist/Impactor.app
+		dist/Sidelight.app/Contents/MacOS/sidelight-tailnet
+	@codesign --force --options runtime --timestamp=none --entitlements package/macos/Sidelight.entitlements \
+		--sign "$(SIGN_IDENTITY)" dist/Sidelight.app
 endif
-	@codesign --verify --deep --strict dist/Impactor.app
+	@codesign --verify --deep --strict dist/Sidelight.app
 endif
 
 linux:
@@ -106,9 +106,9 @@ endif
 endif
 	@cargo build --bins --workspace --$(PROFILE)
 	@mkdir -p dist
-	@cp target/$(PROFILE)/plumeimpactor ./dist/Impactor-$(SUFFIX)
+	@cp target/$(PROFILE)/plumeimpactor ./dist/Sidelight-$(SUFFIX)
 	@cp target/$(PROFILE)/plumesign ./dist/plumesign-$(SUFFIX)
-	@strip dist/Impactor-$(SUFFIX)
+	@strip dist/Sidelight-$(SUFFIX)
 ifeq ($(APPIMAGE),1)
 	@wget https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-$(ARCH).AppImage -O /tmp/linuxdeploy.appimage
 	@chmod +x /tmp/linuxdeploy.appimage
@@ -152,7 +152,7 @@ ifeq ($(APPIMAGE),1)
 			$$lib_args \
 			--output appimage
 	@rm /tmp/linuxdeploy.appimage
-	@mv Plume_Impactor-$(ARCH).AppImage dist/Impactor-$(SUFFIX).appimage
+	@mv Sidelight-$(ARCH).AppImage dist/Sidelight-$(SUFFIX).appimage
 	@rm -rf $(APPIMAGE_APPDIR)
 endif
 
@@ -161,17 +161,17 @@ windows:
 	@mkdir -p dist
 	@mkdir -p dist/nsis
 	@cd $(TAILNET) && go build -trimpath -tags "$$(sed -n 's/^TAGS=//p' build.sh)" -ldflags "-s -w" \
-		-o build/impactor-tailnet.exe .
+		-o build/sidelight-tailnet.exe .
 	@cp target/$(PROFILE)/plumesign.exe dist/plumesign-$(SUFFIX).exe
-	@cp target/$(PROFILE)/plumeimpactor.exe dist/Impactor-$(SUFFIX)-portable.exe
-	@cp $(TAILNET)/build/impactor-tailnet.exe dist/impactor-tailnet.exe
+	@cp target/$(PROFILE)/plumeimpactor.exe dist/Sidelight-$(SUFFIX)-portable.exe
+	@cp $(TAILNET)/build/sidelight-tailnet.exe dist/sidelight-tailnet.exe
 ifeq ($(NSIS),1)
-	@cp target/$(PROFILE)/plumeimpactor.exe dist/nsis/
-	@cp $(TAILNET)/build/impactor-tailnet.exe dist/nsis/
+	@cp target/$(PROFILE)/plumeimpactor.exe dist/nsis/Sidelight.exe
+	@cp $(TAILNET)/build/sidelight-tailnet.exe dist/nsis/
 	@cp -r package/windows/* dist/nsis/
 	@VERSION=$$(awk '/\[workspace.package\]/,/^$$/' Cargo.toml | sed -nE 's/version *= *"([^"]*)".*/\1/p'); \
 		makensis -DAPPVERSION=$$VERSION dist/nsis/installer.nsi
-	@mv dist/nsis/installer.exe dist/Impactor-$(SUFFIX)-setup.exe
+	@mv dist/nsis/installer.exe dist/Sidelight-$(SUFFIX)-setup.exe
 endif
 
 install:
@@ -190,5 +190,5 @@ endif
 	@install -Dm644 package/linux/icons/hicolor/512x512/apps/$(ID).png $(PREFIX)/share/icons/hicolor/512x512/apps/$(ID).png
 endif
 ifeq ($(OS),darwin)
-	@cp -r ./dist/Impactor.app $(PREFIX)/Impactor.app
+	@cp -r ./dist/Sidelight.app $(PREFIX)/Sidelight.app
 endif

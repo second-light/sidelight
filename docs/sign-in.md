@@ -1,6 +1,6 @@
 # Apple ID sign-in
 
-Impactor signs in to Apple the way a Mac's own sign-in service does, helped by an anisette server that supplies the
+Sidelight signs in to Apple the way a Mac's own sign-in service does, helped by an anisette server that supplies the
 machine data Apple expects from a real Apple computer. From October 2026, sign-in on 2.7.2 and 2.7.3 broke at the
 verification-code step: Apple refused the old Mac the anisette server describes, so the code never arrived or the code
 box kept coming back, and accounts that only get codes by text message could not sign in at all. This version presents
@@ -43,7 +43,7 @@ number when the account has several), and ending the input (Ctrl-D) cancels the 
 
 Apple's sign-in service (GrandSlam, `gsa.apple.com`) expects each request to carry anisette data (one-time machine
 data made by Apple's own code) and an `X-MMe-Client-Info` line naming the computer's model, its system and the program
-signing in. Impactor gets anisette data from a remote server over SideStore's anisette v3 protocol
+signing in. Sidelight gets anisette data from a remote server over SideStore's anisette v3 protocol
 (`3rdparty/omnisette/src/remote_anisette_v3.rs`). The server also reports the Mac it emulates (`/v3/client_info`),
 and 2.7.3 passed that line straight to Apple.
 
@@ -87,7 +87,7 @@ request (`build_2fa_headers` in `two_factor_auth.rs`). In 2.7.3 those sent hard-
 `akd/1.0 CFNetwork/978.0.7 Darwin/18.7.0` for the first two and `Xcode` for the codes. The old `akd` string remains
 only as the fallback for a provider that gives no user agent.
 
-Impactor's own sign-in now always passes an identity from its list of routes (`crates/plume_core/src/routes.rs`, see
+Sidelight's own sign-in now always passes an identity from its list of routes (`crates/plume_core/src/routes.rs`, see
 [apple-changes.md](apple-changes.md)), and the built-in identity there is this same Mac. So whatever Mac a server
 reports is no longer used, and `is_refused_mac` stays as the safeguard for any caller of omnisette that passes no
 identity. A computer set up under the old identity needs no reset: its saved anisette state keeps working.
@@ -99,7 +99,7 @@ time it needs a code it calls the caller's prompt with a `TwoFactorRequest`: the
 phone numbers, and `error`, the reason the code is asked for again. The app shows `error` in red on the code screen
 (`RequestTwoFactor` in `login_window.rs`); plumesign prints it as a warning.
 
-| What happens | What Impactor does |
+| What happens | What Sidelight does |
 |---|---|
 | Apple refuses a code, the code is mistyped or late, or the connection drops | asks again with Apple's reason, up to eight times; the ninth refusal ends the sign-in |
 | Apple can't push the code to the account's devices | shows the code box with "Use Send via SMS instead." if Apple lists phone numbers; ends the sign-in if it lists none |
@@ -126,7 +126,7 @@ where Next starts a new sign-in.
 | Any other error, such as -28248 | not sent, with Apple's own message |
 | Anything else, a web page included | not sent: "Apple didn't send the text (HTTP n)." |
 
-When a text is not sent, the code box Impactor came from opens again with the reason, and with Apple's list of numbers
+When a text is not sent, the code box Sidelight came from opens again with the reason, and with Apple's list of numbers
 if the answer carried one.
 
 Apple often answers 412 with the open challenge even though it has sent the text (the same is reported in iloader
@@ -134,7 +134,7 @@ issues 319, 818 and 1109). 2.7.3 treated any non-2xx answer as a failure, so the
 "Failed to send SMS 2FA". It also ended the sign-in on -22979 ("Too many verification codes have been sent"), and
 signing in again asked for yet another code, which is the loop many users met.
 
-Accounts that only receive codes by text get Apple's `secondaryAuth` answer. Impactor texts the first listed number at
+Accounts that only receive codes by text get Apple's `secondaryAuth` answer. Sidelight texts the first listed number at
 once; if Apple doesn't send, the SMS code box opens with the reason and the number buttons.
 
 Smaller fixes on the same path:
@@ -176,7 +176,7 @@ during setup"), and every request has limits:
 Apple chooses how the password enters the SRP exchange and names it in its first answer (`sp`). With `s2k` the
 password's SHA-256 hash goes into PBKDF2 as bytes; with `s2k_fo` it goes in as hex text. 2.7.3 offered both schemes but
 always used the bytes, so for an account Apple puts on `s2k_fo` the proof was wrong and Apple answered "incorrect
-password" to the right password. `email_pass` now follows `sp`, as pyicloud and isideload do. Impactor accepts Apple's
+password" to the right password. `email_pass` now follows `sp`, as pyicloud and isideload do. Sidelight accepts Apple's
 round count only between 1 and 1,000,000.
 
 ## Limits and known issues

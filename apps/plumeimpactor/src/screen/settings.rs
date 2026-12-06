@@ -147,7 +147,7 @@ impl SettingsScreen {
                 if let Err(e) = result {
                     log::warn!("Refresh from anywhere: sign-out: {e}");
                     let text = t!("remote_sign_out_failed", error = e).to_string();
-                    notify_rust::Notification::new().summary("Impactor").body(&text).show().ok();
+                    notify_rust::Notification::new().summary("Sidelight").body(&text).show().ok();
                 }
                 Task::done(Message::PollRemote)
             }

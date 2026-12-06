@@ -20,10 +20,11 @@ mod remote;
 mod screen;
 mod startup;
 mod subscriptions;
+mod takeover;
 mod tray;
 
-pub const APP_NAME: &str = "Impactor";
-pub const APP_NAME_VERSIONED: &str = concat!("Impactor", " - Version ", env!("CARGO_PKG_VERSION"));
+pub const APP_NAME: &str = "Sidelight";
+pub const APP_NAME_VERSIONED: &str = concat!("Sidelight", " - Version ", env!("CARGO_PKG_VERSION"));
 
 fn main() -> iced::Result {
     env_logger::init();
@@ -35,6 +36,18 @@ fn main() -> iced::Result {
     if let Ok(locale) = current_locale::current_locale() {
         log::info!("Setting locale to {locale}...");
         rust_i18n::set_locale(&locale);
+    }
+
+    // Notifications as Sidelight, found by its bundle ID. (2.7.3 also looked the app up by name first, through
+    // AppleScript, and threw the answer away; macOS asks "Where is ...?" and start-up waits when the name isn't known.)
+    #[cfg(target_os = "macos")]
+    notify_rust::set_application(defaults::APP_ID).ok();
+
+    // Before anything makes the data folder: bring over Impactor's, the first time.
+    if let Err(e) = takeover::take_over_from_impactor() {
+        log::error!("{e}");
+        notify_rust::Notification::new().summary(APP_NAME).body(&e).show().ok();
+        return Ok(());
     }
 
     #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
@@ -62,12 +75,6 @@ fn main() -> iced::Result {
     }
 
     // For notifications on macOS.
-    #[cfg(target_os = "macos")]
-    {
-        notify_rust::get_bundle_identifier_or_default("Impactor");
-        notify_rust::set_application("dev.khcrysalis.PlumeImpactor").ok();
-    }
-
     crate::startup::keep_auto_start_current();
     // Work folders left by a run that was quit or crashed, now and every hour.
     std::thread::spawn(|| loop {
@@ -125,11 +132,11 @@ fn check_gpu() {
 
 fn run_daemon() -> iced::Result {
     iced::daemon(
-        screen::Impactor::new,
-        screen::Impactor::update,
-        screen::Impactor::view,
+        screen::Sidelight::new,
+        screen::Sidelight::update,
+        screen::Sidelight::view,
     )
-    .subscription(screen::Impactor::subscription)
+    .subscription(screen::Sidelight::subscription)
     .title(APP_NAME_VERSIONED)
     .theme(appearance::PlumeTheme::default().to_iced_theme())
     .settings(defaults::default_settings())

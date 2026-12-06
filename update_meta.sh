@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="claration/Impactor"
+REPO="second-light/sidelight"
 API="https://api.github.com/repos/$REPO/releases"
 OUT_DIR="upload"
-OUT_FILE="$OUT_DIR/dev.khcrysalis.PlumeImpactor.metainfo.xml"
+OUT_FILE="$OUT_DIR/io.github.second-light.Sidelight.metainfo.xml"
 
 mkdir -p "$OUT_DIR"
 
@@ -37,12 +37,13 @@ META_URL="$(
 )"
 
 if [[ -z "$META_URL" ]]; then
-  echo "❌ Could not find an existing metainfo.xml in any release"
-  exit 1
+  # No release carries one yet (the first release): start from the repository's own.
+  echo "No metainfo.xml in any release; starting from package/linux"
+  cp "package/linux/$(basename "$OUT_FILE")" "$OUT_FILE"
+else
+  echo "Downloading existing metainfo.xml…"
+  curl -fsSL "$META_URL" -o "$OUT_FILE"
 fi
-
-echo "Downloading existing metainfo.xml…"
-curl -fsSL "$META_URL" -o "$OUT_FILE"
 
 if xmllint --xpath "//release[@version='$VERSION']" "$OUT_FILE" >/dev/null 2>&1; then
   echo "Latest release already present, nothing to do"
