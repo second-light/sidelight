@@ -58,6 +58,7 @@ fn load_window_icon() -> window::Icon {
 }
 
 /// The app's ID: the Mac bundle ID, and the app ID on Linux.
+#[cfg(not(target_os = "windows"))]
 pub const APP_ID: &str = "io.github.second-light.Sidelight";
 
 /// The data folder's name, in `data_base()` (Impactor's was `PlumeImpactor`: takeover.rs).
