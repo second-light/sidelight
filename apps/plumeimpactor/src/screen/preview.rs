@@ -1,0 +1,93 @@
+//! Test builds only (made with SIDELIGHT_TEST_SWITCHES): the app put into one board's state with made-up data, so it
+//! can be photographed beside the boards (`design/screens-6`). `SIDELIGHT_PREVIEW_BOARD` = the board's number,
+//! `SIDELIGHT_PREVIEW_MODE` = `dark` or `light`, `SIDELIGHT_PREVIEW_LONG` = 1 for 40-character names.
+use iced::Task;
+use iced::theme::Mode;
+use idevice::usbmuxd::{Connection, UsbmuxdDevice};
+use plume_utils::Device;
+
+use super::{ImpactorScreen, Message, Sidelight, general, progress};
+
+pub fn board() -> Option<u8> {
+    option_env!("SIDELIGHT_TEST_SWITCHES")?;
+    std::env::var("SIDELIGHT_PREVIEW_BOARD").ok()?.parse().ok()
+}
+
+pub fn mode() -> Option<Mode> {
+    option_env!("SIDELIGHT_TEST_SWITCHES")?;
+    match std::env::var("SIDELIGHT_PREVIEW_MODE").ok()?.as_str() {
+        "dark" => Some(Mode::Dark),
+        "light" => Some(Mode::Light),
+        _ => None,
+    }
+}
+
+fn long() -> bool {
+    std::env::var_os("SIDELIGHT_PREVIEW_LONG").is_some()
+}
+
+/// Apple's own words for its limit of 3 apps from a free Apple ID (as a tester met them), with made-up apps.
+pub const THREE_APPS: &str = "This device has reached the maximum number of installed apps using a free developer \
+    profile: {(\n    \"com.example.one\",\n    \"com.example.two\",\n    \"com.example.three\"\n)}";
+
+fn device(name: &str, udid: &str, id: u32, connection: Connection) -> Device {
+    Device {
+        name: name.into(),
+        udid: udid.into(),
+        device_id: id,
+        usbmuxd_device: Some(UsbmuxdDevice { connection_type: connection, udid: udid.into(), device_id: id }),
+        tunnel: None,
+        is_mac: false,
+    }
+}
+
+/// The boards' made-up iPhone 17 (on the cable) and iPad Air (on Wi-Fi).
+pub fn devices() -> Vec<Device> {
+    let phone = if long() { "iPhone 17 Pro Max of the Design Studio" } else { "iPhone 17" };
+    vec![
+        device(phone, "00008110-000A1B2C3D4E5F60", 1, Connection::Usb),
+        device("iPad Air", "00008103-001122334455667A", 2, Connection::Network([192, 168, 1, 20].into())),
+    ]
+}
+
+impl Sidelight {
+    /// Puts the app in `board`'s state; returns what has to happen next (an app dropped in, a page scrolled).
+    pub(super) fn preview_board(&mut self, board: u8) -> Task<Message> {
+        self.devices = if board == 5 { Vec::new() } else { devices() };
+        self.selected_device = self.devices.first().cloned();
+        let ipa = || std::env::var_os("SIDELIGHT_PREVIEW_IPA").map(std::path::PathBuf::from);
+        let drop_app = || match ipa() {
+            Some(path) => Task::done(Message::MainScreen(general::Message::FilesDropped(vec![path]))),
+            None => Task::none(),
+        };
+        let progress = |status: &str, value: i32| {
+            let mut screen = progress::ProgressScreen::new();
+            screen.status = status.into();
+            screen.progress = value;
+            screen.is_installing = true;
+            ImpactorScreen::Progress(screen)
+        };
+        match board {
+            3 => Task::done(Message::MainScreen(general::Message::FilesHovered)),
+            5 => {
+                self.device_service = Some(super::device_service::Setup::Missing);
+                Task::none()
+            }
+            7 => drop_app(),
+            11 => {
+                self.current_screen = progress("Installing the app", 42);
+                Task::none()
+            }
+            12 => {
+                self.current_screen = progress("Installing the app", 100);
+                Task::done(Message::ProgressScreen(progress::Message::InstallationFinished))
+            }
+            13 => {
+                self.current_screen = progress("Installing the app", 80);
+                Task::done(Message::ProgressScreen(progress::Message::InstallationError(THREE_APPS.into())))
+            }
+            14..=17 => Task::done(Message::NavigateToScreen(super::ImpactorScreenType::Settings)),
+            _ => Task::none(),
+        }
+    }
+}

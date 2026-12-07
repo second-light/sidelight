@@ -1,6 +1,7 @@
 mod device_service;
 pub(crate) mod general;
 mod package;
+mod preview;
 mod progress;
 pub(crate) mod remote;
 pub(crate) mod settings;
@@ -90,6 +91,8 @@ fn test_commands(path: &String) -> futures::channel::mpsc::UnboundedReceiver<Mes
 pub enum Message {
     /// The computer switched between light and dark (or said which it is at start-up).
     ModeChanged(iced::theme::Mode),
+    /// Test builds: put the app in a board's state (`preview.rs`).
+    PreviewBoard(u8),
     /// The main page's "Set up" (or "Try again") for Apple's device service.
     SetUpDeviceService,
     /// Apple's device service stopped (false) or started (true) answering.
@@ -213,7 +216,8 @@ impl Sidelight {
             let (id, open_task) = window::open(defaults::default_window_settings());
             (Some(id), open_task.discard())
         };
-        let previewing = crate::remote::preview().is_some() || device_service::preview().is_some();
+        let previewing =
+            crate::remote::preview().is_some() || device_service::preview().is_some() || preview::board().is_some();
         let open_task = match main_window {
             Some(id) if previewing => Task::batch([open_task, Self::preview_task(id)]),
             _ => open_task,
@@ -238,7 +242,7 @@ impl Sidelight {
                 pending_installation: false,
                 certificate_reset_queue: VecDeque::new(),
                 selected_locale,
-                mode: iced::theme::Mode::None,
+                mode: preview::mode().unwrap_or(iced::theme::Mode::None),
             },
             Task::batch([open_task, iced::system::theme().map(Message::ModeChanged)]),
         )
@@ -282,13 +286,16 @@ impl Sidelight {
             })
             .discard()
         };
+        let board = preview::board();
         let open = match std::env::var_os("SIDELIGHT_PREVIEW_IPA") {
+            _ if board.is_some() => Task::done(Message::PreviewBoard(board.unwrap_or_default())),
             Some(ipa) => Task::done(Message::MainScreen(general::Message::FilesDropped(vec![ipa.into()]))),
             None if main_page => Task::none(),
             None => Task::done(Message::NavigateToScreen(ImpactorScreenType::Settings)),
         };
         open.chain(wait(2000))
             .chain(match std::env::var_os("SIDELIGHT_PREVIEW_TOP") {
+                _ if board.is_some_and(|n| n != 17) => Task::none(),
                 None if !main_page => iced::widget::operation::snap_to_end(settings::SCROLL),
                 _ => Task::none(),
             })
@@ -313,9 +320,10 @@ impl Sidelight {
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::ModeChanged(mode) => {
-                self.mode = mode;
+                self.mode = preview::mode().unwrap_or(mode);
                 Task::none()
             }
+            Message::PreviewBoard(board) => self.preview_board(board),
             Message::ComboBoxSelected(value) => {
                 self.selected_device = self
                     .devices
@@ -1189,7 +1197,9 @@ impl Sidelight {
     }
 
     pub fn subscription(&self) -> Subscription<Message> {
-        let device_subscription = subscriptions::device_listener();
+        // A board's preview shows its made-up devices only.
+        let device_subscription =
+            if preview::board().is_some() { Subscription::none() } else { subscriptions::device_listener() };
 
         let tray_subscription = subscriptions::tray_subscription();
 

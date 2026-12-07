@@ -35,8 +35,8 @@ pub(crate) fn default_window_settings() -> window::Settings {
     let platform_specific = window::settings::PlatformSpecific::default();
 
     window::Settings {
-        // Sized to fit the installer screen (the tallest) without scrolling.
-        size: iced::Size::new(575.0, 500.0),
+        // A 575 x 500 page, as the boards; on the Mac the page also runs under the 28-point title bar.
+        size: iced::Size::new(575.0, if cfg!(target_os = "macos") { 528.0 } else { 500.0 }),
         position: window::Position::Centered,
         exit_on_close_request: false,
         resizable: false,
