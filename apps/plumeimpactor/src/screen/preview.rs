@@ -30,23 +30,44 @@ fn long() -> bool {
 pub const THREE_APPS: &str = "This device has reached the maximum number of installed apps using a free developer \
     profile: {(\n    \"com.example.one\",\n    \"com.example.two\",\n    \"com.example.three\"\n)}";
 
-fn device(name: &str, udid: &str, id: u32, connection: Connection) -> Device {
+fn device(name: &str, udid: &str, id: u32, connection: Connection, tablet: bool) -> Device {
     Device {
         name: name.into(),
         udid: udid.into(),
         device_id: id,
-        usbmuxd_device: Some(UsbmuxdDevice { connection_type: connection, udid: udid.into(), device_id: id }),
+        usbmuxd_device: Some(UsbmuxdDevice {
+            connection_type: connection,
+            udid: udid.into(),
+            device_id: id,
+        }),
         tunnel: None,
         is_mac: false,
+        tablet,
     }
 }
 
 /// The boards' made-up iPhone 17 (on the cable) and iPad Air (on Wi-Fi).
 pub fn devices() -> Vec<Device> {
-    let phone = if long() { "iPhone 17 Pro Max of the Design Studio" } else { "iPhone 17" };
+    let phone = if long() {
+        "iPhone 17 Pro Max of the Design Studio"
+    } else {
+        "iPhone 17"
+    };
     vec![
-        device(phone, "00008110-000A1B2C3D4E5F60", 1, Connection::Usb),
-        device("iPad Air", "00008103-001122334455667A", 2, Connection::Network([192, 168, 1, 20].into())),
+        device(
+            phone,
+            "00008110-000A1B2C3D4E5F60",
+            1,
+            Connection::Usb,
+            false,
+        ),
+        device(
+            "iPad Air",
+            "00008103-001122334455667A",
+            2,
+            Connection::Network([192, 168, 1, 20].into()),
+            true,
+        ),
     ]
 }
 
@@ -57,7 +78,9 @@ impl Sidelight {
         self.selected_device = self.devices.first().cloned();
         let ipa = || std::env::var_os("SIDELIGHT_PREVIEW_IPA").map(std::path::PathBuf::from);
         let drop_app = || match ipa() {
-            Some(path) => Task::done(Message::MainScreen(general::Message::FilesDropped(vec![path]))),
+            Some(path) => Task::done(Message::MainScreen(general::Message::FilesDropped(vec![
+                path,
+            ]))),
             None => Task::none(),
         };
         let progress = |status: &str, value: i32| {
@@ -69,6 +92,7 @@ impl Sidelight {
         };
         match board {
             3 => Task::done(Message::MainScreen(general::Message::FilesHovered)),
+            4 => Task::done(Message::DeviceMenu(true)),
             5 => {
                 self.device_service = Some(super::device_service::Setup::Missing);
                 Task::none()
@@ -80,13 +104,19 @@ impl Sidelight {
             }
             12 => {
                 self.current_screen = progress("Installing the app", 100);
-                Task::done(Message::ProgressScreen(progress::Message::InstallationFinished))
+                Task::done(Message::ProgressScreen(
+                    progress::Message::InstallationFinished,
+                ))
             }
             13 => {
                 self.current_screen = progress("Installing the app", 80);
-                Task::done(Message::ProgressScreen(progress::Message::InstallationError(THREE_APPS.into())))
+                Task::done(Message::ProgressScreen(
+                    progress::Message::InstallationError(THREE_APPS.into()),
+                ))
             }
-            14..=17 => Task::done(Message::NavigateToScreen(super::ImpactorScreenType::Settings)),
+            14..=17 => Task::done(Message::NavigateToScreen(
+                super::ImpactorScreenType::Settings,
+            )),
             _ => Task::none(),
         }
     }

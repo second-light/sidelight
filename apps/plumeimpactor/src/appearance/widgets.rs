@@ -121,9 +121,9 @@ pub(crate) enum Align {
     Right,
 }
 
-const MENU_GAP: f32 = 4.0;
+const MENU_GAP: f32 = 8.0;
 
-/// `anchor` as it is, and while `menu` is given, the menu 4 px under it (above it if there is no room below), its left or
+/// `anchor` as it is, and while `menu` is given, the menu 8 px under it (above it if there is no room below), its left or
 /// right edge on the anchor's. A press outside the menu, or Escape, sends `on_dismiss`.
 pub(crate) fn popover<'a, M: Clone + 'a>(
     anchor: impl Into<Element<'a, M>>,
@@ -293,7 +293,8 @@ impl<M: Clone> overlay::Overlay<M, Theme, Renderer> for Menu<'_, '_, M> {
         let node = self.menu.as_widget_mut().layout(
             self.tree,
             renderer,
-            &layout::Limits::new(Size::ZERO, bounds),
+            // At least as wide as its button.
+            &layout::Limits::new(Size::new(self.anchor.width, 0.0), bounds),
         );
         let size = node.size();
         let x = match self.align {
@@ -380,12 +381,28 @@ impl<M: Clone> overlay::Overlay<M, Theme, Renderer> for Menu<'_, '_, M> {
 pub(crate) fn shift<'a, M: 'a>(dy: f32, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
     Element::new(Shift {
         dy,
+        ring: None,
+        content: content.into(),
+    })
+}
+
+/// A 3 px ring round `content` while `on`, outside it so nothing moves.
+pub(crate) fn ringed<'a, M: 'a>(
+    on: bool,
+    look: Look,
+    radius: f32,
+    content: impl Into<Element<'a, M>>,
+) -> Element<'a, M> {
+    Element::new(Shift {
+        dy: 0.0,
+        ring: on.then_some((look.ring, radius)),
         content: content.into(),
     })
 }
 
 struct Shift<'a, M> {
     dy: f32,
+    ring: Option<(Color, f32)>,
     content: Element<'a, M>,
 }
 
@@ -468,6 +485,20 @@ impl<M> Widget<M, Theme, Renderer> for Shift<'_, M> {
         viewport: &Rectangle,
     ) {
         use iced::advanced::Renderer as _;
+        if let Some((color, radius)) = self.ring {
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds: layout.bounds().expand(3.0),
+                    border: Border {
+                        color,
+                        width: 3.0,
+                        radius: (radius + 3.0).into(),
+                    },
+                    ..renderer::Quad::default()
+                },
+                Color::TRANSPARENT,
+            );
+        }
         renderer.with_translation(Vector::new(0.0, self.dy), |renderer| {
             self.content.as_widget().draw(
                 &tree.children[0],

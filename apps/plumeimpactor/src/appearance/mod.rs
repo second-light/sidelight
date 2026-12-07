@@ -12,18 +12,19 @@ pub(crate) use button::{p_button, s_button};
 #[allow(unused)]
 pub(crate) use fonts::{
     HACK, INTER, INTER_MEDIUM, INTER_SEMIBOLD, CHEVRON_BACK, DOWNLOAD, FILE, GEAR, MINUS, PLUS, SHARE, STAR, WRENCH, icon, icon_text,
-    load_fonts,
+    fit, load_fonts, text_width,
 };
 pub(crate) use look::Look;
 pub(crate) use picklist::s_pick_list;
 #[allow(unused)]
 pub(crate) use symbols::{Symbol, symbol, symbol_stroke};
 #[allow(unused)]
-pub(crate) use widgets::{Align, dot, popover, radio, shift, switch, tick};
+pub(crate) use widgets::{Align, dot, popover, radio, ringed, shift, switch, tick};
 
 // The new look's measures (REDESIGN.md, "The look, written down").
 pub(crate) const MARGIN: f32 = 16.0;
-pub(crate) const MARGIN_TOP: f32 = 8.0;
+/// The page's top margin: 8 under the Mac's 28-point title bar (the page runs under it), 12 under Windows' own.
+pub(crate) const PAGE_TOP: f32 = if cfg!(target_os = "macos") { 36.0 } else { 12.0 };
 pub(crate) const GAP: f32 = 12.0;
 pub(crate) const INNER: f32 = 8.0;
 pub(crate) const RADIUS: f32 = 10.0;

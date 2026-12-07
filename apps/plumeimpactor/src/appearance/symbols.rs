@@ -17,6 +17,7 @@ pub(crate) enum Symbol {
     Grid,
     Heart,
     Import,
+    Laptop,
     Link,
     Minus,
     More,
@@ -33,7 +34,7 @@ pub(crate) enum Symbol {
 
 impl Symbol {
     #[cfg(test)]
-    pub const ALL: [Symbol; 22] = [
+    pub const ALL: [Symbol; 23] = [
         Symbol::Alert,
         Symbol::Back,
         Symbol::Check,
@@ -44,6 +45,7 @@ impl Symbol {
         Symbol::Grid,
         Symbol::Heart,
         Symbol::Import,
+        Symbol::Laptop,
         Symbol::Link,
         Symbol::Minus,
         Symbol::More,
@@ -70,6 +72,7 @@ impl Symbol {
             Symbol::Grid => include_bytes!("symbols/grid.svg"),
             Symbol::Heart => include_bytes!("symbols/heart.svg"),
             Symbol::Import => include_bytes!("symbols/import.svg"),
+            Symbol::Laptop => include_bytes!("symbols/laptop.svg"),
             Symbol::Link => include_bytes!("symbols/link.svg"),
             Symbol::Minus => include_bytes!("symbols/minus.svg"),
             Symbol::More => include_bytes!("symbols/more.svg"),

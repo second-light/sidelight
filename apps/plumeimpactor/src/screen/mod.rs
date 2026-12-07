@@ -5,6 +5,7 @@ mod preview;
 mod progress;
 pub(crate) mod remote;
 pub(crate) mod settings;
+mod top_bar;
 mod utilties;
 mod windows;
 
@@ -12,7 +13,7 @@ use std::collections::VecDeque;
 
 use iced::Length::Fill;
 use iced::widget::operation::{focus_next,focus_previous};
-use iced::widget::{button, column, container, pick_list, row, stack, text};
+use iced::widget::{button, column, container, row, stack, text};
 use iced::event::{self, Event, Status};
 use iced::keyboard::{self, Key, key};
 use iced::window;
@@ -109,7 +110,10 @@ pub enum Message {
     TabPressed { shift: bool },
 
     // Device management
-    ComboBoxSelected(String),
+    /// The device menu opened (true) or closed.
+    DeviceMenu(bool),
+    /// A device chosen in the device menu, by its number.
+    DeviceChosen(u32),
     DeviceConnected(Device),
     DeviceDisconnected(u32),
 
@@ -166,6 +170,8 @@ pub struct Sidelight {
     installer_screen: Option<package::PackageScreen>,
     devices: Vec<Device>,
     selected_device: Option<Device>,
+    /// The device menu is open.
+    device_menu: bool,
     /// The phone last chosen, by its UDID, chosen again when it comes back under a new number.
     chosen: Option<String>,
     /// Shown on the main page while Apple's device service is missing or being set up.
@@ -232,6 +238,7 @@ impl Sidelight {
                 installer_screen: None,
                 devices: Vec::new(),
                 selected_device: None,
+                device_menu: false,
                 chosen: None,
                 device_service: device_service::preview(),
                 service_silent_since: None,
@@ -324,12 +331,16 @@ impl Sidelight {
                 Task::none()
             }
             Message::PreviewBoard(board) => self.preview_board(board),
-            Message::ComboBoxSelected(value) => {
-                self.selected_device = self
-                    .devices
-                    .iter()
-                    .find(|d| d.to_string() == value)
-                    .cloned();
+            Message::DeviceMenu(open) => {
+                self.device_menu = open && !self.devices.is_empty();
+                Task::none()
+            }
+            Message::DeviceChosen(id) => {
+                self.device_menu = false;
+                let Some(device) = self.devices.iter().find(|d| d.device_id == id) else {
+                    return Task::none();
+                };
+                self.selected_device = Some(device.clone());
                 self.chosen = self.selected_device.as_ref().map(|d| d.udid.clone());
 
                 if let ImpactorScreen::Utilities(_) = self.current_screen {
@@ -407,6 +418,7 @@ impl Sidelight {
                     .map(|d| d.udid.clone());
 
                 self.devices.retain(|d| d.device_id != id);
+                self.device_menu &= !self.devices.is_empty();
 
                 if self.selected_device.as_ref().map(|d| d.device_id) == Some(id) {
                     self.selected_device =
@@ -1297,10 +1309,12 @@ impl Sidelight {
             parts.push(device_service::view(setup));
         }
         parts.push(screen_content);
-        let base: Element<'_, Message> =
-            container(column(parts).spacing(appearance::THEME_PADDING))
-                .padding(appearance::THEME_PADDING)
-                .into();
+        let base: Element<'_, Message> = container(column(parts).spacing(appearance::GAP))
+            .padding(iced::Padding {
+                top: appearance::PAGE_TOP,
+                ..iced::Padding::new(appearance::MARGIN)
+            })
+            .into();
 
         if self.certificate_reset_queue.front().is_some() {
             stack![base, self.view_certificate_reset_prompt()].into()
@@ -1321,47 +1335,6 @@ impl Sidelight {
             }
             ImpactorScreen::Progress(screen) => screen.view().map(Message::ProgressScreen),
         }
-    }
-
-    fn view_top_bar(&self) -> Element<'_, Message> {
-        let device_names: Vec<String> = self.devices.iter().map(|d| d.to_string()).collect();
-        let selected_device_name = self.selected_device.as_ref().map(|d| d.to_string());
-        let placeholder_str = selected_device_name
-            .as_ref()
-            .map(String::as_str)
-            .unwrap_or("No Device");
-
-        let right_button = if matches!(self.current_screen, ImpactorScreen::Settings(_)) {
-            button(appearance::icon(appearance::CHEVRON_BACK))
-                .on_press(Message::PreviousScreen)
-                .style(appearance::s_button)
-        } else if matches!(self.current_screen, ImpactorScreen::Utilities(_)) {
-            button(appearance::icon(appearance::CHEVRON_BACK))
-                .on_press(Message::PreviousScreen)
-                .style(appearance::s_button)
-        } else {
-            button(appearance::icon(appearance::GEAR))
-                .style(appearance::s_button)
-                .on_press(Message::NavigateToScreen(ImpactorScreenType::Settings))
-        };
-
-        container(
-            row![
-                container(text("")).width(Fill),
-                pick_list(
-                    device_names,
-                    selected_device_name.clone(),
-                    Message::ComboBoxSelected
-                )
-                .style(appearance::s_pick_list)
-                .placeholder(placeholder_str)
-                .width(250),
-                right_button
-            ]
-            .spacing(appearance::THEME_PADDING),
-        )
-        .width(Fill)
-        .into()
     }
 
     fn view_certificate_reset_prompt(&self) -> Element<'_, Message> {

@@ -92,6 +92,7 @@ async fn reach_inner(device: &RefreshDevice) -> Result<(Device, RemoteLink, bool
                 usbmuxd_device: None,
                 tunnel: Some(tunnel),
                 is_mac: false,
+                tablet: false,
             };
             Ok((phone, link, direct))
         }

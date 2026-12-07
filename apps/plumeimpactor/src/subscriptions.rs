@@ -34,6 +34,7 @@ pub(crate) fn device_listener() -> Subscription<Message> {
                                     usbmuxd_device: None,
                                     tunnel: None,
                                     is_mac: true,
+                                    tablet: false,
                                 }));
                             }
                         }

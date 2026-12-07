@@ -1,3 +1,6 @@
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
+
 use iced::widget::{Row, Text};
 use iced::{Alignment::Center, Font, Length::Fixed, font};
 use iced::{Color, Element};
@@ -17,6 +20,48 @@ pub(crate) const INTER: Font = Font::with_name("Inter Variable");
 pub(crate) const INTER_MEDIUM: Font = Font { weight: font::Weight::Medium, ..INTER };
 pub(crate) const INTER_SEMIBOLD: Font = Font { weight: font::Weight::Semibold, ..INTER };
 pub(crate) const HACK: Font = Font::with_name("Hack");
+
+/// How wide `text` is drawn at `size` in `font`, measured by the text engine that draws it.
+pub(crate) fn text_width(text: &str, size: f32, font: Font) -> f32 {
+    use iced::advanced::graphics::text::{cosmic_text as ct, font_system, to_attributes};
+    let mut system = font_system().write().unwrap_or_else(|e| e.into_inner());
+    let raw = system.raw();
+    let mut buffer = ct::Buffer::new(raw, ct::Metrics::new(size, size * 1.3));
+    buffer.set_size(raw, None, None);
+    buffer.set_text(raw, text, &to_attributes(font), ct::Shaping::Advanced, None);
+    buffer.layout_runs().map(|run| run.line_w).fold(0.0, f32::max)
+}
+
+/// `text` cut to fit `width`, ending in "…" when cut (iced draws no ellipsis of its own). Kept, as names are few.
+pub(crate) fn fit(text: &str, width: f32, size: f32, font: Font) -> String {
+    type Key = (String, u32, u32, Font);
+    static FITTED: LazyLock<Mutex<HashMap<Key, String>>> = LazyLock::new(Default::default);
+    let key = (text.to_string(), width.to_bits(), size.to_bits(), font);
+    if let Some(found) = FITTED.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+        return found.clone();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let cut = |n: usize| format!("{}…", chars[..n].iter().collect::<String>().trim_end());
+    let fitted = if chars.is_empty() || text_width(text, size, font) <= width {
+        text.to_string()
+    } else {
+        let (mut lo, mut hi) = (0, chars.len() - 1);
+        while lo < hi {
+            let mid = (lo + hi + 1) / 2;
+            if text_width(&cut(mid), size, font) <= width {
+                lo = mid;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        cut(lo)
+    };
+    FITTED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(key, fitted.clone());
+    fitted
+}
 
 pub(crate) const GEAR: &str = "\u{e800}";
 pub(crate) const CHEVRON_BACK: &str = "\u{e801}";
@@ -72,4 +117,27 @@ pub(crate) fn icon(icon: &'static str) -> Text<'static> {
         .font(icon_font)
         .align_x(Center)
         .width(Fixed(THEME_ICON_SIZE))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn device_label_truncates() {
+        iced::advanced::graphics::text::font_system()
+            .write()
+            .unwrap()
+            .load_font(include_bytes!("./InterVariable.ttf").as_slice().into());
+        let long = "iPhone 17 Pro Max of the Design Studio";
+        let (size, font) = (13.0, INTER_SEMIBOLD);
+        assert!(text_width("iPhone 17", size, font) > 40.0);
+        assert_eq!(fit("iPhone 17", 120.0, size, font), "iPhone 17");
+        let cut = fit(long, 120.0, size, font);
+        assert!(cut.ends_with('…') && cut.chars().count() < long.chars().count(), "{cut}");
+        assert!(text_width(&cut, size, font) <= 120.0);
+        let wider = fit(long, 160.0, size, font);
+        assert!(wider.chars().count() > cut.chars().count(), "{wider}");
+        assert_eq!(fit("", 10.0, size, font), "");
+    }
 }

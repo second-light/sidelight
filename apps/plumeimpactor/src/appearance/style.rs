@@ -88,6 +88,19 @@ pub(crate) fn square(look: Look, status: button::Status) -> button::Style {
     plain(look, fill, look.line, RADIUS)
 }
 
+/// The device menu's button: as `square`, with the accent border while its menu is open.
+pub(crate) fn chip(look: Look, open: bool, status: button::Status) -> button::Style {
+    let style = square(look, status);
+    if open {
+        button::Style {
+            border: edge(look.accent, RADIUS),
+            ..style
+        }
+    } else {
+        style
+    }
+}
+
 /// Star on GitHub, Support Sidelight: dim words, the text colour under the pointer, no box.
 pub(crate) fn link(look: Look, status: button::Status) -> button::Style {
     let text_color = match status {
@@ -134,18 +147,6 @@ pub(crate) fn field_box(look: Look, open: bool) -> container::Style {
         text_color: Some(look.text),
         background: Some(look.fill.into()),
         border: edge(if open { look.accent } else { look.line }, RADIUS),
-        ..container::Style::default()
-    }
-}
-
-/// The 3 px ring round an open menu's button or a field being typed in: a container 3 px larger than it.
-pub(crate) fn ring(look: Look) -> container::Style {
-    container::Style {
-        border: Border {
-            color: look.ring,
-            width: 3.0,
-            radius: (RADIUS + 3.0).into(),
-        },
         ..container::Style::default()
     }
 }

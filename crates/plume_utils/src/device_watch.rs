@@ -460,7 +460,7 @@ mod tests {
                 udid: "PHONE-A".into(),
                 device_id: 1,
             };
-            let name = tokio::time::timeout(
+            let (name, _) = tokio::time::timeout(
                 WAIT,
                 crate::device::name_of(
                     &dev,
@@ -491,6 +491,7 @@ mod tests {
             }),
             tunnel: None,
             is_mac: false,
+            tablet: false,
         }
     }
 
@@ -502,6 +503,7 @@ mod tests {
             usbmuxd_device: None,
             tunnel: None,
             is_mac: true,
+            tablet: false,
         }
     }
 

@@ -46,6 +46,8 @@ pub struct Device {
     // On x86_64 macs, `is_mac` variable should never be true
     // since its only true if the device is added manually.
     pub is_mac: bool,
+    /// An iPad, by its `DeviceClass`.
+    pub tablet: bool,
 }
 
 impl Device {
@@ -63,7 +65,7 @@ impl Device {
     }
 
     pub async fn new(usbmuxd_device: UsbmuxdDevice) -> Self {
-        let name = name_of(
+        let (name, tablet) = name_of(
             &usbmuxd_device,
             UsbmuxdAddr::from_env_var().unwrap_or_default(),
             std::time::Duration::from_secs(10),
@@ -77,6 +79,7 @@ impl Device {
             usbmuxd_device: Some(usbmuxd_device),
             tunnel: None,
             is_mac: false,
+            tablet,
         }
     }
 
@@ -525,21 +528,24 @@ impl fmt::Display for Device {
     }
 }
 
-/// The phone's name, or none if it doesn't answer within `limit`, so one phone can't hold up the list.
+/// The phone's name and whether it's an iPad; no name after `limit`, so one phone can't hold up the list.
 pub(crate) async fn name_of(
     device: &UsbmuxdDevice,
     addr: UsbmuxdAddr,
     limit: std::time::Duration,
-) -> String {
+) -> (String, bool) {
     let ask = async {
         let mut lockdown =
             LockdownClient::connect(&device.to_provider(addr, CONNECTION_LABEL)).await?;
         let values = lockdown.get_value(None, None).await?;
-        Ok::<_, Error>(get_dict_string!(values, "DeviceName"))
+        Ok::<_, Error>((
+            get_dict_string!(values, "DeviceName"),
+            get_dict_string!(values, "DeviceClass") == "iPad",
+        ))
     };
     match tokio::time::timeout(limit, ask).await {
-        Ok(Ok(name)) => name,
-        _ => String::new(),
+        Ok(Ok(found)) => found,
+        _ => (String::new(), false),
     }
 }
 

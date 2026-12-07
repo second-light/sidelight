@@ -53,6 +53,7 @@ pub async fn execute(args: DeviceArgs) -> Result<()> {
                     usbmuxd_device: None,
                     tunnel: None,
                     is_mac: true,
+                    tablet: false,
                 }
             } else {
                 select_device(args.udid).await?
