@@ -2,7 +2,9 @@ use iced::{Color, Theme, color};
 
 mod button;
 mod fonts;
+mod look;
 mod picklist;
+mod symbols;
 
 pub(crate) use button::{p_button, s_button};
 #[allow(unused)]
@@ -10,7 +12,30 @@ pub(crate) use fonts::{
     CHEVRON_BACK, DOWNLOAD, FILE, GEAR, MINUS, PLUS, SHARE, STAR, WRENCH, icon, icon_text,
     load_fonts,
 };
+pub(crate) use look::Look;
 pub(crate) use picklist::s_pick_list;
+#[allow(unused)]
+pub(crate) use symbols::{Symbol, symbol, symbol_stroke};
+
+// The new look's measures (REDESIGN.md, "The look, written down").
+pub(crate) const MARGIN: f32 = 16.0;
+pub(crate) const MARGIN_TOP: f32 = 8.0;
+pub(crate) const GAP: f32 = 12.0;
+pub(crate) const INNER: f32 = 8.0;
+pub(crate) const RADIUS: f32 = 10.0;
+pub(crate) const RADIUS_GROUP: f32 = 12.0;
+pub(crate) const RADIUS_DROP: f32 = 16.0;
+pub(crate) const RADIUS_SMALL: f32 = 8.0;
+pub(crate) const MAIN_H: f32 = 38.0;
+pub(crate) const MAIN_H_POPUP: f32 = 32.0;
+pub(crate) const SMALL_H: f32 = 28.0;
+pub(crate) const SQUARE: f32 = 34.0;
+pub(crate) const FIELD_H: f32 = 32.0;
+pub(crate) const TEXT_NOTE: f32 = 11.0;
+pub(crate) const TEXT_HELP: f32 = 12.0;
+pub(crate) const TEXT: f32 = 13.0;
+pub(crate) const TEXT_TITLE: f32 = 15.0;
+pub(crate) const TEXT_DROP: f32 = 17.0;
 
 pub(crate) const THEME_CORNER_RADIUS: f32 = 4.0;
 pub(crate) const THEME_FONT_SIZE: f32 = 12.0;

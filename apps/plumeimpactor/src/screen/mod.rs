@@ -88,6 +88,8 @@ fn test_commands(path: &String) -> futures::channel::mpsc::UnboundedReceiver<Mes
 #[derive(Debug, Clone)]
 #[allow(dead_code)]
 pub enum Message {
+    /// The computer switched between light and dark (or said which it is at start-up).
+    ModeChanged(iced::theme::Mode),
     /// The main page's "Set up" (or "Try again") for Apple's device service.
     SetUpDeviceService,
     /// Apple's device service stopped (false) or started (true) answering.
@@ -174,6 +176,8 @@ pub struct Sidelight {
     pending_installation: bool,
     certificate_reset_queue: VecDeque<crate::certificate_reset::ConfirmationRequest>,
     selected_locale: Option<String>,
+    /// The computer's light or dark setting, which picks the look.
+    mode: iced::theme::Mode,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -234,9 +238,14 @@ impl Sidelight {
                 pending_installation: false,
                 certificate_reset_queue: VecDeque::new(),
                 selected_locale,
+                mode: iced::theme::Mode::None,
             },
-            open_task,
+            Task::batch([open_task, iced::system::theme().map(Message::ModeChanged)]),
         )
+    }
+
+    pub fn look(&self) -> appearance::Look {
+        appearance::Look::for_mode(self.mode)
     }
 
     fn init_account_store_sync() -> AccountStore {
@@ -303,6 +312,10 @@ impl Sidelight {
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
+            Message::ModeChanged(mode) => {
+                self.mode = mode;
+                Task::none()
+            }
             Message::ComboBoxSelected(value) => {
                 self.selected_device = self
                     .devices
@@ -1255,6 +1268,7 @@ impl Sidelight {
             close_subscription,
             tab_subscription,
             remote_subscription,
+            iced::system::theme_changes().map(Message::ModeChanged),
         ])
     }
 

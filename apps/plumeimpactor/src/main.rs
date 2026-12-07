@@ -138,7 +138,7 @@ fn run_daemon() -> iced::Result {
     )
     .subscription(screen::Sidelight::subscription)
     .title(APP_NAME_VERSIONED)
-    .theme(appearance::PlumeTheme::default().to_iced_theme())
+    .theme(|app: &screen::Sidelight, _| app.look().theme())
     .settings(defaults::default_settings())
     .run()
 }
