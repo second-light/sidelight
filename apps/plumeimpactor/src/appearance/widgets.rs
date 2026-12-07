@@ -1,0 +1,495 @@
+//! The few controls iced 0.14 has no exact match for: the 30 x 18 switch, the tick box and radio drawn as the boards,
+//! the status dot, a menu anchored under its button, and a shift that stays inside its parent's clip.
+use iced::advanced::layout::{self, Layout};
+use iced::advanced::widget::{self, Tree, Widget};
+use iced::advanced::{Clipboard, Shell, mouse, overlay, renderer};
+use iced::widget::{Space, container, mouse_area};
+use iced::{
+    Border, Color, Element, Event, Length, Padding, Point, Rectangle, Renderer, Shadow, Size,
+    Theme, Vector, keyboard,
+};
+
+use super::{Look, Symbol, symbol_stroke};
+
+/// On or off settings: 30 x 18, the accent when on.
+pub(crate) fn switch<'a, M: Clone + 'a>(
+    look: Look,
+    on: bool,
+    on_toggle: impl Fn(bool) -> M + 'a,
+) -> Element<'a, M> {
+    let knob = container(Space::new())
+        .width(14)
+        .height(14)
+        .style(move |_| container::Style {
+            background: Some(if on { look.knob_on } else { look.knob_off }.into()),
+            border: Border {
+                radius: 7.0.into(),
+                ..Border::default()
+            },
+            shadow: if on && look.dark {
+                Shadow::default()
+            } else {
+                Shadow {
+                    color: Color::from_rgba(0.0, 0.0, 0.0, 0.25 * look.text.a),
+                    offset: Vector::new(0.0, 1.0),
+                    blur_radius: 2.0,
+                }
+            },
+            ..container::Style::default()
+        });
+    let track = container(knob)
+        .width(30)
+        .height(18)
+        .padding(Padding {
+            top: 2.0,
+            left: if on { 14.0 } else { 2.0 },
+            ..Padding::ZERO
+        })
+        .style(move |_| container::Style {
+            background: Some(if on { look.accent } else { look.line }.into()),
+            border: Border {
+                radius: 9.0.into(),
+                ..Border::default()
+            },
+            ..container::Style::default()
+        });
+    mouse_area(track)
+        .on_press(on_toggle(!on))
+        .interaction(mouse::Interaction::Pointer)
+        .into()
+}
+
+/// The install options' tick box: 16 x 16, corners 4, the accent with its tick when on.
+pub(crate) fn tick<'a, M: 'a>(look: Look, on: bool) -> Element<'a, M> {
+    let inside: Element<'a, M> = if on {
+        symbol_stroke(Symbol::Check, 12.0, 2.4, look.on_accent).into()
+    } else {
+        Space::new().into()
+    };
+    container(inside)
+        .width(16)
+        .height(16)
+        .center(16)
+        .style(move |_| container::Style {
+            background: Some(if on { look.accent } else { look.fill }.into()),
+            border: Border {
+                color: if on { look.accent } else { look.dash },
+                width: 1.25,
+                radius: 4.0.into(),
+            },
+            ..container::Style::default()
+        })
+        .into()
+}
+
+/// The chosen Apple ID: a 16 px ring, filled to a thick accent ring when chosen.
+pub(crate) fn radio<'a, M: 'a>(look: Look, on: bool) -> Element<'a, M> {
+    container(Space::new())
+        .width(16)
+        .height(16)
+        .style(move |_| container::Style {
+            background: Some(look.fill.into()),
+            border: Border {
+                color: if on { look.accent } else { look.dash },
+                width: if on { 5.0 } else { 1.25 },
+                radius: 8.0.into(),
+            },
+            ..container::Style::default()
+        })
+        .into()
+}
+
+/// A 7 px status dot: green ready, amber needs you, red failed, dim waiting.
+pub(crate) fn dot<'a, M: 'a>(color: Color) -> Element<'a, M> {
+    container(Space::new())
+        .width(7)
+        .height(7)
+        .style(move |_| container::Style {
+            background: Some(color.into()),
+            border: Border {
+                radius: 3.5.into(),
+                ..Border::default()
+            },
+            ..container::Style::default()
+        })
+        .into()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Align {
+    Left,
+    Right,
+}
+
+const MENU_GAP: f32 = 4.0;
+
+/// `anchor` as it is, and while `menu` is given, the menu 4 px under it (above it if there is no room below), its left or
+/// right edge on the anchor's. A press outside the menu, or Escape, sends `on_dismiss`.
+pub(crate) fn popover<'a, M: Clone + 'a>(
+    anchor: impl Into<Element<'a, M>>,
+    menu: Option<Element<'a, M>>,
+    align: Align,
+    on_dismiss: M,
+) -> Element<'a, M> {
+    let open = menu.is_some();
+    Element::new(Popover {
+        anchor: anchor.into(),
+        menu: menu.unwrap_or_else(|| Space::new().into()),
+        open,
+        align,
+        on_dismiss,
+    })
+}
+
+struct Popover<'a, M> {
+    anchor: Element<'a, M>,
+    menu: Element<'a, M>,
+    open: bool,
+    align: Align,
+    on_dismiss: M,
+}
+
+impl<M: Clone> Widget<M, Theme, Renderer> for Popover<'_, M> {
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.anchor), Tree::new(&self.menu)]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(&[self.anchor.as_widget(), self.menu.as_widget()]);
+    }
+
+    fn size(&self) -> Size<Length> {
+        self.anchor.as_widget().size()
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.anchor.as_widget().size_hint()
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        self.anchor
+            .as_widget_mut()
+            .layout(&mut tree.children[0], renderer, limits)
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, M>,
+        viewport: &Rectangle,
+    ) {
+        self.anchor.as_widget_mut().update(
+            &mut tree.children[0],
+            event,
+            layout,
+            cursor,
+            renderer,
+            clipboard,
+            shell,
+            viewport,
+        );
+    }
+
+    fn mouse_interaction(
+        &self,
+        tree: &Tree,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+        renderer: &Renderer,
+    ) -> mouse::Interaction {
+        self.anchor.as_widget().mouse_interaction(
+            &tree.children[0],
+            layout,
+            cursor,
+            viewport,
+            renderer,
+        )
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        self.anchor.as_widget().draw(
+            &tree.children[0],
+            renderer,
+            theme,
+            style,
+            layout,
+            cursor,
+            viewport,
+        );
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &Renderer,
+        operation: &mut dyn widget::Operation,
+    ) {
+        self.anchor
+            .as_widget_mut()
+            .operate(&mut tree.children[0], layout, renderer, operation);
+    }
+
+    fn overlay<'b>(
+        &'b mut self,
+        tree: &'b mut Tree,
+        layout: Layout<'b>,
+        renderer: &Renderer,
+        viewport: &Rectangle,
+        translation: Vector,
+    ) -> Option<overlay::Element<'b, M, Theme, Renderer>> {
+        if !self.open {
+            let [anchor, _] = tree.children.as_mut_slice() else {
+                return None;
+            };
+            return self.anchor.as_widget_mut().overlay(
+                anchor,
+                layout,
+                renderer,
+                viewport,
+                translation,
+            );
+        }
+        Some(overlay::Element::new(Box::new(Menu {
+            menu: &mut self.menu,
+            tree: &mut tree.children[1],
+            anchor: layout.bounds() + translation,
+            align: self.align,
+            on_dismiss: self.on_dismiss.clone(),
+        })))
+    }
+}
+
+struct Menu<'a, 'b, M> {
+    menu: &'b mut Element<'a, M>,
+    tree: &'b mut Tree,
+    anchor: Rectangle,
+    align: Align,
+    on_dismiss: M,
+}
+
+impl<M: Clone> overlay::Overlay<M, Theme, Renderer> for Menu<'_, '_, M> {
+    fn layout(&mut self, renderer: &Renderer, bounds: Size) -> layout::Node {
+        let node = self.menu.as_widget_mut().layout(
+            self.tree,
+            renderer,
+            &layout::Limits::new(Size::ZERO, bounds),
+        );
+        let size = node.size();
+        let x = match self.align {
+            Align::Left => self.anchor.x,
+            Align::Right => self.anchor.x + self.anchor.width - size.width,
+        };
+        let below = self.anchor.y + self.anchor.height + MENU_GAP;
+        let y = if below + size.height <= bounds.height {
+            below
+        } else {
+            self.anchor.y - MENU_GAP - size.height
+        };
+        node.move_to(Point::new(
+            x.clamp(0.0, (bounds.width - size.width).max(0.0)),
+            y.max(0.0),
+        ))
+    }
+
+    fn draw(
+        &self,
+        renderer: &mut Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+    ) {
+        self.menu.as_widget().draw(
+            self.tree,
+            renderer,
+            theme,
+            style,
+            layout,
+            cursor,
+            &layout.bounds(),
+        );
+    }
+
+    fn update(
+        &mut self,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, M>,
+    ) {
+        let bounds = layout.bounds();
+        self.menu.as_widget_mut().update(
+            self.tree, event, layout, cursor, renderer, clipboard, shell, &bounds,
+        );
+        let outside = matches!(event, Event::Mouse(mouse::Event::ButtonPressed(_)))
+            && !cursor.is_over(bounds);
+        let escape = matches!(
+            event,
+            Event::Keyboard(keyboard::Event::KeyPressed {
+                key: keyboard::Key::Named(keyboard::key::Named::Escape),
+                ..
+            })
+        );
+        if outside || escape {
+            shell.publish(self.on_dismiss.clone());
+            shell.capture_event();
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &Renderer,
+    ) -> mouse::Interaction {
+        self.menu.as_widget().mouse_interaction(
+            self.tree,
+            layout,
+            cursor,
+            &layout.bounds(),
+            renderer,
+        )
+    }
+}
+
+/// `content` drawn `dy` lower than its place, inside its parent's clip, with its layout and input unchanged (iced's
+/// `Float` draws a moved widget as an overlay, above every clip).
+pub(crate) fn shift<'a, M: 'a>(dy: f32, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
+    Element::new(Shift {
+        dy,
+        content: content.into(),
+    })
+}
+
+struct Shift<'a, M> {
+    dy: f32,
+    content: Element<'a, M>,
+}
+
+impl<M> Widget<M, Theme, Renderer> for Shift<'_, M> {
+    fn children(&self) -> Vec<Tree> {
+        vec![Tree::new(&self.content)]
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        tree.diff_children(std::slice::from_ref(&self.content));
+    }
+
+    fn size(&self) -> Size<Length> {
+        self.content.as_widget().size()
+    }
+
+    fn size_hint(&self) -> Size<Length> {
+        self.content.as_widget().size_hint()
+    }
+
+    fn layout(
+        &mut self,
+        tree: &mut Tree,
+        renderer: &Renderer,
+        limits: &layout::Limits,
+    ) -> layout::Node {
+        self.content
+            .as_widget_mut()
+            .layout(&mut tree.children[0], renderer, limits)
+    }
+
+    fn update(
+        &mut self,
+        tree: &mut Tree,
+        event: &Event,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        renderer: &Renderer,
+        clipboard: &mut dyn Clipboard,
+        shell: &mut Shell<'_, M>,
+        viewport: &Rectangle,
+    ) {
+        self.content.as_widget_mut().update(
+            &mut tree.children[0],
+            event,
+            layout,
+            cursor,
+            renderer,
+            clipboard,
+            shell,
+            viewport,
+        );
+    }
+
+    fn mouse_interaction(
+        &self,
+        tree: &Tree,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+        renderer: &Renderer,
+    ) -> mouse::Interaction {
+        self.content.as_widget().mouse_interaction(
+            &tree.children[0],
+            layout,
+            cursor,
+            viewport,
+            renderer,
+        )
+    }
+
+    fn draw(
+        &self,
+        tree: &Tree,
+        renderer: &mut Renderer,
+        theme: &Theme,
+        style: &renderer::Style,
+        layout: Layout<'_>,
+        cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        use iced::advanced::Renderer as _;
+        renderer.with_translation(Vector::new(0.0, self.dy), |renderer| {
+            self.content.as_widget().draw(
+                &tree.children[0],
+                renderer,
+                theme,
+                style,
+                layout,
+                cursor,
+                viewport,
+            );
+        });
+    }
+
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        renderer: &Renderer,
+        operation: &mut dyn widget::Operation,
+    ) {
+        self.content
+            .as_widget_mut()
+            .operate(&mut tree.children[0], layout, renderer, operation);
+    }
+}

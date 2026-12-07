@@ -4,18 +4,22 @@ mod button;
 mod fonts;
 mod look;
 mod picklist;
+pub(crate) mod style;
 mod symbols;
+mod widgets;
 
 pub(crate) use button::{p_button, s_button};
 #[allow(unused)]
 pub(crate) use fonts::{
-    CHEVRON_BACK, DOWNLOAD, FILE, GEAR, MINUS, PLUS, SHARE, STAR, WRENCH, icon, icon_text,
+    HACK, INTER, INTER_MEDIUM, INTER_SEMIBOLD, CHEVRON_BACK, DOWNLOAD, FILE, GEAR, MINUS, PLUS, SHARE, STAR, WRENCH, icon, icon_text,
     load_fonts,
 };
 pub(crate) use look::Look;
 pub(crate) use picklist::s_pick_list;
 #[allow(unused)]
 pub(crate) use symbols::{Symbol, symbol, symbol_stroke};
+#[allow(unused)]
+pub(crate) use widgets::{Align, dot, popover, radio, shift, switch, tick};
 
 // The new look's measures (REDESIGN.md, "The look, written down").
 pub(crate) const MARGIN: f32 = 16.0;
@@ -41,15 +45,6 @@ pub(crate) const THEME_CORNER_RADIUS: f32 = 4.0;
 pub(crate) const THEME_FONT_SIZE: f32 = 12.0;
 pub(crate) const THEME_PADDING: f32 = 9.0;
 pub(crate) const THEME_ICON_SIZE: f32 = 12.0;
-
-pub(crate) fn p_font() -> iced::Font {
-    iced::Font {
-        family: iced::font::Family::Name("Hack".into()),
-        weight: iced::font::Weight::Normal,
-        stretch: iced::font::Stretch::Normal,
-        style: iced::font::Style::Normal,
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PlumeTheme {

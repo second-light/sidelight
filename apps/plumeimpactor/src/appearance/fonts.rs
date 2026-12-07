@@ -6,10 +6,17 @@ use super::THEME_ICON_SIZE;
 
 pub(crate) fn load_fonts() -> Vec<std::borrow::Cow<'static, [u8]>> {
     vec![
+        include_bytes!("./InterVariable.ttf").as_slice().into(),
         include_bytes!("./plume_icons.ttf").as_slice().into(),
         include_bytes!("./Hack-Regular.ttf").as_slice().into(),
     ]
 }
+
+/// Inter (one variable file: the text engine draws each weight from it), and Hack for the UDID only.
+pub(crate) const INTER: Font = Font::with_name("Inter Variable");
+pub(crate) const INTER_MEDIUM: Font = Font { weight: font::Weight::Medium, ..INTER };
+pub(crate) const INTER_SEMIBOLD: Font = Font { weight: font::Weight::Semibold, ..INTER };
+pub(crate) const HACK: Font = Font::with_name("Hack");
 
 pub(crate) const GEAR: &str = "\u{e800}";
 pub(crate) const CHEVRON_BACK: &str = "\u{e801}";

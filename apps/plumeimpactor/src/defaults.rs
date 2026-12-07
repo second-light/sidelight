@@ -9,8 +9,8 @@ use crate::appearance;
 
 pub(crate) fn default_settings() -> iced::Settings {
     iced::Settings {
-        default_font: appearance::p_font(),
-        default_text_size: appearance::THEME_FONT_SIZE.into(),
+        default_font: appearance::INTER,
+        default_text_size: appearance::TEXT.into(),
         fonts: appearance::load_fonts(),
         ..Default::default()
     }
