@@ -112,6 +112,8 @@ pub enum Message {
     // Device management
     /// The device menu opened (true) or closed.
     DeviceMenu(bool),
+    /// The main window's pixels per point, when it opens or moves to another screen.
+    Scaled(f32),
     /// A device chosen in the device menu, by its number.
     DeviceChosen(u32),
     DeviceConnected(Device),
@@ -172,6 +174,8 @@ pub struct Sidelight {
     selected_device: Option<Device>,
     /// The device menu is open.
     device_menu: bool,
+    /// The main window's pixels per point, for what is drawn as a picture (the drop area).
+    scale: f32,
     /// The phone last chosen, by its UDID, chosen again when it comes back under a new number.
     chosen: Option<String>,
     /// Shown on the main page while Apple's device service is missing or being set up.
@@ -220,7 +224,7 @@ impl Sidelight {
             (None, Task::none())
         } else {
             let (id, open_task) = window::open(defaults::default_window_settings());
-            (Some(id), open_task.discard())
+            (Some(id), open_task.then(window::scale_factor).map(Message::Scaled))
         };
         let previewing =
             crate::remote::preview().is_some() || device_service::preview().is_some() || preview::board().is_some();
@@ -239,6 +243,7 @@ impl Sidelight {
                 devices: Vec::new(),
                 selected_device: None,
                 device_menu: false,
+                scale: 2.0,
                 chosen: None,
                 device_service: device_service::preview(),
                 service_silent_since: None,
@@ -331,6 +336,10 @@ impl Sidelight {
                 Task::none()
             }
             Message::PreviewBoard(board) => self.preview_board(board),
+            Message::Scaled(scale) => {
+                self.scale = scale;
+                Task::none()
+            }
             Message::DeviceMenu(open) => {
                 self.device_menu = open && !self.devices.is_empty();
                 Task::none()
@@ -644,7 +653,7 @@ impl Sidelight {
                 } else {
                     let (id, open_task) = window::open(defaults::default_window_settings());
                     self.main_window = Some(id);
-                    open_task.discard()
+                    open_task.then(window::scale_factor).map(Message::Scaled)
                 }
             }
             Message::HideWindow => {
@@ -720,17 +729,6 @@ impl Sidelight {
                         if self.main_window.is_none() {
                             self.let_go_of_package(); // the window was closed while it was read
                         }
-                    } else if let general::Message::NavigateToUtilities = msg {
-                        let rppairing_enabled = match &self.current_screen {
-                            ImpactorScreen::Utilities(screen) => screen.rppairing_enabled,
-                            _ => false,
-                        };
-                        self.current_screen = ImpactorScreen::Utilities(
-                            utilties::UtilitiesScreen::new(self.selected_device.clone()),
-                        );
-                        return Task::done(Message::UtilitiesScreen(
-                            utilties::Message::RefreshApps(rppairing_enabled),
-                        ));
                     }
 
                     task
@@ -1263,6 +1261,7 @@ impl Sidelight {
 
         let close_subscription = iced::event::listen_with(|event, _status, id| match event {
             iced::Event::Window(window::Event::CloseRequested) => Some(Message::HideWindow),
+            iced::Event::Window(window::Event::Rescaled(scale)) => Some(Message::Scaled(scale)),
             // A sign-in window closed with its own button is a cancel (other windows are ignored).
             iced::Event::Window(window::Event::Closed) => Some(Message::LoginWindowMessage(
                 id,
@@ -1325,7 +1324,7 @@ impl Sidelight {
 
     fn view_current_screen(&self, has_device: bool) -> Element<'_, Message> {
         match &self.current_screen {
-            ImpactorScreen::Main(screen) => screen.view().map(Message::MainScreen),
+            ImpactorScreen::Main(screen) => screen.view(self.look(), self.scale).map(Message::MainScreen),
             ImpactorScreen::Utilities(screen) => screen.view().map(Message::UtilitiesScreen),
             ImpactorScreen::Settings(screen) => screen
                 .view(&self.account_store, &self.selected_locale)
