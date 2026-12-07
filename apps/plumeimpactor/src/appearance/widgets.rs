@@ -379,8 +379,13 @@ impl<M: Clone> overlay::Overlay<M, Theme, Renderer> for Menu<'_, '_, M> {
 /// `content` drawn `dy` lower than its place, inside its parent's clip, with its layout and input unchanged (iced's
 /// `Float` draws a moved widget as an overlay, above every clip).
 pub(crate) fn shift<'a, M: 'a>(dy: f32, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
+    nudge(Vector::new(0.0, dy), content)
+}
+
+/// As `shift`, any way: a badge drawn hanging over its picture's corner.
+pub(crate) fn nudge<'a, M: 'a>(by: Vector, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
     Element::new(Shift {
-        dy,
+        by,
         ring: None,
         content: content.into(),
     })
@@ -394,14 +399,14 @@ pub(crate) fn ringed<'a, M: 'a>(
     content: impl Into<Element<'a, M>>,
 ) -> Element<'a, M> {
     Element::new(Shift {
-        dy: 0.0,
+        by: Vector::ZERO,
         ring: on.then_some((look.ring, radius)),
         content: content.into(),
     })
 }
 
 struct Shift<'a, M> {
-    dy: f32,
+    by: Vector,
     ring: Option<(Color, f32)>,
     content: Element<'a, M>,
 }
@@ -499,7 +504,7 @@ impl<M> Widget<M, Theme, Renderer> for Shift<'_, M> {
                 Color::TRANSPARENT,
             );
         }
-        renderer.with_translation(Vector::new(0.0, self.dy), |renderer| {
+        renderer.with_translation(self.by, |renderer| {
             self.content.as_widget().draw(
                 &tree.children[0],
                 renderer,

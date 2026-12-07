@@ -6,7 +6,7 @@ use iced::theme::Mode;
 use idevice::usbmuxd::{Connection, UsbmuxdDevice};
 use plume_utils::Device;
 
-use super::{ImpactorScreen, Message, Sidelight, general, progress};
+use super::{ImpactorScreen, Message, Sidelight, general, package, progress};
 
 pub fn board() -> Option<u8> {
     option_env!("SIDELIGHT_TEST_SWITCHES")?;
@@ -20,6 +20,19 @@ pub fn mode() -> Option<Mode> {
         "light" => Some(Mode::Light),
         _ => None,
     }
+}
+
+/// Waits `ms` off the window's thread.
+pub fn wait(ms: u64) -> Task<Message> {
+    Task::future(async move {
+        let (tx, rx) = futures::channel::oneshot::channel::<()>();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+            let _ = tx.send(());
+        });
+        let _ = rx.await;
+    })
+    .discard()
 }
 
 fn long() -> bool {
@@ -77,12 +90,6 @@ impl Sidelight {
         self.devices = if board == 5 { Vec::new() } else { devices() };
         self.selected_device = self.devices.first().cloned();
         let ipa = || std::env::var_os("SIDELIGHT_PREVIEW_IPA").map(std::path::PathBuf::from);
-        let drop_app = || match ipa() {
-            Some(path) => Task::done(Message::MainScreen(general::Message::FilesDropped(vec![
-                path,
-            ]))),
-            None => Task::none(),
-        };
         let progress = |status: &str, value: i32| {
             let mut screen = progress::ProgressScreen::new();
             screen.status = status.into();
@@ -97,7 +104,26 @@ impl Sidelight {
                 self.device_service = Some(super::device_service::Setup::Missing);
                 Task::none()
             }
-            7 => drop_app(),
+            // The app read here, so what follows comes after it: Auto Refresh on as the boards show; 8 with More options
+            // (a second on, so the scroll handle still shows at the shot), 9 scrolled to its end with Signing open.
+            7..=9 => {
+                let Some(app) = ipa().and_then(|path| plume_utils::Package::new(path).ok()) else {
+                    return Task::none();
+                };
+                let install = |m: package::Message| Task::done(Message::InstallerScreen(m));
+                let open = Task::done(Message::MainScreen(general::Message::NavigateToInstaller(app)))
+                    .chain(install(package::Message::ToggleRefresh(true)));
+                let more = wait(1000).chain(install(package::Message::MoreOptions));
+                match board {
+                    7 => open,
+                    8 => open.chain(more),
+                    _ => open
+                        .chain(more)
+                        .chain(wait(700))
+                        .chain(iced::widget::operation::snap_to_end(package::OPTIONS))
+                        .chain(install(package::Message::Menu(Some(package::Choice::Signing)))),
+                }
+            }
             11 => {
                 self.current_screen = progress("Installing the app", 42);
                 Task::none()

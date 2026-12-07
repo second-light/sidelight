@@ -21,13 +21,15 @@ pub(crate) use picklist::s_pick_list;
 #[allow(unused)]
 pub(crate) use symbols::{Symbol, symbol, symbol_stroke};
 #[allow(unused)]
-pub(crate) use widgets::{Align, dot, popover, radio, ringed, shift, switch, tick};
+pub(crate) use widgets::{Align, dot, nudge, popover, radio, ringed, shift, switch, tick};
 
 // The new look's measures (REDESIGN.md, "The look, written down").
 pub(crate) const MARGIN: f32 = 16.0;
 /// The page's top margin: 8 under the Mac's 28-point title bar (the page runs under it), 12 under Windows' own.
 pub(crate) const PAGE_TOP: f32 = if cfg!(target_os = "macos") { 36.0 } else { 12.0 };
 pub(crate) const GAP: f32 = 12.0;
+/// Room at the page's right edge for a list's scroll handle: lists run into it, everything else stops short of it.
+pub(crate) const GUTTER: f32 = 10.0;
 pub(crate) const INNER: f32 = 8.0;
 pub(crate) const RADIUS: f32 = 10.0;
 pub(crate) const RADIUS_GROUP: f32 = 12.0;

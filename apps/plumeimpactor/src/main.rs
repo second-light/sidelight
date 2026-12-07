@@ -11,6 +11,7 @@ mod appearance;
 mod certificate_reset;
 mod defaults;
 mod macos_app;
+mod motion;
 mod refresh;
 mod relaunch;
 #[cfg(target_os = "macos")]

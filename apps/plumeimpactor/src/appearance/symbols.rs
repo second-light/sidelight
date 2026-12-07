@@ -98,10 +98,12 @@ pub(crate) fn symbol<'a>(s: Symbol, size: f32, color: Color) -> Svg<'a> {
 
 /// A symbol with its own stroke (the boards use 1.6 at 28 px, 2.2 at 10 px, 2.4 for a tick box's tick).
 pub(crate) fn symbol_stroke<'a>(s: Symbol, size: f32, stroke: f32, color: Color) -> Svg<'a> {
+    // iced tints a symbol with the colour's red, green and blue only: its alpha goes in as the opacity.
     svg(handle(s, stroke))
         .width(size)
         .height(size)
-        .style(move |_, _| svg::Style { color: Some(color) })
+        .opacity(color.a)
+        .style(move |_, _| svg::Style { color: Some(Color { a: 1.0, ..color }) })
 }
 
 fn handle(s: Symbol, stroke: f32) -> svg::Handle {

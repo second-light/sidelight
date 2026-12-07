@@ -43,8 +43,13 @@ pub(crate) fn primary(look: Look, status: button::Status) -> button::Style {
         button::Status::Pressed => look.press(look.accent),
         _ => look.accent,
     };
+    // No border at all: iced paints even a see-through one over the fill, a point in from each edge.
     let style = button::Style {
         text_color: look.on_accent,
+        border: Border {
+            radius: RADIUS.into(),
+            ..Border::default()
+        },
         ..plain(look, fill, Color::TRANSPARENT, RADIUS)
     };
     if status == button::Status::Disabled {
@@ -126,6 +131,27 @@ pub(crate) fn menu_row(look: Look, chosen: bool, status: button::Status) -> butt
             radius: RADIUS_SMALL.into(),
             ..Border::default()
         },
+        shadow: Shadow::default(),
+        snap: true,
+    }
+}
+
+/// A field you choose from, ringed in the accent while its menu is open.
+pub(crate) fn select(look: Look, open: bool, status: button::Status) -> button::Style {
+    let fill = match status {
+        button::Status::Hovered => look.hover(look.fill),
+        button::Status::Pressed => look.press(look.fill),
+        _ => look.fill,
+    };
+    plain(look, fill, if open { look.accent } else { look.line }, RADIUS)
+}
+
+/// A control with nothing round it (a tick box's row, the app's icon, More options).
+pub(crate) fn bare(look: Look, _status: button::Status) -> button::Style {
+    button::Style {
+        background: None,
+        text_color: look.text,
+        border: Border::default(),
         shadow: Shadow::default(),
         snap: true,
     }
@@ -219,11 +245,10 @@ pub(crate) fn field(look: Look, status: text_input::Status) -> text_input::Style
     }
 }
 
-/// Lists: no rail, a 6 px handle in dim at 35% while the pointer is over the list, times `thumb` (the More options
-/// transition fades it in).
-pub(crate) fn scroll(look: Look, status: scrollable::Status, thumb: f32) -> scrollable::Style {
-    let shown = !matches!(status, scrollable::Status::Active { .. });
-    let handle = look.dim.scale_alpha(if shown { 0.35 * thumb } else { 0.0 });
+/// Lists: no rail; a dim handle, at `thumb` under the pointer and `resting` away from it.
+pub(crate) fn scroll(look: Look, status: scrollable::Status, thumb: f32, resting: f32) -> scrollable::Style {
+    let over = !matches!(status, scrollable::Status::Active { .. });
+    let handle = look.dim.scale_alpha(0.35 * if over { thumb } else { resting });
     let rail = scrollable::Rail {
         background: None,
         border: Border::default(),
@@ -307,7 +332,7 @@ mod tests {
 
     #[test]
     fn scroll_thumb_alpha() {
-        let handle = |status, thumb| match scroll(Look::DARK, status, thumb)
+        let handle = |status, thumb, resting| match scroll(Look::DARK, status, thumb, resting)
             .vertical_rail
             .scroller
             .background
@@ -325,8 +350,9 @@ mod tests {
             is_horizontal_scrollbar_disabled: true,
             is_vertical_scrollbar_disabled: false,
         };
-        assert!((handle(over, 1.0) - 0.35).abs() < 1e-6);
-        assert_eq!(handle(over, 0.0), 0.0);
-        assert_eq!(handle(away, 1.0), 0.0);
+        assert!((handle(over, 1.0, 0.0) - 0.35).abs() < 1e-6);
+        assert_eq!(handle(over, 0.0, 1.0), 0.0);
+        assert_eq!(handle(away, 1.0, 0.0), 0.0);
+        assert!((handle(away, 1.0, 0.5) - 0.175).abs() < 1e-6);
     }
 }

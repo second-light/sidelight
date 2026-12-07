@@ -287,17 +287,7 @@ impl Sidelight {
     /// `SIDELIGHT_PREVIEW_DEVICE_SERVICE` it stays on the main page.
     fn preview_task(window: window::Id) -> Task<Message> {
         let main_page = device_service::preview().is_some();
-        let wait = |ms: u64| {
-            Task::future(async move {
-                let (tx, rx) = futures::channel::oneshot::channel::<()>();
-                std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_millis(ms));
-                    let _ = tx.send(());
-                });
-                let _ = rx.await;
-            })
-            .discard()
-        };
+        let wait = preview::wait;
         let board = preview::board();
         let open = match std::env::var_os("SIDELIGHT_PREVIEW_IPA") {
             _ if board.is_some() => Task::done(Message::PreviewBoard(board.unwrap_or_default())),
@@ -305,7 +295,9 @@ impl Sidelight {
             None if main_page => Task::none(),
             None => Task::done(Message::NavigateToScreen(ImpactorScreenType::Settings)),
         };
-        open.chain(wait(2000))
+        // SIDELIGHT_PREVIEW_FRONT: in front, so macOS draws it (a window behind others gets no frames).
+        let front = if std::env::var_os("SIDELIGHT_PREVIEW_FRONT").is_some() { window::gain_focus(window) } else { Task::none() };
+        front.chain(open).chain(wait(2000))
             .chain(match std::env::var_os("SIDELIGHT_PREVIEW_TOP") {
                 _ if board.is_some_and(|n| n != 17) => Task::none(),
                 None if !main_page => iced::widget::operation::snap_to_end(settings::SCROLL),
@@ -315,6 +307,14 @@ impl Sidelight {
                 std::env::var("SIDELIGHT_PREVIEW_WAIT").ok().and_then(|ms| ms.parse().ok()).unwrap_or(1500),
             ))
             .chain(window::screenshot(window).map(Message::PreviewShot))
+    }
+
+    /// The Apple ID sign-in window.
+    fn open_login(&mut self) -> Task<Message> {
+        let (login_window, task) = login_window::LoginWindow::new();
+        let id = login_window.window_id().unwrap();
+        self.login_windows.insert(id, login_window);
+        task.map(move |msg| Message::LoginWindowMessage(id, msg))
     }
 
     fn respond_to_next_certificate_reset(&mut self, accepted: bool) {
@@ -746,12 +746,7 @@ impl Sidelight {
             Message::SettingsScreen(msg) => {
                 if let ImpactorScreen::Settings(ref mut screen) = self.current_screen {
                     match msg {
-                        settings::Message::ShowLogin => {
-                            let (login_window, task) = login_window::LoginWindow::new();
-                            let id = login_window.window_id().unwrap();
-                            self.login_windows.insert(id, login_window);
-                            task.map(move |msg| Message::LoginWindowMessage(id, msg))
-                        }
+                        settings::Message::ShowLogin => self.open_login(),
                         settings::Message::SelectAccount(index) => {
                             if let Some(store) = &mut self.account_store {
                                 let mut emails: Vec<_> = store.accounts().keys().cloned().collect();
@@ -977,6 +972,13 @@ impl Sidelight {
                 if let ImpactorScreen::Installer(ref mut screen) = self.current_screen {
                     match msg {
                         package::Message::Back => Task::done(Message::PreviousScreen),
+                        package::Message::ChangeAccount => {
+                            if self.account_store.as_ref().and_then(|s| s.selected_account()).is_some() {
+                                Task::done(Message::NavigateToScreen(ImpactorScreenType::Settings))
+                            } else {
+                                self.open_login()
+                            }
+                        }
                         package::Message::RequestInstallation => {
                             if screen.selected_package.is_none() {
                                 return Task::none();
@@ -991,12 +993,7 @@ impl Sidelight {
                                     .is_none()
                                 {
                                     self.pending_installation = true;
-
-                                    let (login_window, task) = login_window::LoginWindow::new();
-                                    let id = login_window.window_id().unwrap();
-                                    self.login_windows.insert(id, login_window);
-                                    return task
-                                        .map(move |msg| Message::LoginWindowMessage(id, msg));
+                                    return self.open_login();
                                 }
                             }
 
@@ -1255,6 +1252,14 @@ impl Sidelight {
             _ => Subscription::none(),
         };
 
+        // Each frame while the install screen's two views swap.
+        let motion_subscription = match &self.current_screen {
+            ImpactorScreen::Installer(screen) if screen.moving() => {
+                window::frames().map(|now| Message::InstallerScreen(package::Message::Frame(now)))
+            }
+            _ => Subscription::none(),
+        };
+
         let tray_menu_refresh_subscription = subscriptions::tray_menu_refresh_subscription();
         let certificate_reset_subscription = subscriptions::certificate_reset_subscription();
         let relaunch_subscription = subscriptions::relaunch_subscription();
@@ -1289,6 +1294,7 @@ impl Sidelight {
             close_subscription,
             tab_subscription,
             remote_subscription,
+            motion_subscription,
             iced::system::theme_changes().map(Message::ModeChanged),
         ])
     }
@@ -1302,15 +1308,16 @@ impl Sidelight {
 
         let has_device = self.selected_device.is_some();
         let screen_content = self.view_current_screen(has_device);
-        let top_bar = self.view_top_bar();
+        let top_bar = gutter(self.view_top_bar());
         let mut parts = vec![top_bar];
         if let (ImpactorScreen::Main(_), Some(setup)) = (&self.current_screen, &self.device_service) {
-            parts.push(device_service::view(setup));
+            parts.push(gutter(device_service::view(setup)));
         }
         parts.push(screen_content);
         let base: Element<'_, Message> = container(column(parts).spacing(appearance::GAP))
             .padding(iced::Padding {
                 top: appearance::PAGE_TOP,
+                right: appearance::MARGIN - appearance::GUTTER,
                 ..iced::Padding::new(appearance::MARGIN)
             })
             .into();
@@ -1323,17 +1330,20 @@ impl Sidelight {
     }
 
     fn view_current_screen(&self, has_device: bool) -> Element<'_, Message> {
-        match &self.current_screen {
+        let screen = match &self.current_screen {
+            // Runs its list into the scroll handle's gutter itself.
+            ImpactorScreen::Installer(screen) => {
+                let account = self.account_store.as_ref().and_then(|s| s.selected_account()).map(|a| a.email().as_str());
+                return screen.view(self.look(), has_device, account).map(Message::InstallerScreen);
+            }
             ImpactorScreen::Main(screen) => screen.view(self.look(), self.scale).map(Message::MainScreen),
             ImpactorScreen::Utilities(screen) => screen.view().map(Message::UtilitiesScreen),
             ImpactorScreen::Settings(screen) => screen
                 .view(&self.account_store, &self.selected_locale)
                 .map(Message::SettingsScreen),
-            ImpactorScreen::Installer(screen) => {
-                screen.view(has_device).map(Message::InstallerScreen)
-            }
             ImpactorScreen::Progress(screen) => screen.view().map(Message::ProgressScreen),
-        }
+        };
+        gutter(screen)
     }
 
     fn view_certificate_reset_prompt(&self) -> Element<'_, Message> {
@@ -1483,4 +1493,9 @@ impl Sidelight {
             Task::none()
         }
     }
+}
+
+/// A page part that stops short of the scroll handle's gutter (`appearance::GUTTER`).
+fn gutter<'a>(part: Element<'a, Message>) -> Element<'a, Message> {
+    container(part).padding(iced::Padding { right: appearance::GUTTER, ..iced::Padding::ZERO }).into()
 }
