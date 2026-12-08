@@ -34,7 +34,6 @@ options_register_main_bundle = "Регистрировать только осн
 options_liquid_glass = "Принудительный Liquid Glass (26+)"
 options_ellekit = "Заменить Substrate на ElleKit"
 options_auto_refresh = "Автообновление"
-options_update = "Это обновление"
 options_mode = "Режим:"
 options_mode_desc = "Выберите режим"
 options_signing = "Подпись:"

@@ -34,7 +34,6 @@ options_register_main_bundle = "Реєструвати лише основний
 options_liquid_glass = "Примусовий Liquid Glass (26+)"
 options_ellekit = "Замінити Substrate на ElleKit"
 options_auto_refresh = "Автооновлення"
-options_update = "Це оновлення"
 options_mode = "Режим:"
 options_mode_desc = "Оберіть режим"
 options_signing = "Підпис:"

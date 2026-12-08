@@ -1,4 +1,4 @@
-# Update installs ("This is an update")
+# Update installs
 
 Sidelight can install a new build of an app by sending only the files that changed since this computer last installed
 that app on the device. The device then patches the installed copy, using the same delta format Apple's `devicectl`
@@ -8,12 +8,8 @@ the computer take as long as before.
 
 ## Using it
 
-1. Open the `.ipa` in Sidelight.
-2. In the options list, under "Advanced:", tick "This is an update".
-3. Leave "Mode:" on Install, choose the device and press Install.
-
-The first install with the box ticked sends the whole app, as before, and keeps a record of it. Each later install of
-the same app to the same device with the box ticked sends only what changed. The progress screen is the same
+Nothing to set: every install to an iPhone or iPad goes this way. The first install of an app sends the whole app, as
+before, and keeps a record of it. Each later install of the same app to the same device sends only what changed. The progress screen is the same
 ("Sending to device...", then "Installing..."); the sending part ends sooner.
 
 When an update isn't possible, Sidelight installs the whole app instead, without asking. That happens when this
@@ -21,10 +17,11 @@ computer has no record of the app on that device, when the app has been installe
 another tool), or when the device refuses the patch. In the last two cases the log says
 `Update not possible (...); installing the whole app`.
 
-The box starts unticked each time an app file is opened. It has no effect in Export mode or for installs to the Mac.
+It has no effect in Export mode or for installs to the Mac. In 1.0.0 it was a tick-box, "This is an update"; it
+became the only way once the fall-back to a full install was proven on macOS and Windows (8 December 2026).
 
-Sidelight logs only errors unless `RUST_LOG` is set. Started with `RUST_LOG=info`, it logs a line for each install
-with the box ticked, giving how many files and bytes were sent out of the app's total
+Sidelight logs only errors unless `RUST_LOG` is set. Started with `RUST_LOG=info`, it logs a line for each install,
+giving how many files and bytes were sent out of the app's total
 (`Sending 6 of 813 files, ...`).
 
 ### Command line
@@ -59,13 +56,13 @@ are left out, as in the normal install.
 
 ### Update or full install
 
-On the next install with the box ticked, `install` scans the freshly signed app, hashing every file, and loads the
+On the next install, `install` scans the freshly signed app, hashing every file, and loads the
 record. `send_changes` asks the device for the app's current `SequenceNumber` and `Path`. If they match the record,
 the installed copy is exactly what the record lists, and a delta against it is safe. If they differ, something else
 installed the app in between and the record no longer describes it, so Sidelight deletes the record and does a full
 install.
 
-This check is what makes the record trustworthy. An install made without the box, by another tool or from another
+This check is what makes the record trustworthy. An install by another tool or from another
 computer leaves any old record on this computer as it was, but it changes the device's marks, so that record is never
 used.
 
@@ -147,15 +144,14 @@ its marks at that point, the install still counts as done and the next update se
 
 ### Full installs
 
-A full install through this path (the first install with the box ticked, and every fall-back) uploads the app with
+A full install through this path (the first install of an app, and every fall-back) uploads the app with
 Sidelight's own code (`send_all`), reading each file in 8 MiB pieces. idevice's install helper, which the plain install
 uses, reads each file whole into memory, which matters for files of several gigabytes. Folders are made first, empty
 ones included.
 
 ### Auto Refresh and refresh from anywhere
 
-An app installed with "Auto Refresh" ticked keeps a record too, even with "This is an update" unticked (that first
-install is a full one). Each refresh that re-signs the app reinstalls it through the same path, so while the record
+Each refresh that re-signs the app reinstalls it through the same path, so while the record
 still matches it sends only the files the new signature changed.
 
 A refresh through Tailscale also passes a size limit (`max_send`, from `send_limit` in
@@ -168,7 +164,7 @@ Wi-Fi. See [auto-refresh.md](auto-refresh.md) and [refresh-from-anywhere.md](ref
 
 - Records belong to one computer. An install from another computer or tool in between changes the device's marks, and
   the next install is a full one.
-- Unpacking, signing and hashing take as long as before (1 min 37 s for the 7.1 GB game below). The box shortens only
+- Unpacking, signing and hashing take as long as before (1 min 37 s for the 7.1 GB game below). The update shortens only
   the transfer and the install on the device.
 - In the tests, a full install over an app already on the device needed about twice the app's size free on the
   device.
@@ -182,8 +178,11 @@ Wi-Fi. See [auto-refresh.md](auto-refresh.md) and [refresh-from-anywhere.md](ref
 - On an iPad Air (iOS 27.2.1), with a test app under its own bundle ID: files added, changed and removed at the top
   level and inside folders, and whole folders removed, each installed as a delta. Also the fall-back after another tool
   reinstalled the app, and after a damaged record.
-- Through Sidelight's window, with a small test app of 9 files: the first install with the box ticked sent all 9, the
-  second only the 4 that re-signing changes.
+- Through Sidelight's window, with a small test app of 9 files: the first install sent all 9, the second only the 4
+  that re-signing changes.
+- With updates always on (8 December 2026), a 6-file test app (`plumesign --update`) on an iPhone, on macOS and on
+  Windows: not on the phone, a full install by the fall-back; then a new build over it sent 5 of 6 files (107 KB of
+  1.16 MB). The app opened both times and kept its data.
 - A 7.1 GB game (813 files, unpacked size) on the same iPad Air over the cable, with one file added between the two
   installs:
 
@@ -201,10 +200,7 @@ an app that was already signed.
 - `crates/plume_utils/src/update.rs`: the record, the scan, the commands file, the sparse package, the streamed full
   install, the unit test.
 - `crates/plume_utils/src/device.rs`: `Device::install_app_update`.
-- `crates/plume_utils/src/options.rs`: `SignerOptions::update`.
-- `apps/plumeimpactor/src/screen/package.rs`: the tick-box (`ToggleUpdate`, label `options_update` in `locales/`).
-- `apps/plumeimpactor/src/subscriptions.rs`: `run_installation` picks the update path when the box or Auto Refresh is
-  ticked.
+- `apps/plumeimpactor/src/subscriptions.rs`: `run_installation` installs every app through the update path.
 - `apps/plumeimpactor/src/defaults.rs`: `get_update_records_path`.
 - `apps/plumeimpactor/src/refresh.rs`: refreshes that re-sign and reinstall.
 - `apps/plumesign/src/commands/sign.rs`: `--update`.

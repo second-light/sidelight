@@ -5,7 +5,7 @@ was tested. [CHANGELOG.md](../CHANGELOG.md) lists every change; [BUILDING.md](..
 
 | Document | What it covers |
 |---|---|
-| [fast-update.md](fast-update.md) | The "This is an update" option: sending only the files that changed |
+| [fast-update.md](fast-update.md) | Updates: sending only the files that changed |
 | [auto-refresh.md](auto-refresh.md) | Auto Refresh: renewing apps before they stop opening, warnings, retries |
 | [refresh-from-anywhere.md](refresh-from-anywhere.md) | Renewing apps on a phone away from home, through Tailscale |
 | [sign-in.md](sign-in.md) | The Apple ID sign-in fixes: the identity Apple accepts, two-factor codes |

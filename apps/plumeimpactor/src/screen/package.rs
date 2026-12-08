@@ -37,7 +37,6 @@ pub enum Message {
     ToggleSingleProfile(bool),
     ToggleLiquidGlass(bool),
     ToggleRefresh(bool),
-    ToggleUpdate(bool),
     ToggleElleKit(bool),
     UpdateSignerMode(SignerMode),
     UpdateInstallMode(SignerInstallMode),
@@ -240,10 +239,6 @@ impl PackageScreen {
             }
             Message::ToggleRefresh(value) => {
                 self.options.refresh = value;
-                Task::none()
-            }
-            Message::ToggleUpdate(value) => {
-                self.options.update = value;
                 Task::none()
             }
             Message::ToggleElleKit(value) => {
@@ -822,7 +817,6 @@ impl PackageScreen {
                 o.refresh,
                 Message::ToggleRefresh,
             ),
-            (t!("options_update"), o.update, Message::ToggleUpdate),
         ];
         group(look, t!("options_advanced"), ticked(look, ticks))
     }

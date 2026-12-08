@@ -372,7 +372,10 @@ pub(crate) async fn run_installation(
                         "This app is already on {} from another Apple ID (team {other}). Installing over it keeps its files, but it can't read what it kept in the keychain: some apps, games especially, then start again from nothing and can save over the earlier progress. To keep it, install with the Apple ID used before.",
                         dev.name
                     );
-                    if !crate::certificate_reset::request_confirmation("Installed with another Apple ID", &message) {
+                    if !crate::certificate_reset::request_confirmation(
+                        "Installed with another Apple ID",
+                        &message,
+                    ) {
                         return Err("Installation cancelled".to_string());
                     }
                 }
@@ -434,20 +437,16 @@ pub(crate) async fn run_installation(
                             let _ = tx.send(("Installing...".to_string(), 70 + (progress / 5)));
                         })
                     };
-                    // A refreshable app keeps a record too, so its refreshes send only what changed.
-                    if options.update || options.refresh {
-                        let records = crate::defaults::get_update_records_path();
-                        dev.install_app_update(
-                            &package_file.bundle_dir(),
-                            &records,
-                            options.update,
-                            None,
-                            progress,
-                        )
-                        .await
-                    } else {
-                        dev.install_app(&package_file.bundle_dir(), progress).await
-                    }
+                    // Sends only what changed when the app is already on the phone; otherwise the whole app.
+                    let records = crate::defaults::get_update_records_path();
+                    dev.install_app_update(
+                        &package_file.bundle_dir(),
+                        &records,
+                        true,
+                        None,
+                        progress,
+                    )
+                    .await
                     .map_err(|e| format!("Install error: {}", e))?;
 
                     if options.app.supports_pairing_file() {

@@ -81,7 +81,7 @@ pub fn get_data_path() -> PathBuf {
     dir
 }
 
-/// Where "This is an update" and refreshes keep their records of each app sent to a device.
+/// Where installs and refreshes keep their records of each app sent to a device.
 pub fn get_update_records_path() -> PathBuf {
     get_data_path().join("updates")
 }

@@ -212,11 +212,10 @@ Apple doesn't publish these numbers; they are what sideloading tools consistentl
 
 ### An install over an app already on the phone fails for lack of space
 - Cause: a full install over an installed app needs about twice the app's size free on the phone while it runs.
-- What to do: free space on the phone. When the app was last installed from this computer, ticking "This is an
-  update" sends only the files that changed and the phone builds the new copy from the installed one
-  ([fast-update.md](fast-update.md)).
+- What to do: free space on the phone. When the app was last installed from this computer, Sidelight sends only the
+  files that changed and the phone builds the new copy from the installed one ([fast-update.md](fast-update.md)).
 
-### "This is an update" sent the whole app
+### An update sent the whole app
 - Cause: expected the first time, and whenever the copy on the phone doesn't match what this computer last sent
   (installed another way or from another computer, or reinstalled). Sidelight then falls back to a full install by
   itself and remembers it for next time ([fast-update.md](fast-update.md)).

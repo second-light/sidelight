@@ -26,8 +26,6 @@ pub struct SignerOptions {
     pub app: SignerApp,
     /// Apply autorefresh
     pub refresh: bool,
-    /// Send only what changed since the last install to the device.
-    pub update: bool,
 }
 
 impl Default for SignerOptions {
@@ -45,7 +43,6 @@ impl Default for SignerOptions {
             tweaks: None,
             app: SignerApp::Default,
             refresh: false,
-            update: false,
         }
     }
 }

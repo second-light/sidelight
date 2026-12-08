@@ -1,4 +1,4 @@
-// "This is an update": send only the files that changed since this computer last installed
+// Updates: send only the files that changed since this computer last installed
 // the app on the device, as a sparse package that installd applies to the installed app
 // (Apple's own delta format, as devicectl sends it). Anything that doesn't match falls back to
 // the normal full install.

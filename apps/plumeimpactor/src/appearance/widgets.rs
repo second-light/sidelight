@@ -122,8 +122,10 @@ pub(crate) enum Align {
 }
 
 const MENU_GAP: f32 = 8.0;
+/// Closer above, so the menu covers the field's label rather than leaving a sliver of it (board 9).
+const MENU_GAP_ABOVE: f32 = 3.0;
 
-/// `anchor` as it is, and while `menu` is given, the menu 8 px under it (above it if there is no room below), its left or
+/// `anchor` as it is, and while `menu` is given, the menu 8 px under it (3 px above it if there is no room below), its left or
 /// right edge on the anchor's. A press outside the menu, or Escape, sends `on_dismiss`.
 pub(crate) fn popover<'a, M: Clone + 'a>(
     anchor: impl Into<Element<'a, M>>,
@@ -305,7 +307,7 @@ impl<M: Clone> overlay::Overlay<M, Theme, Renderer> for Menu<'_, '_, M> {
         let y = if below + size.height <= bounds.height {
             below
         } else {
-            self.anchor.y - MENU_GAP - size.height
+            self.anchor.y - MENU_GAP_ABOVE - size.height
         };
         node.move_to(Point::new(
             x.clamp(0.0, (bounds.width - size.width).max(0.0)),
