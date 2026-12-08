@@ -516,7 +516,7 @@ impl PackageScreen {
                     ..container::Style::default()
                 }
             });
-        let name_field = text_input("", &name)
+        let name_field = appearance::field_ring(look, text_input("", &name)
             .on_input(Message::UpdateCustomName)
             .size(15)
             .font(INTER_SEMIBOLD)
@@ -524,7 +524,7 @@ impl PackageScreen {
             .align_x(Center)
             .padding([9, 11])
             .width(260)
-            .style(move |_, status| style::field(look, status));
+            .style(move |_, status| style::field(look, status)));
         let ident = column![
             container(icon).padding(Padding {
                 bottom: 4.0,
@@ -999,13 +999,12 @@ fn labelled<'a>(
 }
 
 fn field(look: Look, value: String, on_input: fn(String) -> Message) -> Element<'static, Message> {
-    text_input("", &value)
+    appearance::field_ring(look, text_input("", &value)
         .on_input(on_input)
         .size(appearance::TEXT)
         .line_height(LineHeight::Absolute(16.0.into()))
         .padding([8, 11])
-        .style(move |_, status| style::field(look, status))
-        .into()
+        .style(move |_, status| style::field(look, status)))
 }
 
 /// "More options" and "Fewer options" in one place, each with its arrow: one fades out as the other comes in.

@@ -229,6 +229,26 @@ impl Sidelight {
                         _ => Task::none(),
                     })
             }
+            // The sign-in window, photographed in place of the main one: board 18 typing the password, 19 the code half in.
+            18 | 19 => {
+                use super::windows::login_window::{Message as Login, PASSWORD};
+                let open = self.open_login();
+                let Some(id) = self.login_windows.keys().copied().next() else {
+                    return Task::none();
+                };
+                let login = move |m: Login| Task::done(Message::LoginWindowMessage(id, m));
+                let fill = if board == 18 {
+                    login(Login::EmailChanged("name@example.com".into()))
+                        .chain(login(Login::PasswordChanged("made-up-pw".into())))
+                        .chain(iced::widget::operation::focus(PASSWORD))
+                } else {
+                    login(Login::RequestTwoFactor { sms: false, phones: vec![(1, "42".into())], error: None })
+                        .chain(login(Login::TwoFactorCodeChanged("4812".into())))
+                };
+                open.chain(fill)
+                    .chain(wait(1500))
+                    .chain(iced::window::screenshot(id).map(Message::PreviewShot))
+            }
             _ => Task::none(),
         }
     }

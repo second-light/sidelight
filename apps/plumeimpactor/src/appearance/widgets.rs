@@ -413,6 +413,7 @@ pub(crate) fn nudge<'a, M: 'a>(by: Vector, content: impl Into<Element<'a, M>>) -
     Element::new(Shift {
         by,
         ring: None,
+        on_focus: false,
         live: true,
         content: content.into(),
     })
@@ -423,6 +424,7 @@ pub(crate) fn standby<'a, M: 'a>(live: bool, content: impl Into<Element<'a, M>>)
     Element::new(Shift {
         by: Vector::ZERO,
         ring: None,
+        on_focus: false,
         live,
         content: content.into(),
     })
@@ -438,14 +440,37 @@ pub(crate) fn ringed<'a, M: 'a>(
     Element::new(Shift {
         by: Vector::ZERO,
         ring: on.then_some((look.ring, radius)),
+        on_focus: false,
         live: true,
         content: content.into(),
     })
 }
 
+/// A field with the 3 px ring round it while it is being typed in.
+pub(crate) fn field_ring<'a, M: 'a>(look: Look, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
+    Element::new(Shift {
+        by: Vector::ZERO,
+        ring: Some((look.ring, super::RADIUS)),
+        on_focus: true,
+        live: true,
+        content: content.into(),
+    })
+}
+
+/// Whether the text field in `tree` is being typed in.
+fn typing(tree: &Tree) -> bool {
+    type Input = iced::widget::text_input::State<<Renderer as iced::advanced::text::Renderer>::Paragraph>;
+    match &tree.state {
+        widget::tree::State::Some(state) => state.downcast_ref::<Input>().is_some_and(Input::is_focused),
+        widget::tree::State::None => false,
+    }
+}
+
 struct Shift<'a, M> {
     by: Vector,
     ring: Option<(Color, f32)>,
+    /// The ring only while the text field inside is being typed in.
+    on_focus: bool,
     live: bool,
     content: Element<'a, M>,
 }
@@ -545,7 +570,7 @@ impl<M> Widget<M, Theme, Renderer> for Shift<'_, M> {
         viewport: &Rectangle,
     ) {
         use iced::advanced::Renderer as _;
-        if let Some((color, radius)) = self.ring {
+        if let Some((color, radius)) = self.ring.filter(|_| !self.on_focus || typing(&tree.children[0])) {
             renderer.fill_quad(
                 renderer::Quad {
                     bounds: layout.bounds().expand(3.0),

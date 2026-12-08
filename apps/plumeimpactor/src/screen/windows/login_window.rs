@@ -1,13 +1,22 @@
 use iced::futures::SinkExt;
-use iced::widget::{button, column, container, row, text, text_input};
-use iced::{Alignment, Element, Fill, Task, window};
+use iced::Alignment::Center;
+use iced::widget::{Space, button, column, container, image, operation, row, stack, text, text_input};
+use iced::{Color, Element, Fill, Padding, Task, window};
 use plume_core::auth::{TwoFactorAction, TwoFactorMethod, TwoFactorRequest};
 use plume_core::{AnisetteConfiguration, auth::Account};
 use plume_store::{AccountStore, GsaAccount};
 use rust_i18n::t;
 use std::sync::mpsc as std_mpsc;
 
-use crate::appearance;
+use crate::appearance::{self, INTER_MEDIUM, INTER_SEMIBOLD, LINE, Look, balance, style};
+
+/// The fields' ids, to put the typing in them.
+pub const EMAIL: &str = "login-email";
+pub const PASSWORD: &str = "login-password";
+const CODE: &str = "login-code";
+const DIGITS: usize = 6;
+/// The heading's words fit this width: the window less its sides and the heading's own.
+const HEAD_W: f32 = 400.0 - 2.0 * 24.0 - 2.0 * 12.0;
 
 #[derive(Debug, Clone)]
 pub enum Message {
@@ -44,12 +53,11 @@ pub struct LoginWindow {
 
 impl LoginWindow {
     pub fn new() -> (Self, Task<Message>) {
+        // As the main window (on the Mac the page runs under the 28-point title bar), but closing it closes it.
         let (id, task) = window::open(window::Settings {
-            size: iced::Size::new(400.0, 360.0),
-            position: window::Position::Centered,
-            resizable: false,
-            decorations: true,
-            ..Default::default()
+            size: iced::Size::new(400.0, if cfg!(target_os = "macos") { 388.0 } else { 360.0 }),
+            exit_on_close_request: true,
+            ..crate::defaults::default_window_settings()
         });
 
         (
@@ -66,7 +74,7 @@ impl LoginWindow {
                 trusted_phones: Vec::new(),
                 two_factor_tx: None,
             },
-            task.discard(),
+            task.discard().chain(operation::focus(EMAIL)),
         )
     }
 
@@ -111,7 +119,7 @@ impl LoginWindow {
                 self.two_factor_code.clear();
                 self.login_error = None;
                 self.two_factor_error = error;
-                Task::none()
+                operation::focus(CODE)
             }
             Message::LoginCancel => {
                 if let Some(id) = self.window_id {
@@ -150,14 +158,13 @@ impl LoginWindow {
                 Task::none()
             }
             Message::TwoFactorCodeChanged(code) => {
-                self.two_factor_code = code;
+                self.two_factor_code = otp_digits(&code);
                 self.two_factor_error = None;
                 Task::none()
             }
             Message::TwoFactorSubmit => {
-                let code = self.two_factor_code.trim().to_string();
-                if code.is_empty() {
-                    self.two_factor_error = Some("Code required".to_string());
+                let code = self.two_factor_code.clone();
+                if code.len() != DIGITS || self.is_logging_in {
                     return Task::none();
                 }
 
@@ -188,142 +195,234 @@ impl LoginWindow {
         }
     }
 
-    pub fn view(&self) -> Element<'_, Message> {
-        if self.show_two_factor {
-            self.view_two_factor()
+    pub fn view(&self, look: Look) -> Element<'_, Message> {
+        let (body, actions) = if self.show_two_factor {
+            self.view_two_factor(look)
         } else {
-            self.view_login()
-        }
-    }
-
-    fn view_login(&self) -> Element<'_, Message> {
-        let email_input = text_input("claration@riseup.net", &self.email)
-            .on_input(Message::EmailChanged)
-            .padding(8)
-            .width(Fill);
-
-        let mut password_input = text_input("password", &self.password)
-            .on_input(Message::PasswordChanged)
-            .secure(true)
-            .padding(8)
-            .width(Fill);
-        if !self.is_logging_in {
-            password_input = password_input.on_submit(Message::LoginSubmit);
-        }
-
-        let mut content = column![
-            text(t!("login_only_set_to_fruit")).size(14),
-            text(t!("login_email")).size(14),
-            email_input,
-            text(t!("login_password")).size(14),
-            password_input,
-        ]
-        .spacing(appearance::THEME_PADDING)
-        .align_x(Alignment::Start);
-
-        if let Some(error) = &self.login_error {
-            content = content.push(text(error).style(|_theme| text::Style {
-                color: Some(iced::Color::from_rgb(1.0, 0.3, 0.3)),
-            }));
-        }
-
-        let buttons = row![
-            container(text("")).width(Fill),
-            button(text(t!("cancel")))
-                .on_press(Message::LoginCancel)
-                .style(appearance::s_button),
-            button(text(if self.is_logging_in {
-                t!("login_loading")
-            } else {
-                t!("next")
-            }))
-            .on_press_maybe(if self.is_logging_in {
-                None
-            } else {
-                Some(Message::LoginSubmit)
+            self.view_login(look)
+        };
+        let page = column![body, Space::new().height(Fill), actions].spacing(12);
+        container(page)
+            .padding(Padding {
+                top: appearance::PAGE_TOP + 8.0,
+                bottom: 16.0,
+                ..Padding::new(24.0)
             })
-            .style(appearance::p_button),
-        ]
-        .spacing(appearance::THEME_PADDING);
-
-        content = content.push(container(text("")).width(Fill));
-        content = content.push(buttons);
-
-        container(content).padding(appearance::THEME_PADDING).into()
+            .width(Fill)
+            .height(Fill)
+            .style(move |_| container::Style {
+                text_color: Some(look.text),
+                background: Some(look.bg.into()),
+                ..container::Style::default()
+            })
+            .into()
     }
 
-    fn view_two_factor(&self) -> Element<'_, Message> {
-        let mut code_input = text_input("Verification Code", &self.two_factor_code)
-            .on_input(Message::TwoFactorCodeChanged)
-            .padding(8)
-            .width(Fill);
-        if !self.is_logging_in {
-            code_input = code_input.on_submit(Message::TwoFactorSubmit);
-        }
+    /// Sidelight's icon, the step's heading and its words, centred.
+    fn head<'a>(look: Look, title: String, intro: String) -> Element<'a, Message> {
+        static ICON: std::sync::LazyLock<image::Handle> = std::sync::LazyLock::new(|| {
+            image::Handle::from_bytes(
+                include_bytes!(
+                    "../../../../../package/linux/icons/hicolor/128x128/apps/io.github.second-light.Sidelight.png"
+                )
+                .as_slice(),
+            )
+        });
+        let intro = balance(&intro, HEAD_W, appearance::TEXT, appearance::INTER);
+        container(
+            column![
+                container(image(ICON.clone()).width(52).height(52)).padding(Padding { bottom: 8.0, ..Padding::ZERO }),
+                text(title).size(appearance::TEXT_TITLE).font(INTER_SEMIBOLD).line_height(LINE),
+                text(intro)
+                    .size(appearance::TEXT)
+                    .line_height(1.45)
+                    .color(look.dim)
+                    .align_x(Center),
+            ]
+            .spacing(4)
+            .align_x(Center),
+        )
+        .padding(Padding {
+            top: 4.0,
+            bottom: 6.0,
+            ..Padding::new(12.0)
+        })
+        .center_x(Fill)
+        .into()
+    }
 
+    /// Cancel and the step's own button, at the window's foot on the right.
+    fn actions<'a>(look: Look, go: String, on_go: Option<Message>, on_cancel: Message) -> Element<'a, Message> {
+        let choice = |label: String, primary: bool| {
+            button(container(text(label).font(INTER_SEMIBOLD)).center_y(Fill))
+                .height(appearance::MAIN_H_POPUP)
+                .padding([0, 16])
+                .style(move |_, status| {
+                    if primary {
+                        style::primary(look, status)
+                    } else {
+                        style::secondary(look, status)
+                    }
+                })
+        };
+        row![
+            Space::new().width(Fill),
+            choice(t!("cancel").into(), false).on_press(on_cancel),
+            choice(go, true).on_press_maybe(on_go),
+        ]
+        .spacing(8)
+        .into()
+    }
+
+    fn error<'a>(look: Look, error: &Option<String>) -> Option<Element<'a, Message>> {
+        error.as_ref().map(|e| {
+            text(e.clone())
+                .size(appearance::TEXT_HELP)
+                .line_height(1.35)
+                .color(look.red)
+                .width(Fill)
+                .align_x(Center)
+                .into()
+        })
+    }
+
+    fn view_login(&self, look: Look) -> (Element<'_, Message>, Element<'_, Message>) {
+        let field = |label: String, id: &'static str, hint: &str, value: &str, on_input: fn(String) -> Message| {
+            let mut input = text_input(hint, value)
+                .id(id)
+                .secure(id == PASSWORD)
+                .on_input(on_input)
+                .size(appearance::TEXT)
+                .line_height(text::LineHeight::Absolute(16.0.into()))
+                .padding([8, 11])
+                .style(move |_, status| style::field(look, status));
+            if !self.is_logging_in {
+                input = input.on_submit(Message::LoginSubmit);
+            }
+            column![
+                text(label)
+                    .size(appearance::TEXT_HELP)
+                    .font(INTER_MEDIUM)
+                    .line_height(LINE)
+                    .color(look.dim),
+                appearance::field_ring(look, input),
+            ]
+            .spacing(4)
+        };
+        let mut body = column![
+            Self::head(look, t!("login_heading").into(), t!("login_only_set_to_fruit").into()),
+            field(t!("login_email").into(), EMAIL, "name@example.com", &self.email, Message::EmailChanged),
+            field(t!("login_password").into(), PASSWORD, "", &self.password, Message::PasswordChanged),
+        ]
+        .spacing(12);
+        if let Some(error) = Self::error(look, &self.login_error) {
+            body = body.push(error);
+        }
+        let go = if self.is_logging_in { t!("login_loading") } else { t!("next") };
+        (
+            body.into(),
+            Self::actions(look, go.into(), (!self.is_logging_in).then_some(Message::LoginSubmit), Message::LoginCancel),
+        )
+    }
+
+    fn view_two_factor(&self, look: Look) -> (Element<'_, Message>, Element<'_, Message>) {
         let description = if self.two_factor_is_sms {
             t!("login_two_fa_sms_desc")
         } else {
             t!("login_two_fa_desc")
         };
-
-        let mut content = column![
-            text(t!("login_two_fa")).size(20),
-            text(description).size(14),
-            code_input,
+        let mut body = column![
+            Self::head(look, t!("login_two_fa").into(), description.into()),
+            container(self.code(look)).padding(Padding { top: 14.0, bottom: 6.0, ..Padding::ZERO }),
         ]
-        .spacing(appearance::THEME_PADDING)
-        .padding(appearance::THEME_PADDING)
-        .align_x(Alignment::Start);
-
-        if let Some(error) = &self.two_factor_error {
-            content = content.push(text(error).style(|_theme| text::Style {
-                color: Some(iced::Color::from_rgb(1.0, 0.3, 0.3)),
-            }));
+        .spacing(12);
+        if let Some(error) = Self::error(look, &self.two_factor_error) {
+            body = body.push(error);
         }
 
         if !self.trusted_phones.is_empty() {
-            content = content.push(text(t!("login_no_code")).size(13));
+            let mut phones = row![
+                text(t!("login_no_code"))
+                    .size(appearance::TEXT_HELP)
+                    .line_height(1.35)
+                    .color(look.dim)
+            ]
+            .spacing(10)
+            .align_y(Center);
             for (id, last_two) in &self.trusted_phones {
                 let label = if last_two.is_empty() {
                     t!("login_send_sms").to_string()
                 } else {
                     format!("{} \u{2022}\u{2022}{}", t!("login_send_sms"), last_two)
                 };
-                let sms_button = button(text(label).size(13))
-                    .on_press_maybe(if self.is_logging_in {
-                        None
-                    } else {
-                        Some(Message::SendCodeViaSms(*id))
-                    })
-                    .style(appearance::s_button)
-                    .padding(6);
-                content = content.push(sms_button);
+                phones = phones.push(
+                    button(container(text(label).size(12.5)).center_y(Fill))
+                        .height(appearance::SMALL_H)
+                        .padding([0, 12])
+                        .style(move |_, status| style::small(look, status))
+                        .on_press_maybe((!self.is_logging_in).then_some(Message::SendCodeViaSms(*id))),
+                );
             }
+            body = body.push(container(phones).center_x(Fill));
         }
 
-        let buttons = row![
-            button(text(t!("cancel")))
-                .on_press(Message::TwoFactorCancel)
-                .style(appearance::s_button)
-                .padding(8),
-            button(text(if self.is_logging_in {
-                t!("login_verifying")
-            } else {
-                t!("login_verify")
-            }))
-            .on_press_maybe(if self.is_logging_in {
-                None
-            } else {
-                Some(Message::TwoFactorSubmit)
-            })
-            .style(appearance::p_button)
-            .padding(8),
-        ]
-        .spacing(appearance::THEME_PADDING);
+        let go = if self.is_logging_in { t!("login_verifying") } else { t!("login_verify") };
+        let ready = self.two_factor_code.len() == DIGITS && !self.is_logging_in;
+        (
+            body.into(),
+            Self::actions(look, go.into(), ready.then_some(Message::TwoFactorSubmit), Message::TwoFactorCancel),
+        )
+    }
 
-        content = content.push(buttons);
-        container(content).padding(20).into()
+    /// The code: six digits, each over its own short line, a dash after the third, no box. The line under the next
+    /// one to fill in is the accent, with the caret over it. A field with every colour see-through lies over them,
+    /// so typing, pasting and deleting work as in any field.
+    fn code(&self, look: Look) -> Element<'_, Message> {
+        const SLOT: f32 = 30.0;
+        const HIGH: f32 = 38.0;
+        let digits: Vec<char> = self.two_factor_code.chars().collect();
+        let next = digits.len();
+        let bar = |w: f32, h: f32, color: Color| {
+            container(Space::new().width(w).height(h)).style(move |_| container::Style {
+                background: Some(color.into()),
+                border: iced::Border { radius: 1.0.into(), ..Default::default() },
+                ..container::Style::default()
+            })
+        };
+        let mut slots = row![].spacing(10).align_y(iced::alignment::Vertical::Bottom);
+        for i in 0..DIGITS {
+            if i == 3 {
+                slots = slots.push(container(bar(12.0, 2.0, look.dim)).padding(Padding {
+                    bottom: 20.0,
+                    ..Padding::from([0, 2])
+                }));
+            }
+            let on = i == next;
+            let mark: Element<'_, Message> = match digits.get(i) {
+                Some(d) => text(d.to_string())
+                    .size(SLOT)
+                    .font(INTER_SEMIBOLD)
+                    .line_height(1.0)
+                    .into(),
+                None if on => bar(2.0, 28.0, look.accent).into(),
+                None => Space::new().into(),
+            };
+            slots = slots.push(column![
+                container(mark)
+                    .width(SLOT)
+                    .height(HIGH)
+                    .padding(Padding { bottom: 7.0, ..Padding::ZERO })
+                    .align_x(Center)
+                    .align_bottom(HIGH),
+                bar(SLOT, 2.0, if on { look.accent } else { look.dash }),
+            ]);
+        }
+        let input = code_field(&self.two_factor_code, !self.is_logging_in);
+        // Six slots and the dash, with the gaps between them.
+        let wide = DIGITS as f32 * SLOT + 16.0 + DIGITS as f32 * 10.0;
+        container(stack![slots, container(input).width(wide).center_y(HIGH + 2.0)])
+            .center_x(Fill)
+            .into()
     }
 
     fn perform_login(
@@ -386,5 +485,138 @@ impl LoginWindow {
                 }
             },
         )
+    }
+}
+
+/// The see-through field over the code's slots; Return verifies once six digits are in, while `ready`.
+fn code_field<'a, R: iced::advanced::text::Renderer>(
+    code: &str,
+    ready: bool,
+) -> text_input::TextInput<'a, Message, iced::Theme, R> {
+    let field = text_input("", code)
+        .id(CODE)
+        .on_input(Message::TwoFactorCodeChanged)
+        .size(30)
+        .padding(0)
+        .style(|_, _| text_input::Style {
+            background: Color::TRANSPARENT.into(),
+            border: iced::Border::default(),
+            icon: Color::TRANSPARENT,
+            placeholder: Color::TRANSPARENT,
+            value: Color::TRANSPARENT,
+            selection: Color::TRANSPARENT,
+        });
+    if ready && code.len() == DIGITS {
+        field.on_submit(Message::TwoFactorSubmit)
+    } else {
+        field
+    }
+}
+
+/// What the code step keeps of what is typed or pasted: digits only, at most six.
+pub fn otp_digits(input: &str) -> String {
+    input.chars().filter(char::is_ascii_digit).take(DIGITS).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LoginWindow, Message, code_field, otp_digits};
+    use iced::advanced::widget::Tree;
+    use iced::advanced::{Clipboard, Layout, Shell, clipboard, layout, mouse};
+    use iced::keyboard::{self, Key, Location, Modifiers, key};
+    use iced::{Event, Point, Rectangle, Size};
+
+    struct Pasted;
+    impl Clipboard for Pasted {
+        fn read(&self, _: clipboard::Kind) -> Option<String> {
+            Some("123 456".into())
+        }
+        fn write(&mut self, _: clipboard::Kind, _: String) {}
+    }
+
+    fn press(key: Key, modifiers: Modifiers, text: Option<&str>) -> Event {
+        Event::Keyboard(keyboard::Event::KeyPressed {
+            modified_key: key.clone(),
+            key,
+            physical_key: key::Physical::Unidentified(key::NativeCode::Unidentified),
+            location: Location::Standard,
+            modifiers,
+            text: text.map(Into::into),
+            repeat: false,
+        })
+    }
+
+    /// The code step's own field, sent `events` as a window would, each change handed to the sign-in window.
+    fn typed(events: &[Event]) -> String {
+        let (mut window, _) = LoginWindow::new();
+        let mut tree: Option<Tree> = None;
+        let bounds = Size::new(256.0, 40.0);
+        for event in events {
+            let mut field: iced::Element<'_, Message, iced::Theme, ()> =
+                code_field(&window.two_factor_code, true).into();
+            let tree = tree.get_or_insert_with(|| Tree::new(&field));
+            tree.diff(&field);
+            let node = field
+                .as_widget_mut()
+                .layout(tree, &(), &layout::Limits::new(Size::ZERO, bounds));
+            let mut messages = Vec::new();
+            field.as_widget_mut().update(
+                tree,
+                event,
+                Layout::new(&node),
+                mouse::Cursor::Available(Point::new(10.0, 10.0)),
+                &(),
+                &mut Pasted,
+                &mut Shell::new(&mut messages),
+                &Rectangle::with_size(bounds),
+            );
+            drop(field);
+            for message in messages {
+                let _ = window.update(message);
+            }
+        }
+        window.two_factor_code
+    }
+
+    #[test]
+    fn code_field_types_pastes_and_deletes() {
+        let click = Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left));
+        let key = |c: &str| press(Key::Character(c.into()), Modifiers::default(), Some(c));
+        let back = press(Key::Named(key::Named::Backspace), Modifiers::default(), None);
+        // As a window sends it: Command held, V, then Command let go.
+        let held = |m: Modifiers| Event::Keyboard(keyboard::Event::ModifiersChanged(m));
+        let paste = [
+            click.clone(),
+            held(Modifiers::COMMAND),
+            press(Key::Character("v".into()), Modifiers::COMMAND, None),
+            held(Modifiers::default()),
+        ];
+        let typing = [click, key("4"), key("8"), key("a"), key("1"), key("2")];
+        assert_eq!(typed(&typing), "4812");
+        assert_eq!(typed(&[&typing[..], &[back.clone()]].concat()), "481");
+        assert_eq!(typed(&paste), "123456");
+        assert_eq!(typed(&[&paste[..], &[back.clone()]].concat()), "12345");
+        assert_eq!(typed(&[&paste[..], &[back, key("6"), key("7")]].concat()), "123456");
+    }
+
+    #[test]
+    fn otp_digits_keeps_six_digits() {
+        assert_eq!(otp_digits("123456"), "123456");
+    }
+
+    #[test]
+    fn otp_digits_drops_spaces_and_dashes() {
+        assert_eq!(otp_digits("123 456"), "123456");
+        assert_eq!(otp_digits("123-456"), "123456");
+    }
+
+    #[test]
+    fn otp_digits_caps_at_six() {
+        assert_eq!(otp_digits("1234567"), "123456");
+    }
+
+    #[test]
+    fn otp_digits_drops_letters() {
+        assert_eq!(otp_digits("12a3"), "123");
     }
 }

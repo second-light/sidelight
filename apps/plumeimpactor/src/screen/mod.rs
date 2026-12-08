@@ -305,7 +305,10 @@ impl Sidelight {
             .chain(wait(
                 std::env::var("SIDELIGHT_PREVIEW_WAIT").ok().and_then(|ms| ms.parse().ok()).unwrap_or(1500),
             ))
-            .chain(window::screenshot(window).map(Message::PreviewShot))
+            .chain(match board {
+                Some(18 | 19) => Task::none(),
+                _ => window::screenshot(window).map(Message::PreviewShot),
+            })
     }
 
     /// The Apple ID sign-in window.
@@ -1253,7 +1256,7 @@ impl Sidelight {
     pub fn view(&self, window_id: window::Id) -> Element<'_, Message> {
         if let Some(login_window) = self.login_windows.get(&window_id) {
             return login_window
-                .view()
+                .view(self.look())
                 .map(move |msg| Message::LoginWindowMessage(window_id, msg));
         }
 

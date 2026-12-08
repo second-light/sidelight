@@ -8,7 +8,7 @@ pub(crate) mod style;
 mod symbols;
 mod widgets;
 
-pub(crate) use button::{p_button, s_button};
+pub(crate) use button::s_button;
 #[allow(unused)]
 pub(crate) use fonts::{
     HACK, INTER, INTER_MEDIUM, INTER_SEMIBOLD, CHEVRON_BACK, DOWNLOAD, FILE, GEAR, MINUS, PLUS, SHARE, STAR, WRENCH, icon, icon_text,
@@ -19,7 +19,7 @@ pub(crate) use look::Look;
 #[allow(unused)]
 pub(crate) use symbols::{Symbol, symbol, symbol_stroke};
 #[allow(unused)]
-pub(crate) use widgets::{Align, dot, nudge, popover, popover_near, radio, ringed, shift, standby, switch, tick};
+pub(crate) use widgets::{Align, dot, field_ring, nudge, popover, popover_near, radio, ringed, shift, standby, switch, tick};
 
 // The new look's measures (REDESIGN.md, "The look, written down").
 pub(crate) const MARGIN: f32 = 16.0;
@@ -48,7 +48,6 @@ pub(crate) const LINE: f32 = 1.21;
 
 pub(crate) const THEME_CORNER_RADIUS: f32 = 4.0;
 pub(crate) const THEME_FONT_SIZE: f32 = 12.0;
-pub(crate) const THEME_PADDING: f32 = 9.0;
 pub(crate) const THEME_ICON_SIZE: f32 = 12.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

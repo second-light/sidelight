@@ -239,12 +239,12 @@ impl RemoteSection {
         let stored = store.get_refresh_device(udid).and_then(|d| d.remote.typed_name.clone());
         let draft = self.drafts.get(udid).cloned().or(stored).unwrap_or_default();
         let id = udid.to_string();
-        let input = text_input(&t!("remote_name_placeholder"), &draft)
+        let input = appearance::field_ring(look, text_input(&t!("remote_name_placeholder"), &draft)
             .on_input(move |typed| Message::EditName(id.clone(), typed))
             .on_submit(Message::TypedName(udid.to_string(), draft.clone()))
             .size(appearance::TEXT_HELP)
             .padding([6, 9])
-            .style(move |_, s| style::field(look, s));
+            .style(move |_, s| style::field(look, s)));
         let save = Some(Message::TypedName(udid.to_string(), draft));
         let mut boxes = column![
             row![input, parts::small(look, t!("remote_name_save").into(), None, save)]
