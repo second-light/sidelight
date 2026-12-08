@@ -15,7 +15,7 @@ use std::collections::VecDeque;
 
 use iced::Length::Fill;
 use iced::widget::operation::{focus_next,focus_previous};
-use iced::widget::{button, column, container, row, stack, text};
+use iced::widget::{column, container, row, stack, text};
 use iced::event::{self, Event, Status};
 use iced::keyboard::{self, Key, key};
 use iced::window;
@@ -1306,19 +1306,6 @@ impl Sidelight {
             return container(text("")).into();
         };
         let look = self.look();
-        let choice = |label: String, go: Message, primary: bool| {
-            button(container(text(label).font(INTER_SEMIBOLD)).center_y(Fill))
-                .height(appearance::MAIN_H_POPUP)
-                .padding([0, 16])
-                .style(move |_, status| {
-                    if primary {
-                        style::primary(look, status)
-                    } else {
-                        style::secondary(look, status)
-                    }
-                })
-                .on_press(go)
-        };
         let dialog = container(
             column![
                 row![
@@ -1339,12 +1326,11 @@ impl Sidelight {
                     left: 25.0,
                     right: 0.0,
                 }),
-                row![
-                    iced::widget::Space::new().width(Fill),
-                    choice(rust_i18n::t!("cancel").into(), Message::CancelCertificateReset, false),
-                    choice(rust_i18n::t!("continue").into(), Message::ConfirmCertificateReset, true),
-                ]
-                .spacing(8),
+                parts::choices(
+                    look,
+                    (rust_i18n::t!("cancel").into(), Message::CancelCertificateReset),
+                    (rust_i18n::t!("continue").into(), Some(Message::ConfirmCertificateReset)),
+                ),
             ]
             .width(Fill),
         )

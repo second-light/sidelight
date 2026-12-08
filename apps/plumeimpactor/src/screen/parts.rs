@@ -9,6 +9,33 @@ use crate::appearance::{
     self, Align, INTER_MEDIUM, INTER_SEMIBOLD, LINE, Look, RADIUS, Symbol, popover, ringed, style, symbol,
 };
 
+/// Cancel and the main button below a question or sign-in: two halves of the full width, at the main buttons' height.
+pub(super) fn choices<'a, M: Clone + 'a>(
+    look: Look,
+    cancel: (String, M),
+    go: (String, Option<M>),
+) -> Element<'a, M> {
+    let choice = |label: String, primary: bool| {
+        button(text(label).font(INTER_SEMIBOLD).center())
+            .width(Fill)
+            .height(appearance::MAIN_H)
+            .padding(0)
+            .style(move |_, status| {
+                if primary {
+                    style::primary(look, status)
+                } else {
+                    style::secondary(look, status)
+                }
+            })
+    };
+    row![
+        choice(cancel.0, false).on_press(cancel.1),
+        choice(go.0, true).on_press_maybe(go.1),
+    ]
+    .spacing(10)
+    .into()
+}
+
 pub(super) fn words<'a>(content: impl Into<String>, size: f32, color: Color) -> text::Text<'a> {
     text(content.into())
         .size(size)

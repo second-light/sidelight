@@ -251,27 +251,9 @@ impl LoginWindow {
         .into()
     }
 
-    /// Cancel and the step's own button, at the window's foot on the right.
+    /// Cancel and the step's own button across the window's foot.
     fn actions<'a>(look: Look, go: String, on_go: Option<Message>, on_cancel: Message) -> Element<'a, Message> {
-        let choice = |label: String, primary: bool| {
-            button(container(text(label).font(INTER_SEMIBOLD)).center_y(Fill))
-                .height(appearance::MAIN_H_POPUP)
-                .padding([0, 16])
-                .style(move |_, status| {
-                    if primary {
-                        style::primary(look, status)
-                    } else {
-                        style::secondary(look, status)
-                    }
-                })
-        };
-        row![
-            Space::new().width(Fill),
-            choice(t!("cancel").into(), false).on_press(on_cancel),
-            choice(go, true).on_press_maybe(on_go),
-        ]
-        .spacing(8)
-        .into()
+        crate::screen::parts::choices(look, (t!("cancel").into(), on_cancel), (go, on_go))
     }
 
     fn error<'a>(look: Look, error: &Option<String>) -> Option<Element<'a, Message>> {

@@ -34,7 +34,6 @@ pub(crate) const RADIUS_GROUP: f32 = 12.0;
 pub(crate) const RADIUS_DROP: f32 = 16.0;
 pub(crate) const RADIUS_SMALL: f32 = 8.0;
 pub(crate) const MAIN_H: f32 = 38.0;
-pub(crate) const MAIN_H_POPUP: f32 = 32.0;
 pub(crate) const SMALL_H: f32 = 28.0;
 pub(crate) const SQUARE: f32 = 34.0;
 pub(crate) const FIELD_H: f32 = 32.0;
