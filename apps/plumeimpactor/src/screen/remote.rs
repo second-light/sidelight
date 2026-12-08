@@ -4,21 +4,23 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use chrono::{DateTime, Local, Utc};
-use iced::widget::{Space, button, checkbox, column, container, image, row, rule, text, text_input, toggler};
-use iced::{Alignment, Element, Fill, Task, Theme};
+use iced::widget::{Space, button, column, container, image, row, text, text_input};
+use iced::{Alignment, Color, Element, Fill, Padding, Task, Theme};
 use plume_store::{AccountStore, RefreshDevice};
 use rust_i18n::t;
 
+use super::parts;
 use super::settings::Message;
-use crate::appearance;
+use crate::appearance::{self, INTER_MEDIUM, Look, Symbol, style, switch, tick};
 use crate::remote::tailnet::{BackendState, Peer, TailnetStatus};
 use crate::remote::{PhoneState, Snapshot};
 
-/// The QR code in the theme's colours: its background on its text colour.
-const QR_DARK: [u8; 4] = [0x28, 0x20, 0x21, 0xff];
-const QR_LIGHT: [u8; 4] = [0xf2, 0xd5, 0xcf, 0xff];
-/// Pixels a module; shown at half that, so it stays sharp on Retina screens.
-const QR_SCALE: u32 = 8;
+/// The QR code: dark modules on its paper (see-through, so the box's paper shows), in a 92-point box with a line round
+/// it; drawn at whole pixels a module on Retina screens, as large as fits inside the line.
+const QR_INK: [u8; 4] = [0x0f, 0x17, 0x26, 0xff];
+const QR_BOX: f32 = 92.0;
+const QR_PAPER_DARK: Color = Color::from_rgb8(0xe9, 0xee, 0xf7);
+const QR_PAPER_LIGHT: Color = Color::WHITE;
 
 /// The section's state between polls.
 #[derive(Debug, Default)]
@@ -49,7 +51,9 @@ impl RemoteSection {
         let url = snapshot.status.as_ref().ok().and_then(|s| s.auth_url.clone());
         if url.as_ref() != self.qr.as_ref().map(|(u, ..)| u) {
             self.qr = url.and_then(|u| {
-                qr_pixels(&u, QR_SCALE, QR_DARK, QR_LIGHT)
+                let (modules, _) = qr_pixels(&u, 1, QR_INK, [0; 4])?;
+                let scale = ((QR_BOX as u32 - 2) * 2 / modules).max(1);
+                qr_pixels(&u, scale, QR_INK, [0; 4])
                     .map(|(side, px)| (u, image::Handle::from_rgba(side, side, px), side))
             });
         }
@@ -78,137 +82,156 @@ impl RemoteSection {
         self.drafts.remove(udid);
     }
 
-    /// Laid out like the install page: the switch across the top, then two columns, Tailscale on
-    /// the left and the devices on the right, each under a small heading.
-    pub fn view<'a>(&'a self, store: &'a AccountStore) -> Element<'a, Message> {
+    /// Boards 15 and 16: the switch in the heading, a line of help, then two columns, Tailscale on the left and the
+    /// devices on the right, and the reminders tick box.
+    pub fn view<'a>(&'a self, look: Look, store: &'a AccountStore) -> Element<'a, Message> {
         let on = store.remote_refresh();
-        let head = column![
-            row![text(t!("remote_title")).width(Fill), toggler(on).on_toggle(Message::ToggleRemote)]
-                .align_y(Alignment::Center),
-            dim(t!("remote_help")),
-        ]
-        .spacing(LINE * 2.0);
-        let mut section = column![rule::horizontal(1), head].spacing(GROUP);
-        if !on {
-            return section.into();
+        let help = container(parts::note(look, t!("remote_help"))).padding(Padding {
+            top: 10.0,
+            right: 12.0,
+            bottom: 10.0,
+            left: 12.0,
+        });
+        let mut body = column![help];
+        if on {
+            let now = Utc::now();
+            let status = self.status();
+            let ok = status.and_then(|s| s.as_ref().ok());
+            let line = tailscale_line(status);
+            let column_of = |title: std::borrow::Cow<'_, str>, inside: Element<'a, Message>| {
+                column![parts::words(title, appearance::TEXT_HELP, look.dim).font(INTER_MEDIUM), inside]
+                    .spacing(10)
+                    .width(Fill)
+            };
+            let columns = row![
+                column_of(t!("remote_tailscale"), self.view_tailscale(look, &line, ok, now)),
+                column_of(t!("remote_devices"), self.view_devices(look, store, &line, ok, now)),
+            ]
+            .spacing(16);
+            body = body.push(container(columns).padding(Padding {
+                top: 4.0,
+                right: 12.0,
+                bottom: 12.0,
+                left: 12.0,
+            }));
+            if cfg!(target_os = "macos") {
+                let remind = store.remind_on_phone();
+                let tick = button(
+                    row![tick(look, remind), parts::words(t!("remote_remind"), appearance::TEXT, look.text)]
+                        .spacing(9)
+                        .height(Fill)
+                        .align_y(Alignment::Center),
+                )
+                .width(Fill)
+                .height(30)
+                .padding([0, 12])
+                .style(move |_, status| style::bare(look, status))
+                .on_press(Message::ToggleRemindOnPhone(!remind));
+                body = body.push(parts::line(look)).push(tick);
+            }
         }
-
-        let now = Utc::now();
-        let status = self.status();
-        let ok = status.and_then(|s| s.as_ref().ok());
-        let line = tailscale_line(status);
-        let tailscale = column![heading(t!("remote_tailscale")), self.view_tailscale(&line, ok, now)]
-            .spacing(HEADING)
-            .width(Fill);
-        let devices = column![heading(t!("remote_devices")), self.view_devices(store, &line, ok, now)]
-            .spacing(HEADING)
-            .width(Fill);
-        section = section.push(row![tailscale, devices].spacing(GROUP + appearance::THEME_PADDING));
-
-        if cfg!(target_os = "macos") {
-            section = section.push(
-                checkbox(store.remind_on_phone())
-                    .label(t!("remote_remind"))
-                    .on_toggle(Message::ToggleRemindOnPhone),
-            );
-        }
-        section.padding(iced::Padding { bottom: appearance::THEME_PADDING, ..Default::default() }).into()
+        parts::headed(look, t!("remote_title"), Some(switch(look, on, Message::ToggleRemote)), true, body)
     }
 
-    fn view_tailscale(&self, line: &TailscaleLine, status: Option<&TailnetStatus>, now: DateTime<Utc>) -> Element<'_, Message> {
+    fn view_tailscale(
+        &self,
+        look: Look,
+        line: &TailscaleLine,
+        status: Option<&TailnetStatus>,
+        now: DateTime<Utc>,
+    ) -> Element<'_, Message> {
         match line {
             TailscaleLine::Qr(_) => {
-                let mut words = column![].spacing(LINE * 2.0);
+                let mut items = column![].spacing(10);
                 if let Some((_, handle, side)) = &self.qr {
                     let shown = *side as f32 / 2.0;
-                    words = words.push(
-                        image(handle.clone()).width(shown).height(shown).filter_method(image::FilterMethod::Nearest),
-                    );
+                    let code = image(handle.clone()).width(shown).height(shown).filter_method(image::FilterMethod::Nearest);
+                    let paper = if look.dark { QR_PAPER_DARK } else { QR_PAPER_LIGHT };
+                    items = items.push(container(code).center(QR_BOX).style(
+                        move |_| container::Style {
+                            background: Some(paper.into()),
+                            border: iced::Border { color: look.line, width: 1.0, radius: 8.0.into() },
+                            ..container::Style::default()
+                        },
+                    ));
                 }
-                words = words.push(column![text(t!("remote_scan")), dim(t!("remote_scan_help"))].spacing(LINE));
-                column![
-                    words,
-                    row![
-                        small_button(t!("remote_open_link"), Some(Message::OpenLoginLink)),
-                        small_button(t!("remote_copy_link"), Some(Message::CopyLoginLink)),
-                    ]
-                    .spacing(appearance::THEME_PADDING),
-                ]
-                .spacing(BUTTONS)
-                .into()
-            }
-            TailscaleLine::SignedIn(name) => {
-                let runs_out = status.and_then(|s| expiring(s.key_expiry, now));
-                let mut lines = column![status_line(Tone::Good, text(t!("remote_signed_in"))), indented(dim(name.clone()))]
-                    .spacing(LINE);
-                let mut buttons = row![].spacing(appearance::THEME_PADDING);
-                if let Some(at) = runs_out {
-                    lines = lines.push(indented(warn(computer_key_line(at))));
-                    buttons = buttons.push(small_button(t!("remote_sign_in_again"), Some(Message::SignInAgain)));
-                }
-                buttons = buttons
-                    .push(small_button(t!("remote_sign_out"), (!self.signing_out).then_some(Message::SignOutTailscale)));
-                column![lines, buttons].spacing(BUTTONS).into()
-            }
-            TailscaleLine::NotSignedIn => column![
-                status_line(Tone::Action, text(t!("remote_not_signed_in"))),
-                small_button(t!("remote_sign_in"), Some(Message::SignInAgain)),
-            ]
-            .spacing(BUTTONS)
-            .into(),
-            TailscaleLine::Starting => status_line(Tone::Quiet, dim(t!("remote_starting"))),
-            TailscaleLine::Broken(why) => {
-                column![status_line(Tone::Action, text(t!("remote_broken"))), indented(dim(why.clone()))]
-                    .spacing(LINE)
+                items
+                    .push(parts::words(t!("remote_scan"), appearance::TEXT, look.text))
+                    .push(parts::words(t!("remote_scan_help"), appearance::TEXT_HELP, look.dim).line_height(1.35))
+                    .push(
+                        row![
+                            parts::small(look, t!("remote_open_link").into(), Some(Symbol::Link), Some(Message::OpenLoginLink)),
+                            parts::small(look, t!("remote_copy_link").into(), Some(Symbol::Copy), Some(Message::CopyLoginLink)),
+                        ]
+                        .spacing(8)
+                        .wrap(),
+                    )
                     .into()
             }
+            TailscaleLine::SignedIn(name) => {
+                let mut under = vec![(name.clone(), false)];
+                let mut buttons = row![].spacing(8);
+                if let Some(at) = status.and_then(|s| expiring(s.key_expiry, now)) {
+                    under.push((computer_key_line(at), true));
+                    let again = Some(Message::SignInAgain);
+                    buttons = buttons.push(parts::small(look, t!("remote_sign_in_again").into(), None, again));
+                }
+                let out = (!self.signing_out).then_some(Message::SignOutTailscale);
+                buttons = buttons.push(parts::small(look, t!("remote_sign_out").into(), None, out));
+                column![state(look, Tone::Good, t!("remote_signed_in").into(), under), buttons.wrap()]
+                    .spacing(10)
+                    .into()
+            }
+            TailscaleLine::NotSignedIn => column![
+                state(look, Tone::Action, t!("remote_not_signed_in").into(), vec![]),
+                parts::small(look, t!("remote_sign_in").into(), None, Some(Message::SignInAgain)),
+            ]
+            .spacing(10)
+            .into(),
+            TailscaleLine::Starting => state(look, Tone::Quiet, t!("remote_starting").into(), vec![]),
+            TailscaleLine::Broken(why) => state(look, Tone::Action, t!("remote_broken").into(), vec![(why.clone(), false)]),
         }
     }
 
-    /// Each iPhone and iPad with Auto Refresh apps: a dot and its name, its state under it, then
-    /// "Check now".
+    /// Each iPhone and iPad with Auto Refresh apps: a dot and its name, its state under it, then "Check now".
     fn view_devices<'a>(
         &'a self,
+        look: Look,
         store: &'a AccountStore,
         line: &TailscaleLine,
         status: Option<&TailnetStatus>,
         now: DateTime<Utc>,
     ) -> Element<'a, Message> {
         let Some(snapshot) = &self.snapshot else {
-            return status_line(Tone::Quiet, dim(t!("remote_starting")));
+            return state(look, Tone::Quiet, t!("remote_starting").into(), vec![]);
         };
         let rows = phone_rows(store.refreshes(), &snapshot.phones, |u| snapshot.paired.contains(u), status, now);
         if rows.is_empty() {
-            return dim(t!("remote_no_phones")).into();
+            return parts::words(t!("remote_no_phones"), appearance::TEXT_HELP, look.dim).line_height(1.35).into();
         }
-        let mut list = column![].spacing(DEVICE);
+        let mut list = column![].spacing(10);
         for r in rows {
-            let mut block = column![
-                status_line(r.tone, text(r.name.clone())),
-                indented(match r.tone {
-                    Tone::Action => warn(r.line.clone()),
-                    _ => dim(r.line.clone()),
-                }),
-            ]
-            .spacing(LINE);
-            if let Some(key) = r.key_line {
-                block = block.push(indented(warn(key)));
-            }
+            let mut under = vec![(r.line.clone(), r.tone == Tone::Action)];
+            under.extend(r.key_line.map(|key| (key, true)));
+            let mut block = column![state(look, r.tone, r.name.clone(), under)];
             if r.name_box {
-                block = block.push(indented(self.view_name_box(&r.udid, store, status)));
+                block = block.push(
+                    container(self.view_name_box(look, &r.udid, store, status))
+                        .padding(Padding { top: 8.0, left: DOT + DOT_GAP, ..Padding::ZERO }),
+                );
             }
             list = list.push(block);
         }
         let signed_in = matches!(line, TailscaleLine::SignedIn(_));
         let check = if self.checking { t!("remote_checking") } else { t!("remote_check_now") };
-        column![list, small_button(check, (signed_in && !self.checking).then_some(Message::CheckNow))]
-            .spacing(GROUP)
-            .into()
+        let press = (signed_in && !self.checking).then_some(Message::CheckNow);
+        list.push(parts::small(look, check.into(), Some(Symbol::Refresh), press)).into()
     }
 
     /// The name box under a device Sidelight can't find, with the account's iPhones and iPads to pick.
     fn view_name_box<'a>(
         &'a self,
+        look: Look,
         udid: &str,
         store: &AccountStore,
         status: Option<&TailnetStatus>,
@@ -219,33 +242,53 @@ impl RemoteSection {
         let input = text_input(&t!("remote_name_placeholder"), &draft)
             .on_input(move |typed| Message::EditName(id.clone(), typed))
             .on_submit(Message::TypedName(udid.to_string(), draft.clone()))
-            .size(appearance::THEME_FONT_SIZE - 1.0)
-            .padding(6);
+            .size(appearance::TEXT_HELP)
+            .padding([6, 9])
+            .style(move |_, s| style::field(look, s));
+        let save = Some(Message::TypedName(udid.to_string(), draft));
         let mut boxes = column![
-            row![input, small_button(t!("remote_name_save"), Some(Message::TypedName(udid.to_string(), draft)))]
-                .spacing(appearance::THEME_PADDING)
+            row![input, parts::small(look, t!("remote_name_save").into(), None, save)]
+                .spacing(8)
                 .align_y(Alignment::Center),
         ]
-        .spacing(LINE * 2.0);
+        .spacing(8);
         let offered = status.map(|s| offered_names(s, store.refreshes(), udid)).unwrap_or_default();
         if !offered.is_empty() {
-            let mut picks = row![].spacing(appearance::THEME_PADDING);
+            let mut picks = row![].spacing(8);
             for name in offered {
-                picks = picks.push(small_button(name.clone(), Some(Message::TypedName(udid.to_string(), name))));
+                let pick = Some(Message::TypedName(udid.to_string(), name.clone()));
+                picks = picks.push(parts::small(look, name, None, pick));
             }
-            boxes = boxes.push(dim(t!("remote_name_pick"))).push(picks.wrap());
+            boxes = boxes
+                .push(parts::words(t!("remote_name_pick"), appearance::TEXT_HELP, look.dim))
+                .push(picks.wrap());
         }
-        column![boxes].padding(iced::Padding { top: LINE, ..Default::default() }).into()
+        boxes.into()
     }
 }
 
-/// The section's spacing: between lines of one thing, under a heading, between devices, above a
-/// row of buttons, and between groups.
+/// A status as boards 15 and 16 show one: its dot, a line, and dim lines under it (amber where the user is needed).
+fn state<'a>(look: Look, tone: Tone, title: String, under: Vec<(String, bool)>) -> Element<'a, Message> {
+    let mut words = column![parts::words(title, appearance::TEXT, look.text)];
+    for (line, warm) in under {
+        let ink = if warm { look.amber_text } else { look.dim };
+        words = words.push(
+            container(text(line).size(appearance::TEXT_HELP).color(ink).line_height(1.35))
+                .padding(Padding { top: 1.0, ..Padding::ZERO }),
+        );
+    }
+    let colour = match tone {
+        Tone::Good => look.green,
+        Tone::Action => look.amber_dot,
+        Tone::Quiet => look.dim.scale_alpha(0.55),
+    };
+    let dot = container(appearance::dot(colour)).padding(Padding { top: 6.0, ..Padding::ZERO });
+    row![dot, words.width(Fill)].spacing(DOT_GAP).into()
+}
+
+/// The device-service line's spacing (until Task 14 restyles it): between its lines, and above its button.
 pub(super) const LINE: f32 = 4.0;
-const HEADING: f32 = 12.0;
-const DEVICE: f32 = 16.0;
 pub(super) const BUTTONS: f32 = 12.0;
-const GROUP: f32 = 18.0;
 /// The status dot, and the room after it: lines under a dotted one start where its words do.
 const DOT: f32 = 7.0;
 const DOT_GAP: f32 = 9.0;
@@ -275,12 +318,7 @@ pub fn computer_key_line(at: DateTime<Utc>) -> String {
     t!("remote_key_computer_short", day = date(at)).to_string()
 }
 
-/// A column's heading, as the install page and "Language:" have them.
-fn heading<'a>(words: impl text::IntoFragment<'a>) -> iced::widget::Text<'a> {
-    text(words)
-}
-
-/// A dot coloured by `tone`, then the words (Settings and the main page's device-service line).
+/// A dot coloured by `tone`, then the words (the main page's device-service line).
 pub(super) fn status_line<'a, M: 'a>(tone: Tone, words: iced::widget::Text<'a>) -> Element<'a, M> {
     let dot = container(Space::new().width(DOT).height(DOT)).style(move |theme: &Theme| {
         let p = theme.palette();
@@ -307,12 +345,6 @@ pub(super) fn dim<'a>(words: impl text::IntoFragment<'a>) -> iced::widget::Text<
     text(words)
         .size(appearance::THEME_FONT_SIZE - 1.0)
         .style(|theme: &Theme| text::Style { color: Some(theme.palette().text.scale_alpha(0.6)) })
-}
-
-fn warn<'a>(words: impl text::IntoFragment<'a>) -> iced::widget::Text<'a> {
-    text(words)
-        .size(appearance::THEME_FONT_SIZE - 1.0)
-        .style(|theme: &Theme| text::Style { color: Some(theme.palette().warning) })
 }
 
 pub(super) fn small_button<'a, M: Clone + 'a>(
@@ -552,7 +584,7 @@ pub fn key_warnings(
 
 /// The QR code's picture: RGBA pixels, `scale` pixels a module, 4 modules of margin, square.
 pub fn qr_pixels(data: &str, scale: u32, dark: [u8; 4], light: [u8; 4]) -> Option<(u32, Vec<u8>)> {
-    const MARGIN: u32 = 4;
+    const MARGIN: u32 = 2;
     let code = qrcode::QrCode::new(data.as_bytes()).ok()?;
     let modules = code.width() as u32;
     let colors = code.to_colors();
@@ -862,16 +894,16 @@ mod tests {
         let dark = [0, 0, 0, 255];
         let light = [255, 255, 255, 255];
         let (side, pixels) = qr_pixels("https://login.tailscale.com/a/0123456789abcdef", 4, dark, light).unwrap();
-        // Version 4 (33 modules) for a 46-character link at level M, with 4 modules of margin each side.
-        assert_eq!(side, (33 + 8) * 4);
+        // Version 4 (33 modules) for a 46-character link at level M, with 2 modules of margin each side.
+        assert_eq!(side, (33 + 4) * 4);
         assert_eq!(pixels.len(), (side * side * 4) as usize);
         let at = |x: u32, y: u32| {
             let i = ((y * side + x) * 4) as usize;
             [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]]
         };
         assert_eq!(at(0, 0), light); // margin
-        assert_eq!(at(4 * 4, 4 * 4), dark); // the finder pattern's corner
-        assert_eq!(at(4 * 4 + 4, 4 * 4 + 4), light); // its light ring
+        assert_eq!(at(2 * 4, 2 * 4), dark); // the finder pattern's corner
+        assert_eq!(at(2 * 4 + 4, 2 * 4 + 4), light); // its light ring
         assert_eq!(at(side - 1, side - 1), light);
     }
 }

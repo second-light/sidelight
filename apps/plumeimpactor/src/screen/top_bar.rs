@@ -100,7 +100,6 @@ impl Sidelight {
         let look = self.look();
         let title = match &self.current_screen {
             ImpactorScreen::Settings(_) => Some(t!("settings")),
-            ImpactorScreen::Utilities(_) => Some(t!("utilities")),
             _ => None,
         };
         let align = if title.is_some() {

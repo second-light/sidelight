@@ -7,7 +7,7 @@ use iced::theme::Mode;
 use idevice::usbmuxd::{Connection, UsbmuxdDevice};
 use plume_utils::Device;
 
-use super::{ImpactorScreen, Message, Sidelight, general, package, progress};
+use super::{ImpactorScreen, Message, Sidelight, general, package, progress, settings};
 
 pub fn board() -> Option<u8> {
     option_env!("SIDELIGHT_TEST_SWITCHES")?;
@@ -95,7 +95,7 @@ pub fn devices() -> Vec<Device> {
     vec![
         device(
             phone,
-            "00008110-000A1B2C3D4E5F60",
+            "00008150-001A2B3C4D5E6F70",
             1,
             Connection::Usb,
             false,
@@ -207,9 +207,28 @@ impl Sidelight {
                     ),
                 ))
             }
-            14..=17 => Task::done(Message::NavigateToScreen(
-                super::ImpactorScreenType::Settings,
-            )),
+            // Made-up teams (two, so the picker shows) and, on 17, the phone's apps that take a pairing file.
+            14..=17 => {
+                let settings = |m: settings::Message| Task::done(Message::SettingsScreen(m));
+                let team = |name: &str, id: &str| settings::Team { name: name.into(), id: id.into() };
+                let teams = vec![team("Personal Team", "A1B2C3D4E5"), team("Example Studio", "F6G7H8J9K0")];
+                let apps = ["com.SideStore.SideStore", "com.kdt.livecontainer"]
+                    .map(|id| plume_utils::SignerAppReal::from_bundle_identifier(Some(id)));
+                Task::done(Message::NavigateToScreen(super::ImpactorScreenType::Settings))
+                    .chain(settings(settings::Message::TeamsLoaded("name@example.com".into(), teams)))
+                    .chain(match board {
+                        14 => settings(settings::Message::Menu(Some(settings::Menu::Account(0)))),
+                        // Scrolled as the boards are, the section's end near the window's.
+                        15 | 16 => wait(500).chain(iced::widget::operation::scroll_to(
+                            settings::SCROLL,
+                            iced::widget::scrollable::AbsoluteOffset { x: None, y: Some(if board == 15 { 134.0 } else { 198.5 }) },
+                        )),
+                        17 => settings(settings::Message::Device(super::utilties::Message::AppsLoaded(Ok(
+                            apps.into(),
+                        )))),
+                        _ => Task::none(),
+                    })
+            }
             _ => Task::none(),
         }
     }

@@ -4,7 +4,6 @@ mod button;
 mod drop;
 mod fonts;
 mod look;
-mod picklist;
 pub(crate) mod style;
 mod symbols;
 mod widgets;
@@ -17,11 +16,10 @@ pub(crate) use fonts::{
 };
 pub(crate) use drop::drop_back;
 pub(crate) use look::Look;
-pub(crate) use picklist::s_pick_list;
 #[allow(unused)]
 pub(crate) use symbols::{Symbol, symbol, symbol_stroke};
 #[allow(unused)]
-pub(crate) use widgets::{Align, dot, nudge, popover, radio, ringed, shift, standby, switch, tick};
+pub(crate) use widgets::{Align, dot, nudge, popover, popover_near, radio, ringed, shift, standby, switch, tick};
 
 // The new look's measures (REDESIGN.md, "The look, written down").
 pub(crate) const MARGIN: f32 = 16.0;

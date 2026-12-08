@@ -7,7 +7,7 @@ use iced::Alignment::{Center, End};
 use iced::Length::Fill;
 use iced::widget::text::LineHeight;
 use iced::widget::{
-    Column, button, column, container, hover, image, row, rule, scrollable, stack, text, text_input,
+    Column, button, column, container, hover, image, row, scrollable, stack, text, text_input,
 };
 use iced::{Border, Color, Element, Padding, Radians, Rotation, Shadow, Task, Vector};
 use plume_utils::{Package, PlistInfoTrait, SignerInstallMode, SignerMode, SignerOptions};
@@ -15,9 +15,10 @@ use rust_i18n::t;
 use tiny_skia::{FillRule, Mask, Path, PathBuilder, Transform};
 
 use crate::appearance::{
-    self, Align, GAP, GUTTER, INTER_MEDIUM, INTER_SEMIBOLD, LINE, Look, RADIUS, Symbol, nudge,
-    popover, ringed, shift, standby, style, switch, symbol, symbol_stroke, tick,
+    self, GAP, GUTTER, INTER_MEDIUM, INTER_SEMIBOLD, Look, Symbol, nudge,
+    shift, standby, style, switch, symbol, symbol_stroke, tick,
 };
+use super::parts::{group, line, menu, menu_row, note, select, setting, small, words};
 use crate::motion::{self, Direction, Parts};
 
 /// More options' list, snapped back to its top each time it opens.
@@ -907,7 +908,6 @@ impl PackageScreen {
         group(look, t!("options_install_group"), body)
     }
 
-    /// A field you choose from, its menu 8 px above or below it.
     fn select<const N: usize>(
         &self,
         look: Look,
@@ -916,33 +916,14 @@ impl PackageScreen {
         rows: [Element<'static, Message>; N],
     ) -> Element<'static, Message> {
         let open = self.menu == Some(choice);
-        let field = button(
-            row![
-                words(value, appearance::TEXT, look.text).width(Fill),
-                symbol(Symbol::Chev, 14.0, look.dim)
-            ]
-            .spacing(8)
-            .height(Fill)
-            .align_y(Center),
-        )
-        .width(Fill)
-        .height(appearance::FIELD_H)
-        .padding(Padding {
-            left: 11.0,
-            right: 10.0,
-            ..Padding::ZERO
-        })
-        .style(move |_, status| style::select(look, open, status))
-        .on_press(Message::Menu((!open).then_some(choice)));
-        let menu = container(Column::from_iter(rows).spacing(2))
-            .padding(6)
-            .width(MENU_W)
-            .style(move |_| style::menu_box(look, appearance::RADIUS_GROUP));
-        popover(
-            ringed(open, look, RADIUS, field),
-            open.then(|| menu.into()),
-            Align::Right,
+        select(
+            look,
+            open,
+            value,
+            Fill,
+            Message::Menu((!open).then_some(choice)),
             Message::Menu(None),
+            menu(look, MENU_W, rows),
         )
     }
 
@@ -978,59 +959,6 @@ impl PackageScreen {
             .on_press_maybe(ready.then_some(Message::RequestInstallation));
         row![back, install].spacing(10).into()
     }
-}
-
-fn words<'a>(content: impl Into<String>, size: f32, color: Color) -> text::Text<'a> {
-    text(content.into())
-        .size(size)
-        .color(color)
-        .line_height(LINE)
-}
-
-/// An options group: its name, then its box.
-fn group<'a>(
-    look: Look,
-    title: impl Into<String>,
-    body: impl Into<Element<'a, Message>>,
-) -> Element<'a, Message> {
-    column![
-        container(words(title, appearance::TEXT_HELP, look.dim).font(INTER_SEMIBOLD)).padding(
-            Padding {
-                left: 4.0,
-                bottom: 6.0,
-                ..Padding::ZERO
-            }
-        ),
-        container(body)
-            .width(Fill)
-            .padding(1)
-            .style(move |_| style::group(look)),
-    ]
-    .into()
-}
-
-fn line<'a>(look: Look) -> Element<'a, Message> {
-    rule::horizontal(1)
-        .style(move |_| style::divider(look))
-        .into()
-}
-
-/// A setting's row: its name (and a line of help) on the left, its control on the right.
-fn setting<'a>(
-    look: Look,
-    name: impl Into<String>,
-    help: Option<String>,
-    control: impl Into<Element<'a, Message>>,
-) -> Element<'a, Message> {
-    let mut names = column![words(name, appearance::TEXT, look.text)]
-        .spacing(1)
-        .width(Fill);
-    if let Some(help) = help {
-        names = names.push(words(help, appearance::TEXT_HELP, look.dim));
-    }
-    container(row![names, control.into()].spacing(12).align_y(Center))
-        .padding([6, 12])
-        .into()
 }
 
 /// Tick boxes, one to a row, with a line between rows.
@@ -1077,85 +1005,6 @@ fn field(look: Look, value: String, on_input: fn(String) -> Message) -> Element<
         .line_height(LineHeight::Absolute(16.0.into()))
         .padding([8, 11])
         .style(move |_, status| style::field(look, status))
-        .into()
-}
-
-fn note<'a>(look: Look, words: impl Into<String>) -> text::Text<'a> {
-    text(words.into())
-        .size(appearance::TEXT_HELP)
-        .color(look.dim)
-        .line_height(1.4)
-}
-
-/// The small 28-point buttons; an empty label makes a square one for its symbol.
-fn small(
-    look: Look,
-    label: String,
-    mark: Option<Symbol>,
-    message: Option<Message>,
-) -> Element<'static, Message> {
-    let ink = if message.is_some() {
-        look.text
-    } else {
-        look.text.scale_alpha(0.4)
-    };
-    let square = label.is_empty();
-    let mut inside = row![].spacing(6).align_y(Center);
-    if let Some(mark) = mark {
-        inside = inside.push(symbol(mark, 13.0, ink));
-    }
-    if !square {
-        inside = inside.push(text(label).size(12.5).font(INTER_MEDIUM).line_height(LINE));
-    }
-    button(container(inside).center_y(Fill).center_x(if square {
-        Fill
-    } else {
-        iced::Length::Shrink
-    }))
-    .height(appearance::SMALL_H)
-    .width(if square {
-        iced::Length::Fixed(appearance::SMALL_H)
-    } else {
-        iced::Length::Shrink
-    })
-    .padding(Padding::from([0.0, if square { 0.0 } else { 13.0 }]))
-    .style(move |_, status| style::small(look, status))
-    .on_press_maybe(message)
-    .into()
-}
-
-/// A menu's row: its name, a line of help if it has one, and a tick when chosen.
-fn menu_row(
-    look: Look,
-    name: String,
-    help: Option<String>,
-    chosen: bool,
-    message: Message,
-) -> Element<'static, Message> {
-    let tall = help.is_some();
-    let mut names = column![words(name, appearance::TEXT, look.text)].spacing(1);
-    if let Some(help) = help {
-        names = names.push(
-            text(help)
-                .size(appearance::TEXT_HELP)
-                .color(look.dim)
-                .line_height(1.35),
-        );
-    }
-    let mut row = row![names.width(Fill)].align_y(Center);
-    if chosen {
-        row = row.push(symbol(Symbol::Check, 14.0, look.accent));
-    }
-    button(container(row).center_y(if tall { iced::Length::Shrink } else { Fill }))
-        .width(Fill)
-        .height(if tall {
-            iced::Length::Shrink
-        } else {
-            iced::Length::Fixed(appearance::SQUARE)
-        })
-        .padding(if tall { [6, 9] } else { [0, 9] })
-        .style(move |_, status| style::menu_row(look, chosen, status))
-        .on_press(message)
         .into()
 }
 

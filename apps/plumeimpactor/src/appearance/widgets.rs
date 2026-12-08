@@ -133,12 +133,33 @@ pub(crate) fn popover<'a, M: Clone + 'a>(
     align: Align,
     on_dismiss: M,
 ) -> Element<'a, M> {
+    popover_gap(anchor, menu, align, MENU_GAP, on_dismiss)
+}
+
+/// As `popover`, the menu 3 px under its button (an Apple ID's menu, board 14).
+pub(crate) fn popover_near<'a, M: Clone + 'a>(
+    anchor: impl Into<Element<'a, M>>,
+    menu: Option<Element<'a, M>>,
+    align: Align,
+    on_dismiss: M,
+) -> Element<'a, M> {
+    popover_gap(anchor, menu, align, MENU_GAP_ABOVE, on_dismiss)
+}
+
+fn popover_gap<'a, M: Clone + 'a>(
+    anchor: impl Into<Element<'a, M>>,
+    menu: Option<Element<'a, M>>,
+    align: Align,
+    gap: f32,
+    on_dismiss: M,
+) -> Element<'a, M> {
     let open = menu.is_some();
     Element::new(Popover {
         anchor: anchor.into(),
         menu: menu.unwrap_or_else(|| Space::new().into()),
         open,
         align,
+        gap,
         on_dismiss,
     })
 }
@@ -148,6 +169,7 @@ struct Popover<'a, M> {
     menu: Element<'a, M>,
     open: bool,
     align: Align,
+    gap: f32,
     on_dismiss: M,
 }
 
@@ -277,6 +299,7 @@ impl<M: Clone> Widget<M, Theme, Renderer> for Popover<'_, M> {
             tree: &mut tree.children[1],
             anchor: layout.bounds() + translation,
             align: self.align,
+            gap: self.gap,
             on_dismiss: self.on_dismiss.clone(),
         })))
     }
@@ -287,6 +310,7 @@ struct Menu<'a, 'b, M> {
     tree: &'b mut Tree,
     anchor: Rectangle,
     align: Align,
+    gap: f32,
     on_dismiss: M,
 }
 
@@ -303,7 +327,7 @@ impl<M: Clone> overlay::Overlay<M, Theme, Renderer> for Menu<'_, '_, M> {
             Align::Left => self.anchor.x,
             Align::Right => self.anchor.x + self.anchor.width - size.width,
         };
-        let below = self.anchor.y + self.anchor.height + MENU_GAP;
+        let below = self.anchor.y + self.anchor.height + self.gap;
         let y = if below + size.height <= bounds.height {
             below
         } else {

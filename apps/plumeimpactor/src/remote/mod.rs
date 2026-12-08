@@ -464,7 +464,7 @@ fn preview_snapshot(kind: &str) -> Snapshot {
     let mut status = TailnetStatus {
         state: BackendState::Running,
         auth_url: None,
-        self_name: hostname(),
+        self_name: "my-mac".into(),
         key_expiry: Some(now + days(150)),
         peers: vec![peer("ipad148", "100.64.0.2"), peer("iphone171", "100.64.0.5")],
     };
@@ -491,6 +491,11 @@ fn preview_snapshot(kind: &str) -> Snapshot {
         "away" => {
             paired.insert("preview-iphone".into());
             phones.insert("preview-ipad".into(), PhoneState::NotReachable);
+            phones.insert("preview-iphone".into(), PhoneState::NeedsTrust);
+        }
+        "signed-in" => {
+            paired.insert("preview-iphone".into());
+            phones.insert("preview-ipad".into(), PhoneState::Ready(now - chrono::Duration::minutes(5)));
             phones.insert("preview-iphone".into(), PhoneState::NeedsTrust);
         }
         "broken" => return Snapshot { status: Err(t!("remote_helper_not_running").to_string()), phones, paired },

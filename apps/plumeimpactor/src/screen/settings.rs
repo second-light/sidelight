@@ -1,16 +1,27 @@
+//! Settings (boards 14 to 17): the Apple IDs, General, Refresh from anywhere, This device, Pairing files and
+//! Troubleshooting, in one page that scrolls.
 use std::collections::HashMap;
 
-use iced::widget::{button, checkbox, column, container, pick_list, row, scrollable, text};
-use iced::{Alignment, Element, Fill, Task};
+use iced::Alignment::Center;
+use iced::Length::{Fill, Shrink};
+use iced::widget::{Column, button, column, container, row, scrollable, text};
+use iced::{Color, Element, Padding, Task};
 use plume_store::AccountStore;
+use plume_utils::Device;
 use rust_i18n::t;
 
+use super::parts::{group, headed, line, menu, menu_row, select, setting, small, words};
 use super::remote::RemoteSection;
-use crate::appearance;
+use super::utilties::{self, UtilitiesScreen};
+use crate::appearance::{self, Align, GUTTER, HACK, Look, Symbol, popover_near, radio, ringed, style, switch, symbol};
 use crate::remote::{PhoneState, Snapshot};
 
 /// The Settings page's scroll area (the preview scrolls it to the end).
 pub const SCROLL: &str = "settings";
+const ACCOUNT_MENU_W: f32 = 190.0;
+const LANGUAGE_W: f32 = 150.0;
+/// The language menu scrolls past this many rows.
+const LANGUAGE_ROWS: f32 = 8.0;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Team {
@@ -24,18 +35,29 @@ impl std::fmt::Display for Team {
     }
 }
 
+/// The menu open on the page: an Apple ID's (by its place in the list), the team picker's or the language's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Menu {
+    Account(usize),
+    Team,
+    Language,
+}
+
 #[derive(Debug, Clone)]
 pub enum Message {
     ShowLogin,
     SelectAccount(usize),
     RemoveAccount(usize),
-    ExportP12,
+    ExportP12(usize),
+    Menu(Option<Menu>),
     SelectTeam(String, String),
     FetchTeams(String),
     TeamsLoaded(String, Vec<Team>),
     ToggleAutoStart(bool),
     SelectLocale(Option<String>),
     ResetAnisetteData,
+    Device(utilties::Message),
+    CopyUdid,
     // Refresh from anywhere (screen/remote.rs)
     ToggleRemote(bool),
     PollRemote,
@@ -52,55 +74,92 @@ pub enum Message {
     ToggleRemindOnPhone(bool),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LocaleChoice {
-    code: Option<String>,
+/// The team picker shows only when there is a team to change to.
+pub fn team_picker(teams: &[Team]) -> bool {
+    teams.len() > 1
 }
 
-impl LocaleChoice {
-    fn system() -> Self {
-        Self { code: None }
-    }
-
-    fn explicit(code: String) -> Self {
-        Self { code: Some(code) }
-    }
-
-    fn code(&self) -> Option<&str> {
-        self.code.as_deref()
-    }
-}
-
-impl std::fmt::Display for LocaleChoice {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match &self.code {
-            None => write!(f, "{}", rust_i18n::t!("settings_system_language")),
-            Some(code) => {
-                let name = rust_i18n::t!("_language_name", locale = code);
-                write!(f, "{}", name)
-            }
-        }
-    }
+/// Launch on Startup says why it is on: Auto Refresh switched it on, and renews only while Sidelight runs.
+pub fn startup_note(auto_start: bool, any_auto_refresh: bool) -> bool {
+    auto_start && any_auto_refresh
 }
 
 #[derive(Debug)]
 pub struct SettingsScreen {
     teams: HashMap<String, Vec<Team>>,
     loading_teams: Option<String>,
+    menu: Option<Menu>,
+    /// Read once, not at every frame; read again when switched.
+    pub auto_start: bool,
     pub remote: RemoteSection,
+    pub device: UtilitiesScreen,
 }
 
 impl SettingsScreen {
-    pub fn new() -> Self {
+    pub fn new(device: Option<Device>) -> Self {
         Self {
             teams: HashMap::new(),
             loading_teams: None,
+            menu: None,
+            // A preview shows it on, as the boards do.
+            auto_start: super::preview::board().is_some() || crate::startup::auto_start_enabled(),
             remote: RemoteSection::default(),
+            device: UtilitiesScreen::new(device),
+        }
+    }
+
+    /// Lists the device's apps, when there is a device whose apps can be read.
+    pub fn refresh_apps(&self) -> Task<Message> {
+        match &self.device.device {
+            // A preview's device is made up: its apps come from preview.rs.
+            _ if super::preview::board().is_some() => Task::none(),
+            Some(device) if !device.is_mac => Task::done(Message::Device(
+                utilties::Message::RefreshApps(self.device.rppairing_enabled),
+            )),
+            _ => Task::none(),
+        }
+    }
+
+    /// The chosen device changed: its name, UDID and apps instead (Use Remote Pairing stays as it was).
+    pub fn device_changed(&mut self, device: Option<Device>) -> Task<Message> {
+        let now = device.as_ref().map(|d| d.device_id);
+        if self.device.device.as_ref().map(|d| d.device_id) == now {
+            return Task::none();
+        }
+        let remote_pairing = self.device.rppairing_enabled;
+        self.device = UtilitiesScreen::new(device);
+        self.device.rppairing_enabled = remote_pairing;
+        self.refresh_apps()
+    }
+
+    /// The Apple IDs changed (one added or removed): their teams are read again.
+    pub fn accounts_changed(&mut self) {
+        self.teams.clear();
+        self.loading_teams = None;
+        self.menu = None;
+    }
+
+    /// A choice made from a menu closes it.
+    pub fn close_menu_after(&mut self, message: &Message) {
+        if matches!(
+            message,
+            Message::ExportP12(_)
+                | Message::RemoveAccount(_)
+                | Message::SelectTeam(..)
+                | Message::SelectLocale(_)
+                | Message::SelectAccount(_)
+        ) {
+            self.menu = None;
         }
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
+        self.close_menu_after(&message);
         match message {
+            Message::Menu(menu) => {
+                self.menu = menu;
+                Task::none()
+            }
             Message::FetchTeams(ref email) => {
                 self.loading_teams = Some(email.clone());
                 Task::none()
@@ -110,13 +169,15 @@ impl SettingsScreen {
                 self.loading_teams = None;
                 Task::none()
             }
-            Message::ToggleAutoStart(_) => Task::none(),
-            Message::SelectTeam(_, _) => Task::none(),
-            Message::SelectLocale(_) => Task::none(),
             Message::ResetAnisetteData => {
                 plume_core::routes::reset(&crate::defaults::get_data_path());
                 Task::none()
             }
+            Message::Device(message) => self.device.update(message).map(Message::Device),
+            Message::CopyUdid => match &self.device.device {
+                Some(device) => iced::clipboard::write(device.udid.clone()),
+                None => Task::none(),
+            },
             Message::RemoteStatus(snapshot) => {
                 self.remote.set_snapshot(snapshot);
                 Task::none()
@@ -155,192 +216,291 @@ impl SettingsScreen {
         }
     }
 
+    /// The team list of the chosen Apple ID, if it hasn't been read yet (the picker shows only with two or more).
+    pub fn wants_teams(&self, store: &AccountStore) -> Option<String> {
+        let email = store.selected_account()?.email().clone();
+        (!self.teams.contains_key(&email) && self.loading_teams.is_none()).then_some(email)
+    }
+
     pub fn view<'a>(
         &'a self,
+        look: Look,
         account_store: &'a Option<AccountStore>,
         selected_locale: &'a Option<String>,
     ) -> Element<'a, Message> {
         let Some(store) = account_store else {
-            return column![text(t!("settings_loading_accounts"))]
-                .spacing(appearance::THEME_PADDING)
-                .padding(appearance::THEME_PADDING)
-                .into();
+            return words(t!("settings_loading_accounts"), appearance::TEXT, look.dim).into();
         };
+        let any_auto_refresh = store.refreshes().values().any(|d| !d.apps.is_empty());
+        let mut page = column![
+            self.accounts(look, store),
+            self.general(look, selected_locale, any_auto_refresh),
+            self.remote.view(look, store),
+            self.this_device(look),
+        ]
+        .spacing(14);
+        if self.device.device.as_ref().is_some_and(|d| !d.is_mac) {
+            page = page.push(self.pairing_files(look));
+        }
+        let reset = small(look, t!("settings_reset").into(), Some(Symbol::Refresh), Some(Message::ResetAnisetteData));
+        let version = words(t!("settings_version", version = env!("CARGO_PKG_VERSION")), appearance::TEXT_HELP, look.dim);
+        page = page
+            .push(group(
+                look,
+                t!("settings_troubleshooting"),
+                setting(look, t!("settings_reset_adi"), Some(t!("settings_reset_adi_help").into()), reset),
+            ))
+            .push(container(version).center_x(Fill).padding(Padding { top: 2.0, bottom: 4.0, ..Padding::ZERO }));
+        scrollable(container(page).padding(Padding { right: GUTTER, ..Padding::ZERO }))
+            .id(SCROLL)
+            .direction(scrollable::Direction::Vertical(style::scrollbar()))
+            .style(move |_, status| style::scroll(look, status, 1.0, 1.0))
+            .height(Fill)
+            .into()
+    }
 
+    /// Each Apple ID with its "…" menu, the team picker beside the chosen one, then Add Account.
+    fn accounts<'a>(&'a self, look: Look, store: &'a AccountStore) -> Element<'a, Message> {
         let mut accounts: Vec<_> = store.accounts().iter().collect();
         accounts.sort_by_key(|(email, _)| *email);
-
-        let selected_index = store
-            .selected_account()
-            .and_then(|acc| accounts.iter().position(|(e, _)| *e == acc.email()));
-
-        let mut content = column![].spacing(appearance::THEME_PADDING);
-
-        if !accounts.is_empty() {
-            let account_list = accounts.iter().enumerate().fold(
-                column![].spacing(appearance::THEME_PADDING),
-                |content, (index, (email, account))| {
-                    let marker = if Some(index) == selected_index {
-                        "[✓] "
-                    } else {
-                        "[ ] "
-                    };
-                    let style = if Some(index) == selected_index {
-                        appearance::p_button
-                    } else {
-                        appearance::s_button
-                    };
-
-                    let account_button = button(
-                        text(format!("{}{}", marker, account.email()))
-                            .size(appearance::THEME_FONT_SIZE)
-                            .align_x(Alignment::Start),
-                    )
-                    .on_press(Message::SelectAccount(index))
-                    .style(style)
-                    .width(Fill);
-
-                    let mut account_row = row![account_button].spacing(appearance::THEME_PADDING);
-
-                    if Some(index) == selected_index {
-                        let team_id = account.team_id();
-                        let is_loading = self.loading_teams.as_ref() == Some(email);
-                        let teams = self.teams.get(*email).cloned().unwrap_or_default();
-
-                        let current_team = if !team_id.is_empty() {
-                            teams.iter().find(|t| t.id == *team_id).cloned()
-                        } else {
-                            None
-                        };
-
-                        let placeholder = if is_loading {
-                            t!("settings_select_teams").to_string()
-                        } else if !team_id.is_empty() {
-                            team_id.to_string()
-                        } else {
-                            t!("settings_loading_teams").to_string()
-                        };
-
-                        let email_owned = email.to_string();
-
-                        let team_pick = pick_list(teams, current_team, move |selected: Team| {
-                            Message::SelectTeam(email_owned.clone(), selected.id)
-                        })
-                        .placeholder(placeholder)
-                        .on_open(Message::FetchTeams(email.to_string()))
-                        .style(appearance::s_pick_list)
-                        .width(Fill);
-
-                        account_row = account_row.push(team_pick);
-                    }
-
-                    content.push(account_row)
-                },
-            );
-
-            content = content.push(container(account_list).width(Fill).style(
-                |theme: &iced::Theme| container::Style {
-                    border: iced::Border {
-                        width: 1.0,
-                        color: theme.palette().background.scale_alpha(0.5),
-                        radius: appearance::THEME_CORNER_RADIUS.into(),
-                    },
-                    ..Default::default()
-                },
+        let chosen = store.selected_account().map(|a| a.email());
+        let mut body = Column::new();
+        if accounts.is_empty() {
+            body = body.push(note_row(t!("settings_no_accounts_yet").into(), look.dim));
+        }
+        for (index, (email, account)) in accounts.into_iter().enumerate() {
+            if index > 0 {
+                body = body.push(line(look));
+            }
+            let on = chosen == Some(email);
+            let pick = button(
+                row![radio(look, on), words(email.as_str(), appearance::TEXT, look.text)]
+                    .spacing(10)
+                    .align_y(Center),
+            )
+            .width(Fill)
+            .padding(0)
+            .style(move |_, status| style::bare(look, status))
+            .on_press(Message::SelectAccount(index));
+            let mut row = row![pick].spacing(10).align_y(Center);
+            if on && let Some(teams) = self.teams.get(email.as_str()).filter(|t| team_picker(t)) {
+                row = row.push(self.team_picker(look, email, account.team_id(), teams));
+            }
+            let open = self.menu == Some(Menu::Account(index));
+            let toggle = Message::Menu((!open).then_some(Menu::Account(index)));
+            let more = small(look, String::new(), Some(Symbol::More), Some(toggle));
+            row = row.push(popover_near(
+                ringed(open, look, appearance::RADIUS_SMALL, more),
+                open.then(|| account_menu(look, index)),
+                Align::Right,
+                Message::Menu(None),
             ));
-        } else {
-            content = content.push(text(t!("settings_no_accounts_yet")));
+            body = body.push(container(row).padding([0, 12]).center_y(42));
         }
-
-        let auto_start_enabled = crate::startup::auto_start_enabled();
-        content = content.push(self.view_auto_start_toggle(auto_start_enabled));
-        content = content.push(self.view_language_picker(selected_locale));
-        content = content.push(self.view_account_buttons(selected_index));
-        content = content.push(
-            button(appearance::icon_text(
-                appearance::MINUS,
-                t!("settings_reset_adi"),
-                None,
-            ))
-            .on_press(Message::ResetAnisetteData)
-            .style(appearance::s_button),
-        );
-        content = content.push(self.remote.view(store));
-
-        // One page that scrolls: the window's size is fixed, and the new section is below.
-        scrollable(content).id(SCROLL).spacing(4).height(Fill).into()
+        let add = small(look, t!("settings_add_account").into(), Some(Symbol::Plus), Some(Message::ShowLogin));
+        body = body.push(line(look)).push(container(add).padding(Padding {
+            top: 9.0,
+            right: 12.0,
+            bottom: 12.0,
+            left: 12.0,
+        }));
+        group(look, t!("apple_id"), body)
     }
 
-    fn view_auto_start_toggle(&self, auto_start_enabled: bool) -> Element<'_, Message> {
-        checkbox(auto_start_enabled)
-            .label(t!("settings_launch_on_startup"))
-            .on_toggle(Message::ToggleAutoStart)
-            .into()
-    }
-
-    fn view_language_picker<'a>(
-        &'a self,
-        selected_locale: &'a Option<String>,
-    ) -> Element<'a, Message> {
-        let mut codes: Vec<String> = rust_i18n::available_locales!()
-            .into_iter()
-            .map(|s| s.to_string())
+    fn team_picker(&self, look: Look, email: &str, team_id: &str, teams: &[Team]) -> Element<'static, Message> {
+        let open = self.menu == Some(Menu::Team);
+        let current = teams.iter().find(|t| t.id == team_id).map_or(team_id.to_string(), |t| t.name.clone());
+        let rows: Vec<_> = teams
+            .iter()
+            .map(|team| {
+                let choose = Message::SelectTeam(email.to_string(), team.id.clone());
+                menu_row(look, team.name.clone(), Some(team.id.clone()), team.id == team_id, choose)
+            })
             .collect();
-        codes.sort();
-
-        let mut choices: Vec<LocaleChoice> = Vec::with_capacity(codes.len() + 1);
-        choices.push(LocaleChoice::system());
-        choices.extend(codes.into_iter().map(LocaleChoice::explicit));
-
-        let current = match selected_locale {
-            None => LocaleChoice::system(),
-            Some(code) => LocaleChoice::explicit(code.clone()),
-        };
-
-        let picker = pick_list(choices, Some(current), |choice: LocaleChoice| {
-            Message::SelectLocale(choice.code().map(|s| s.to_string()))
-        })
-        .style(appearance::s_pick_list);
-
-        column![text(t!("settings_language")), picker]
-            .spacing(appearance::THEME_PADDING)
-            .into()
+        select(
+            look,
+            open,
+            current,
+            Shrink,
+            Message::Menu((!open).then_some(Menu::Team)),
+            Message::Menu(None),
+            menu(look, 250.0, rows),
+        )
     }
 
-    fn view_account_buttons(&self, selected_index: Option<usize>) -> Element<'_, Message> {
-        let mut buttons = row![
-            button(appearance::icon_text(
-                appearance::PLUS,
-                t!("settings_add_account"),
-                None
-            ))
-            .on_press(Message::ShowLogin)
-            .style(appearance::s_button)
-        ]
-        .spacing(appearance::THEME_PADDING);
+    fn general<'a>(&'a self, look: Look, locale: &'a Option<String>, any_auto_refresh: bool) -> Element<'a, Message> {
+        let note = startup_note(self.auto_start, any_auto_refresh).then(|| t!("settings_startup_note").to_string());
+        let startup = switch(look, self.auto_start, Message::ToggleAutoStart);
+        group(
+            look,
+            t!("settings_general"),
+            column![
+                setting(look, t!("settings_launch_on_startup"), note, startup),
+                line(look),
+                setting(look, t!("settings_language"), None, self.language(look, locale)),
+            ],
+        )
+    }
 
-        if let Some(index) = selected_index {
-            buttons = buttons
-                .push(
-                    button(appearance::icon_text(
-                        appearance::MINUS,
-                        t!("settings_remove_account"),
-                        None,
-                    ))
-                    .on_press(Message::RemoveAccount(index))
-                    .style(appearance::s_button),
-                )
-                .push(
-                    button(appearance::icon_text(
-                        appearance::SHARE,
-                        t!("settings_export_p12"),
-                        None,
-                    ))
-                    .on_press(Message::ExportP12)
-                    .style(appearance::s_button),
-                );
+    fn language(&self, look: Look, locale: &Option<String>) -> Element<'static, Message> {
+        let mut codes: Vec<String> = rust_i18n::available_locales!().into_iter().map(|s| s.to_string()).collect();
+        codes.sort();
+        let name = |code: &Option<String>| match code {
+            None => t!("settings_system_language").to_string(),
+            Some(code) => t!("_language_name", locale = code).to_string(),
+        };
+        let rows: Vec<_> = std::iter::once(None)
+            .chain(codes.into_iter().map(Some))
+            .map(|code| {
+                let chosen = &code == locale;
+                menu_row(look, name(&code), None, chosen, Message::SelectLocale(code))
+            })
+            .collect();
+        let open = self.menu == Some(Menu::Language);
+        let list = scrollable(column(rows).spacing(2))
+            .direction(scrollable::Direction::Vertical(style::scrollbar()))
+            .style(move |_, status| style::scroll(look, status, 1.0, 1.0))
+            .height((appearance::SQUARE + 2.0) * LANGUAGE_ROWS - 2.0);
+        let field = select(
+            look,
+            open,
+            name(locale),
+            Fill,
+            Message::Menu((!open).then_some(Menu::Language)),
+            Message::Menu(None),
+            menu(look, 200.0, [list.into()]),
+        );
+        container(field).width(LANGUAGE_W).into()
+    }
+
+    /// The chosen device's name and UDID (pressed, it is copied), and Trust Device.
+    fn this_device(&self, look: Look) -> Element<'_, Message> {
+        let utilities = &self.device;
+        let Some(device) = &utilities.device else {
+            let none = note_row(t!("utilities_no_device_connected").into(), look.dim);
+            return group(look, t!("settings_this_device"), none);
+        };
+        let name = words(device.name.clone(), appearance::TEXT, look.text);
+        let udid = button(text(device.udid.clone()).size(11.5).font(HACK).color(look.text))
+            .padding(0)
+            .style(move |_, status| style::bare(look, status))
+            .on_press(Message::CopyUdid);
+        let mut body = column![
+            setting(look, t!("settings_device_name"), None, name),
+            line(look),
+            setting(look, t!("settings_udid"), None, udid),
+        ];
+        if !device.is_mac {
+            let busy = utilities.trust_loading;
+            let label = if busy { t!("utilities_pairing") } else { t!("utilities_trust_device") };
+            let trust = Message::Device(utilties::Message::Trust);
+            let trust = small(look, label.into(), Some(Symbol::Shield), (!busy).then_some(trust));
+            body = body
+                .push(line(look))
+                .push(setting(look, t!("settings_trust"), Some(t!("settings_trust_help").into()), trust));
         }
+        if let Some(status) = &utilities.status_message {
+            body = body.push(line(look)).push(note_row(status.text.clone(), status.color(look)));
+        }
+        group(look, t!("settings_this_device"), body)
+    }
 
-        buttons.align_y(Alignment::Center).into()
+    /// Use Remote Pairing, then each app that takes a pairing file, with Install Pairing.
+    fn pairing_files(&self, look: Look) -> Element<'_, Message> {
+        let utilities = &self.device;
+        let busy = utilities.loading;
+        let label = if busy { t!("utilities_loading") } else { t!("utilities_refresh_installed_apps") };
+        let again = Message::Device(utilties::Message::RefreshApps(utilities.rppairing_enabled));
+        let refresh = small(look, label.into(), Some(Symbol::Refresh), (!busy).then_some(again));
+        let remote = switch(look, utilities.rppairing_enabled, |on| {
+            Message::Device(utilties::Message::ToggleRPPairing(on))
+        });
+        let help = Some(t!("settings_remote_pairing_help").into());
+        let mut body = column![setting(look, t!("utilities_use_remote_pairing"), help, remote)];
+        for (i, app) in utilities.installed_apps.iter().enumerate() {
+            if i > 0 {
+                body = body.push(line(look));
+            }
+            let id = app.bundle_id.clone().unwrap_or_default();
+            let mut names = column![
+                words(app.app.to_string(), appearance::TEXT, look.text),
+                text(id).size(11.5).font(HACK).color(look.dim),
+            ]
+            .spacing(2);
+            if let Some(status) = utilities.app_status(app) {
+                names = names.push(words(status.text.clone(), appearance::TEXT_HELP, status.color(look)));
+            }
+            let install = Message::Device(utilties::Message::InstallPairingFile(app.clone()));
+            let install = small(look, t!("utilities_install_pairing").into(), None, Some(install));
+            let row = row![names.width(Fill), install].spacing(12).align_y(Center);
+            body = body.push(container(row).padding([9, 12]));
+        }
+        headed(look, t!("settings_pairing_files"), Some(refresh), false, body)
+    }
+}
+
+/// A line of words in a group: what a step answered, or that there is nothing to show.
+fn note_row(words_: String, color: Color) -> Element<'static, Message> {
+    container(words(words_, appearance::TEXT_HELP, color)).padding([11, 12]).width(Fill).into()
+}
+
+/// An Apple ID's menu: Export P12…, then Remove Account in red.
+fn account_menu(look: Look, index: usize) -> Element<'static, Message> {
+    let item = |mark: Symbol, label: String, ink: Color, message: Message| -> Element<'static, Message> {
+        let inside = row![symbol(mark, 14.0, ink), words(label, appearance::TEXT, ink)].spacing(8);
+        button(inside.height(Fill).align_y(Center))
+            .width(Fill)
+            .height(appearance::SQUARE)
+            .padding([0, 9])
+            .style(move |_, status| style::menu_row(look, false, status))
+            .on_press(message)
+            .into()
+    };
+    menu(
+        look,
+        ACCOUNT_MENU_W,
+        [
+            item(Symbol::Share, t!("settings_export_p12").into(), look.text, Message::ExportP12(index)),
+            container(line(look)).padding([2, 6]).into(),
+            item(Symbol::Minus, t!("settings_remove_account").into(), look.red, Message::RemoveAccount(index)),
+        ],
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn team(name: &str, id: &str) -> Team {
+        Team { name: name.into(), id: id.into() }
+    }
+
+    #[test]
+    fn team_picker_only_for_more_than_one_team() {
+        assert!(!team_picker(&[]));
+        assert!(!team_picker(&[team("Personal Team", "A1B2C3D4E5")]));
+        assert!(team_picker(&[team("Personal Team", "A1B2C3D4E5"), team("Example Studio", "F6G7H8J9K0")]));
+    }
+
+    #[test]
+    fn startup_note_shows_only_when_auto_refresh_needs_it() {
+        assert!(startup_note(true, true));
+        assert!(!startup_note(true, false));
+        assert!(!startup_note(false, true));
+        assert!(!startup_note(false, false));
+    }
+
+    #[test]
+    fn account_menu_closes_after_a_choice() {
+        let mut screen = SettingsScreen::new(None);
+        for choice in [Message::ExportP12(0), Message::RemoveAccount(0), Message::SelectLocale(None)] {
+            let _ = screen.update(Message::Menu(Some(Menu::Account(0))));
+            assert_eq!(screen.menu, Some(Menu::Account(0)));
+            screen.close_menu_after(&choice);
+            assert_eq!(screen.menu, None);
+        }
+        let _ = screen.update(Message::Menu(Some(Menu::Account(1))));
+        let _ = screen.update(Message::Menu(None));
+        assert_eq!(screen.menu, None);
     }
 }

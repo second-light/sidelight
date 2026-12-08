@@ -1,6 +1,7 @@
 mod device_service;
 pub(crate) mod general;
 mod package;
+mod parts;
 mod preview;
 mod plain_error;
 mod progress;
@@ -150,7 +151,6 @@ pub enum Message {
 
     // Screen-specific messages
     MainScreen(general::Message),
-    UtilitiesScreen(utilties::Message),
     SettingsScreen(settings::Message),
     InstallerScreen(package::Message),
     ProgressScreen(progress::Message),
@@ -197,7 +197,6 @@ pub struct Sidelight {
 #[derive(Debug, Clone, PartialEq)]
 pub enum ImpactorScreenType {
     Main,
-    Utilities,
     Settings,
     Installer,
     Progress,
@@ -205,7 +204,6 @@ pub enum ImpactorScreenType {
 
 enum ImpactorScreen {
     Main(general::GeneralScreen),
-    Utilities(utilties::UtilitiesScreen),
     Settings(settings::SettingsScreen),
     Installer(package::PackageScreen),
     Progress(progress::ProgressScreen),
@@ -353,20 +351,7 @@ impl Sidelight {
                 self.selected_device = Some(device.clone());
                 self.chosen = self.selected_device.as_ref().map(|d| d.udid.clone());
 
-                if let ImpactorScreen::Utilities(_) = self.current_screen {
-                    let rppairing_enabled = match &self.current_screen {
-                        ImpactorScreen::Utilities(screen) => screen.rppairing_enabled,
-                        _ => false,
-                    };
-                    self.current_screen = ImpactorScreen::Utilities(
-                        utilties::UtilitiesScreen::new(self.selected_device.clone()),
-                    );
-                    return Task::done(Message::UtilitiesScreen(utilties::Message::RefreshApps(
-                        rppairing_enabled,
-                    )));
-                }
-
-                Task::none()
+                self.settings_device_changed()
             }
             Message::DeviceConnected(device) => {
                 if device.device_id != u32::MAX {
@@ -405,20 +390,7 @@ impl Sidelight {
                     }
                 }
 
-                if let ImpactorScreen::Utilities(_) = self.current_screen {
-                    let rppairing_enabled = match &self.current_screen {
-                        ImpactorScreen::Utilities(screen) => screen.rppairing_enabled,
-                        _ => false,
-                    };
-                    self.current_screen = ImpactorScreen::Utilities(
-                        utilties::UtilitiesScreen::new(self.selected_device.clone()),
-                    );
-                    return Task::done(Message::UtilitiesScreen(utilties::Message::RefreshApps(
-                        rppairing_enabled,
-                    )));
-                }
-
-                Task::none()
+                self.settings_device_changed()
             }
             Message::DeviceDisconnected(id) => {
                 let udid = self
@@ -446,20 +418,7 @@ impl Sidelight {
                     }
                 }
 
-                if let ImpactorScreen::Utilities(_) = self.current_screen {
-                    let rppairing_enabled = match &self.current_screen {
-                        ImpactorScreen::Utilities(screen) => screen.rppairing_enabled,
-                        _ => false,
-                    };
-                    self.current_screen = ImpactorScreen::Utilities(
-                        utilties::UtilitiesScreen::new(self.selected_device.clone()),
-                    );
-                    return Task::done(Message::UtilitiesScreen(utilties::Message::RefreshApps(
-                        rppairing_enabled,
-                    )));
-                }
-
-                Task::none()
+                self.settings_device_changed()
             }
             Message::NavigateToScreen(screen_type) => {
                 if screen_type == ImpactorScreenType::Settings {
@@ -473,18 +432,14 @@ impl Sidelight {
 
                 self.navigate_to_screen(screen_type.clone());
 
-                if screen_type == ImpactorScreenType::Settings {
-                    return Task::done(Message::SettingsScreen(settings::Message::PollRemote));
-                }
-
-                if screen_type == ImpactorScreenType::Utilities {
-                    let rppairing_enabled = match &self.current_screen {
-                        ImpactorScreen::Utilities(screen) => screen.rppairing_enabled,
-                        _ => false,
-                    };
-                    return Task::done(Message::UtilitiesScreen(utilties::Message::RefreshApps(
-                        rppairing_enabled,
-                    )));
+                if let ImpactorScreen::Settings(screen) = &self.current_screen {
+                    let teams = self.account_store.as_ref().and_then(|s| screen.wants_teams(s));
+                    let teams = teams.map(|email| Message::SettingsScreen(settings::Message::FetchTeams(email)));
+                    return Task::batch([
+                        Task::done(Message::SettingsScreen(settings::Message::PollRemote)),
+                        screen.refresh_apps().map(Message::SettingsScreen),
+                        teams.map_or(Task::none(), Task::done),
+                    ]);
                 }
 
                 Task::none()
@@ -500,7 +455,6 @@ impl Sidelight {
             Message::NextScreen => {
                 let next_screen = match self.current_screen {
                     ImpactorScreen::Main(_) => ImpactorScreenType::Installer,
-                    ImpactorScreen::Utilities(_) => return Task::none(),
                     ImpactorScreen::Installer(_) => ImpactorScreenType::Progress,
                     ImpactorScreen::Settings(_) => return Task::none(),
                     ImpactorScreen::Progress(_) => return Task::none(),
@@ -559,10 +513,6 @@ impl Sidelight {
             }
             Message::PreviousScreen => match &self.current_screen {
                 ImpactorScreen::Main(_) => Task::none(),
-                ImpactorScreen::Utilities(_) => {
-                    self.navigate_to_screen(ImpactorScreenType::Main);
-                    Task::none()
-                }
                 ImpactorScreen::Installer(_) => {
                     self.navigate_to_screen(ImpactorScreenType::Main);
                     Task::none()
@@ -689,9 +639,8 @@ impl Sidelight {
                         self.login_windows.remove(&id);
                         self.account_store = Some(Self::init_account_store_sync());
 
-                        if let ImpactorScreen::Settings(_) = self.current_screen {
-                            self.current_screen =
-                                ImpactorScreen::Settings(settings::SettingsScreen::new());
+                        if let ImpactorScreen::Settings(screen) = &mut self.current_screen {
+                            screen.accounts_changed();
                         }
 
                         // A cancelled sign-in drops the install waiting for it too.
@@ -737,15 +686,9 @@ impl Sidelight {
                     Task::none()
                 }
             }
-            Message::UtilitiesScreen(msg) => {
-                if let ImpactorScreen::Utilities(ref mut screen) = self.current_screen {
-                    screen.update(msg).map(Message::UtilitiesScreen)
-                } else {
-                    Task::none()
-                }
-            }
             Message::SettingsScreen(msg) => {
                 if let ImpactorScreen::Settings(ref mut screen) = self.current_screen {
+                    screen.close_menu_after(&msg);
                     match msg {
                         settings::Message::ShowLogin => self.open_login(),
                         settings::Message::SelectAccount(index) => {
@@ -756,7 +699,10 @@ impl Sidelight {
                                     let _ = store.account_select_sync(email);
                                 }
                             }
-                            Task::none()
+                            let teams = self.account_store.as_ref().and_then(|s| screen.wants_teams(s));
+                            teams.map_or(Task::none(), |email| {
+                                Task::done(Message::SettingsScreen(settings::Message::FetchTeams(email)))
+                            })
                         }
                         settings::Message::RemoveAccount(index) => {
                             if let Some(store) = &mut self.account_store {
@@ -768,12 +714,13 @@ impl Sidelight {
                             }
                             Task::none()
                         }
-                        settings::Message::ExportP12 => {
-                            if let Some(account) = self
-                                .account_store
-                                .as_ref()
-                                .and_then(|s| s.selected_account().cloned())
-                            {
+                        settings::Message::ExportP12(index) => {
+                            let account = self.account_store.as_ref().and_then(|s| {
+                                let mut emails: Vec<_> = s.accounts().keys().collect();
+                                emails.sort();
+                                emails.get(index).and_then(|e| s.accounts().get(*e)).cloned()
+                            });
+                            if let Some(account) = account {
                                 std::thread::spawn(move || {
                                     let rt = tokio::runtime::Builder::new_current_thread()
                                         .enable_all()
@@ -796,8 +743,11 @@ impl Sidelight {
                                     .show()
                                     .ok();
                             }
+                            screen.auto_start = crate::startup::auto_start_enabled();
                             Task::none()
                         }
+                        // A preview's teams are made up (preview.rs), never asked of Apple.
+                        settings::Message::FetchTeams(_) if preview::board().is_some() => Task::none(),
                         settings::Message::FetchTeams(ref email) => {
                             if let Some(account_store) = &self.account_store {
                                 if let Some(account) = account_store.accounts().get(email) {
@@ -1338,10 +1288,9 @@ impl Sidelight {
                 return screen.view(self.look(), has_device, account).map(Message::InstallerScreen);
             }
             ImpactorScreen::Main(screen) => screen.view(self.look(), self.scale).map(Message::MainScreen),
-            ImpactorScreen::Utilities(screen) => screen.view().map(Message::UtilitiesScreen),
-            ImpactorScreen::Settings(screen) => screen
-                .view(&self.account_store, &self.selected_locale)
-                .map(Message::SettingsScreen),
+            ImpactorScreen::Settings(screen) => {
+                return screen.view(self.look(), &self.account_store, &self.selected_locale).map(Message::SettingsScreen);
+            }
             ImpactorScreen::Progress(screen) => screen.view(self.look()).map(Message::ProgressScreen),
         };
         gutter(screen)
@@ -1419,6 +1368,16 @@ impl Sidelight {
         true
     }
 
+    /// Settings shows the chosen device: when another is chosen, or it is unplugged, its name and apps instead.
+    fn settings_device_changed(&mut self) -> Task<Message> {
+        match &mut self.current_screen {
+            ImpactorScreen::Settings(screen) => {
+                screen.device_changed(self.selected_device.clone()).map(Message::SettingsScreen)
+            }
+            _ => Task::none(),
+        }
+    }
+
     fn navigate_to_screen(&mut self, screen_type: ImpactorScreenType) {
         match screen_type {
             ImpactorScreenType::Main => {
@@ -1432,13 +1391,9 @@ impl Sidelight {
                 );
                 std::thread::spawn(move || drop(old));
             }
-            ImpactorScreenType::Utilities => {
-                self.current_screen = ImpactorScreen::Utilities(utilties::UtilitiesScreen::new(
-                    self.selected_device.clone(),
-                ));
-            }
             ImpactorScreenType::Settings => {
-                self.current_screen = ImpactorScreen::Settings(settings::SettingsScreen::new());
+                let screen = settings::SettingsScreen::new(self.selected_device.clone());
+                self.current_screen = ImpactorScreen::Settings(screen);
             }
             ImpactorScreenType::Progress => {
                 self.current_screen = ImpactorScreen::Progress(progress::ProgressScreen::new());
