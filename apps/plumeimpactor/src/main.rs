@@ -25,7 +25,6 @@ mod takeover;
 mod tray;
 
 pub const APP_NAME: &str = "Sidelight";
-pub const APP_NAME_VERSIONED: &str = concat!("Sidelight", " - Version ", env!("CARGO_PKG_VERSION"));
 
 fn main() -> iced::Result {
     env_logger::init();
@@ -138,7 +137,7 @@ fn run_daemon() -> iced::Result {
         screen::Sidelight::view,
     )
     .subscription(screen::Sidelight::subscription)
-    .title(APP_NAME_VERSIONED)
+    .title(APP_NAME)
     .theme(|app: &screen::Sidelight, _| app.look().theme())
     .settings(defaults::default_settings())
     .run()
