@@ -96,7 +96,7 @@ pub struct DeviceResponse {
 #[serde(rename_all = "camelCase")]
 pub struct Device {
     device_id: String,
-    name: String,
+    pub name: String,
     device_number: String,
     device_platform: String,
     status: String,

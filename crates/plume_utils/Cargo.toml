@@ -18,6 +18,9 @@ tokio = { workspace = true, features = ["time", "sync", "io-util"] }
 reqwest.workspace = true
 futures.workspace = true
 log.workspace = true
+env_logger.workspace = true
+regex.workspace = true
+gethostname = "1.1"  # The computer's name, kept out of the log
 image.workspace = true
 goblin.workspace = true
 zip.workspace = true

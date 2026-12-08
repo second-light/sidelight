@@ -27,7 +27,7 @@ mod tray;
 pub const APP_NAME: &str = "Sidelight";
 
 fn main() -> iced::Result {
-    env_logger::init();
+    plume_utils::log_mask::init_logging("error");
 
     rustls::crypto::ring::default_provider()
         .install_default()
@@ -83,9 +83,11 @@ fn main() -> iced::Result {
     });
 
     // Refresh from anywhere: the Tailscale helper runs while the switch is on.
-    if plume_store::AccountStore::load_sync(&Some(defaults::get_data_path().join("accounts.json")))
-        .is_ok_and(|s| s.remote_refresh())
-    {
+    let store = plume_store::AccountStore::load_sync(&Some(defaults::get_data_path().join("accounts.json")));
+    for device in store.iter().flat_map(|s| s.refreshes().values()) {
+        plume_utils::log_mask::hide(&device.name);
+    }
+    if store.is_ok_and(|s| s.remote_refresh()) {
         std::thread::spawn(|| remote::apply_switch(remote::Switched::AtLaunch));
     }
 

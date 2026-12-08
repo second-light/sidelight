@@ -271,6 +271,9 @@ async fn devices(args: DevicesArgs) -> Result<()> {
     };
 
     let p = session.qh_list_devices(&team_id).await?.devices;
+    for device in &p {
+        plume_utils::log_mask::hide(&device.name);
+    }
 
     log::info!("{:#?}", p);
 

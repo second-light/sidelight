@@ -558,7 +558,10 @@ pub(crate) async fn name_of(
         ))
     };
     match tokio::time::timeout(limit, ask).await {
-        Ok(Ok(found)) => found,
+        Ok(Ok(found)) => {
+            crate::log_mask::hide(&found.0);
+            found
+        }
         _ => (String::new(), false),
     }
 }

@@ -1,6 +1,7 @@
 mod bundle;
 mod cgbi;
 mod device;
+pub mod log_mask;
 pub mod device_service_setup;
 mod device_watch;
 mod options;
