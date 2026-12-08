@@ -1454,12 +1454,11 @@ impl Sidelight {
     }
 }
 
-/// A page part that stops short of the scroll handle's gutter (`appearance::GUTTER`).
 /// Windows' title bar in the window's own colour, its words in the text's, dark or light with the computer (board 5).
 fn colour_title_bar(id: window::Id, look: appearance::Look) -> Task<Message> {
     #[cfg(windows)]
     return window::run(id, move |w| {
-        use window::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        use window::raw_window_handle::RawWindowHandle;
         use windows_sys::Win32::Graphics::Dwm::{
             DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute,
         };
@@ -1485,6 +1484,7 @@ fn colour_title_bar(id: window::Id, look: appearance::Look) -> Task<Message> {
     }
 }
 
+/// A page part that stops short of the scroll handle's gutter (`appearance::GUTTER`).
 fn gutter<'a>(part: Element<'a, Message>) -> Element<'a, Message> {
     container(part).padding(iced::Padding { right: appearance::GUTTER, ..iced::Padding::ZERO }).into()
 }

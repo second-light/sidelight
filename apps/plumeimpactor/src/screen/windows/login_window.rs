@@ -502,83 +502,88 @@ pub fn otp_digits(input: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{LoginWindow, Message, code_field, otp_digits};
-    use iced::advanced::widget::Tree;
-    use iced::advanced::{Clipboard, Layout, Shell, clipboard, layout, mouse};
-    use iced::keyboard::{self, Key, Location, Modifiers, key};
-    use iced::{Event, Point, Rectangle, Size};
+    use super::otp_digits;
+    /// iced's stand-in renderer `()` exists only in debug builds, so release test runs leave this out.
+    #[cfg(debug_assertions)]
+    mod typing {
+        use super::super::{LoginWindow, Message, code_field};
+        use iced::advanced::widget::Tree;
+        use iced::advanced::{Clipboard, Layout, Shell, clipboard, layout, mouse};
+        use iced::keyboard::{self, Key, Location, Modifiers, key};
+        use iced::{Event, Point, Rectangle, Size};
 
-    struct Pasted;
-    impl Clipboard for Pasted {
-        fn read(&self, _: clipboard::Kind) -> Option<String> {
-            Some("123 456".into())
-        }
-        fn write(&mut self, _: clipboard::Kind, _: String) {}
-    }
-
-    fn press(key: Key, modifiers: Modifiers, text: Option<&str>) -> Event {
-        Event::Keyboard(keyboard::Event::KeyPressed {
-            modified_key: key.clone(),
-            key,
-            physical_key: key::Physical::Unidentified(key::NativeCode::Unidentified),
-            location: Location::Standard,
-            modifiers,
-            text: text.map(Into::into),
-            repeat: false,
-        })
-    }
-
-    /// The code step's own field, sent `events` as a window would, each change handed to the sign-in window.
-    fn typed(events: &[Event]) -> String {
-        let (mut window, _) = LoginWindow::new();
-        let mut tree: Option<Tree> = None;
-        let bounds = Size::new(256.0, 40.0);
-        for event in events {
-            let mut field: iced::Element<'_, Message, iced::Theme, ()> =
-                code_field(&window.two_factor_code, true).into();
-            let tree = tree.get_or_insert_with(|| Tree::new(&field));
-            tree.diff(&field);
-            let node = field
-                .as_widget_mut()
-                .layout(tree, &(), &layout::Limits::new(Size::ZERO, bounds));
-            let mut messages = Vec::new();
-            field.as_widget_mut().update(
-                tree,
-                event,
-                Layout::new(&node),
-                mouse::Cursor::Available(Point::new(10.0, 10.0)),
-                &(),
-                &mut Pasted,
-                &mut Shell::new(&mut messages),
-                &Rectangle::with_size(bounds),
-            );
-            drop(field);
-            for message in messages {
-                let _ = window.update(message);
+        struct Pasted;
+        impl Clipboard for Pasted {
+            fn read(&self, _: clipboard::Kind) -> Option<String> {
+                Some("123 456".into())
             }
+            fn write(&mut self, _: clipboard::Kind, _: String) {}
         }
-        window.two_factor_code
-    }
 
-    #[test]
-    fn code_field_types_pastes_and_deletes() {
-        let click = Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left));
-        let key = |c: &str| press(Key::Character(c.into()), Modifiers::default(), Some(c));
-        let back = press(Key::Named(key::Named::Backspace), Modifiers::default(), None);
-        // As a window sends it: Command held, V, then Command let go.
-        let held = |m: Modifiers| Event::Keyboard(keyboard::Event::ModifiersChanged(m));
-        let paste = [
-            click.clone(),
-            held(Modifiers::COMMAND),
-            press(Key::Character("v".into()), Modifiers::COMMAND, None),
-            held(Modifiers::default()),
-        ];
-        let typing = [click, key("4"), key("8"), key("a"), key("1"), key("2")];
-        assert_eq!(typed(&typing), "4812");
-        assert_eq!(typed(&[&typing[..], &[back.clone()]].concat()), "481");
-        assert_eq!(typed(&paste), "123456");
-        assert_eq!(typed(&[&paste[..], &[back.clone()]].concat()), "12345");
-        assert_eq!(typed(&[&paste[..], &[back, key("6"), key("7")]].concat()), "123456");
+        fn press(key: Key, modifiers: Modifiers, text: Option<&str>) -> Event {
+            Event::Keyboard(keyboard::Event::KeyPressed {
+                modified_key: key.clone(),
+                key,
+                physical_key: key::Physical::Unidentified(key::NativeCode::Unidentified),
+                location: Location::Standard,
+                modifiers,
+                text: text.map(Into::into),
+                repeat: false,
+            })
+        }
+
+        /// The code step's own field, sent `events` as a window would, each change handed to the sign-in window.
+        fn typed(events: &[Event]) -> String {
+            let (mut window, _) = LoginWindow::new();
+            let mut tree: Option<Tree> = None;
+            let bounds = Size::new(256.0, 40.0);
+            for event in events {
+                let mut field: iced::Element<'_, Message, iced::Theme, ()> =
+                    code_field(&window.two_factor_code, true).into();
+                let tree = tree.get_or_insert_with(|| Tree::new(&field));
+                tree.diff(&field);
+                let node = field
+                    .as_widget_mut()
+                    .layout(tree, &(), &layout::Limits::new(Size::ZERO, bounds));
+                let mut messages = Vec::new();
+                field.as_widget_mut().update(
+                    tree,
+                    event,
+                    Layout::new(&node),
+                    mouse::Cursor::Available(Point::new(10.0, 10.0)),
+                    &(),
+                    &mut Pasted,
+                    &mut Shell::new(&mut messages),
+                    &Rectangle::with_size(bounds),
+                );
+                drop(field);
+                for message in messages {
+                    let _ = window.update(message);
+                }
+            }
+            window.two_factor_code
+        }
+
+        #[test]
+        fn code_field_types_pastes_and_deletes() {
+            let click = Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left));
+            let key = |c: &str| press(Key::Character(c.into()), Modifiers::default(), Some(c));
+            let back = press(Key::Named(key::Named::Backspace), Modifiers::default(), None);
+            // As a window sends it: Command held, V, then Command let go.
+            let held = |m: Modifiers| Event::Keyboard(keyboard::Event::ModifiersChanged(m));
+            let paste = [
+                click.clone(),
+                held(Modifiers::COMMAND),
+                press(Key::Character("v".into()), Modifiers::COMMAND, None),
+                held(Modifiers::default()),
+            ];
+            let typing = [click, key("4"), key("8"), key("a"), key("1"), key("2")];
+            assert_eq!(typed(&typing), "4812");
+            assert_eq!(typed(&[&typing[..], &[back.clone()]].concat()), "481");
+            assert_eq!(typed(&paste), "123456");
+            assert_eq!(typed(&[&paste[..], &[back.clone()]].concat()), "12345");
+            assert_eq!(typed(&[&paste[..], &[back, key("6"), key("7")]].concat()), "123456");
+        }
     }
 
     #[test]
