@@ -402,6 +402,18 @@ impl PackageScreen {
         .into()
     }
 
+    /// The app's name and icon as they'll be installed, for the progress screen.
+    pub fn face(&self) -> (String, Option<image::Handle>) {
+        let name = self
+            .options
+            .custom_name
+            .clone()
+            .or_else(|| self.selected_package.as_ref().and_then(|p| p.get_name()))
+            .unwrap_or_default();
+        let icon = self.custom_icon_handle.clone().or(self.package_icon_handle.clone());
+        (name, icon)
+    }
+
     /// The app's icon; clicked, it asks for another picture (or goes back to the app's own).
     fn icon(
         &self,
@@ -1186,7 +1198,7 @@ fn more_label(look: Look, parts: Parts) -> Element<'static, Message> {
     .into()
 }
 
-const IOS_ICON_CORNER_RADIUS_FACTOR: f32 = 0.225;
+pub(crate) const IOS_ICON_CORNER_RADIUS_FACTOR: f32 = 0.225;
 const IOS_ICON_EDGE: f32 = 1.528_665;
 const IOS_ICON_SHOULDER: f32 = 0.631_493_8;
 const IOS_ICON_KNEE: f32 = 0.074_911_39;
@@ -1195,7 +1207,7 @@ const IOS_ICON_CTRL_SHOULDER: f32 = 0.868_406_95;
 const IOS_ICON_CTRL_CURVE_OUTER: f32 = 0.372_823_83;
 const IOS_ICON_CTRL_CURVE_INNER: f32 = 0.169_059_56;
 
-fn icon_handle_from_bytes(data: &[u8]) -> Option<image::Handle> {
+pub(crate) fn icon_handle_from_bytes(data: &[u8]) -> Option<image::Handle> {
     icon_handle_from_image(::image::load_from_memory(data).ok()?)
 }
 

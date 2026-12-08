@@ -62,7 +62,6 @@ utilities_device_paired_success = "Eşleştirme dosyası başarıyla yüklendi!"
 utilities_paired_success = "Cihaz başarıyla eşleştirildi!"
 utilities_mac_devices_not_supported = "macOS cihazlar desteklenmemektedir"
 
-progress_installing_application = "Uygulama yükleniyor, Bu biraz zaman alacak. Bitene kadar cihazınızı çıkarmayın."
 progress_finished = "Bitti!"
 progress_failed = "Yükleme Başarısız Oldu"
 

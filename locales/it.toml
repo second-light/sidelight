@@ -62,7 +62,6 @@ utilities_device_paired_success = "File di abbinamento installato!"
 utilities_paired_success = "Dispositivo abbinato!"
 utilities_mac_devices_not_supported = "Dispositivi macOS non sono supportati"
 
-progress_installing_application = "Installo l'applicazione, potrebbe volerci qualche secondo. Non disconnettere il dispositivo fino a quando non avrò finito."
 progress_finished = "Finito!"
 progress_failed = "Installazione Fallita"
 

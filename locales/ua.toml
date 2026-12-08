@@ -62,7 +62,6 @@ utilities_device_paired_success = "Файл спряження успішно в
 utilities_paired_success = "Пристрій успішно спряжено!"
 utilities_mac_devices_not_supported = "Пристрої macOS не підтримуються"
 
-progress_installing_application = "Встановлення програми, це займе деякий час. Не відключайте пристрій до завершення."
 progress_finished = "Готово!"
 progress_failed = "Помилка встановлення"
 

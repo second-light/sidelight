@@ -62,7 +62,6 @@ utilities_device_paired_success = "ペアリングファイルのインストー
 utilities_paired_success = "デバイスとのペアリングに成功しました"
 utilities_mac_devices_not_supported = "macOSデバイスはサポートされていません"
 
-progress_installing_application = "アプリケーションをインストールするには時間がかかります。デバイスとの接続を切らないでください。"
 progress_finished = "終了!"
 progress_failed = "インストール失敗"
 

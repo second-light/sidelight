@@ -62,7 +62,6 @@ utilities_device_paired_success = "Pairing-Datei erfolgreich installiert!"
 utilities_paired_success = "Gerät erfolgreich gepaired!"
 utilities_mac_devices_not_supported = "macOS Geräte werden nicht unterstützt"
 
-progress_installing_application = "App wird installiert, dies kann einen Moment dauern. Trenne das Gerät nicht, bis der Vorgang abgeschlossen ist."
 progress_finished = "Fertig!"
 progress_failed = "Installation fehlgeschlagen"
 

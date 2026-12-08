@@ -62,7 +62,6 @@ utilities_device_paired_success = "配對檔案安裝成功！"
 utilities_paired_success = "裝置配對成功！"
 utilities_mac_devices_not_supported = "不支援 Mac 裝置"
 
-progress_installing_application = "正在安裝應用程式，請勿中斷裝置連線"
 progress_finished = "安裝成功"
 progress_failed = "安裝失敗"
 

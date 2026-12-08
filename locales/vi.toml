@@ -62,7 +62,6 @@ utilities_device_paired_success = "Cài đặt tệp ghép nối thành công!"
 utilities_paired_success = "Ghép nối với thiết bị thành công!"
 utilities_mac_devices_not_supported = "Các thiết bị macOS không hỗ trợ"
 
-progress_installing_application = "Đang cài đặt ứng dụng, vui lòng đợi một chút. Không được ngắt kết nối thiết bị cho đến khi cài đặt hoàn tất."
 progress_finished = "Cài đặt ứng dụng thành công!"
 progress_failed = "Không thể cài đặt ứng dụng"
 

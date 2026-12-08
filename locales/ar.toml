@@ -62,7 +62,6 @@ utilities_device_paired_success = "تم تثبيت ملف الإقران بنج�
 utilities_paired_success = "تم إقران الجهاز بنجاح!"
 utilities_mac_devices_not_supported = "أجهزة macOS غير مدعومة"
 
-progress_installing_application = "جارٍ تثبيت التطبيق، سيستغرق ذلك لحظة. لا تفصل الجهاز حتى انتهاء العملية."
 progress_finished = "تم!"
 progress_failed = "فشل التثبيت"
 

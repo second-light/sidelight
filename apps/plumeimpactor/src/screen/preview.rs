@@ -1,6 +1,7 @@
 //! Test builds only (made with SIDELIGHT_TEST_SWITCHES): the app put into one board's state with made-up data, so it
 //! can be photographed beside the boards (`design/screens-6`). `SIDELIGHT_PREVIEW_BOARD` = the board's number,
-//! `SIDELIGHT_PREVIEW_MODE` = `dark` or `light`, `SIDELIGHT_PREVIEW_LONG` = 1 for 40-character names.
+//! `SIDELIGHT_PREVIEW_MODE` = `dark` or `light`, `SIDELIGHT_PREVIEW_LONG` = 1 for 40-character names,
+//! `_THREE` = 1 for board 13's 3-app limit.
 use iced::Task;
 use iced::theme::Mode;
 use idevice::usbmuxd::{Connection, UsbmuxdDevice};
@@ -61,6 +62,8 @@ fn long() -> bool {
     std::env::var_os("SIDELIGHT_PREVIEW_LONG").is_some()
 }
 
+const EXPIRED: &str = "Error: Developer API error 1100: Your session has expired. Please log in.";
+
 /// Apple's own words for its limit of 3 apps from a free Apple ID (as a tester met them), with made-up apps.
 pub const THREE_APPS: &str = "This device has reached the maximum number of installed apps using a free developer \
     profile: {(\n    \"com.example.one\",\n    \"com.example.two\",\n    \"com.example.three\"\n)}";
@@ -112,11 +115,23 @@ impl Sidelight {
         self.devices = if board == 5 { Vec::new() } else { devices() };
         self.selected_device = self.devices.first().cloned();
         let ipa = || std::env::var_os("SIDELIGHT_PREVIEW_IPA").map(std::path::PathBuf::from);
+        let device = self.selected_device.clone();
+        // The made-up app's icon, from the boards' test app.
+        let icon = ipa()
+            .and_then(|path| plume_utils::Package::new(path).ok())
+            .and_then(|p| {
+                p.app_icon_data
+                    .as_ref()
+                    .and_then(|data| package::icon_handle_from_bytes(data))
+            });
         let progress = |status: &str, value: i32| {
             let mut screen = progress::ProgressScreen::new();
             screen.status = status.into();
             screen.progress = value;
             screen.is_installing = true;
+            screen.app = "Pixel Arcade".into();
+            screen.icon = icon.clone();
+            screen.device = device.clone();
             ImpactorScreen::Progress(screen)
         };
         match board {
@@ -156,19 +171,27 @@ impl Sidelight {
                 }
             }
             11 => {
-                self.current_screen = progress("Installing the app", 42);
+                self.current_screen = progress("Signing package...", 70);
                 Task::none()
             }
             12 => {
-                self.current_screen = progress("Installing the app", 100);
+                // The last step at 100 finishes the screen.
+                self.current_screen = progress("Installing...", 90);
                 Task::done(Message::ProgressScreen(
-                    progress::Message::InstallationFinished,
+                    progress::Message::InstallationProgress("Installing...".into(), 100),
                 ))
             }
             13 => {
-                self.current_screen = progress("Installing the app", 80);
+                self.current_screen = progress("Installing...", 80);
                 Task::done(Message::ProgressScreen(
-                    progress::Message::InstallationError(THREE_APPS.into()),
+                    progress::Message::InstallationError(
+                        if std::env::var_os("SIDELIGHT_PREVIEW_THREE").is_some() {
+                            THREE_APPS
+                        } else {
+                            EXPIRED
+                        }
+                        .into(),
+                    ),
                 ))
             }
             14..=17 => Task::done(Message::NavigateToScreen(

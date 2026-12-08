@@ -62,7 +62,6 @@ utilities_device_paired_success = "Файл сопряжения успешно 
 utilities_paired_success = "Устройство успешно сопряжено!"
 utilities_mac_devices_not_supported = "Устройства macOS не поддерживаются"
 
-progress_installing_application = "Установка приложения, это займёт некоторое время. Не отключайте устройство до завершения."
 progress_finished = "Готово!"
 progress_failed = "Ошибка установки"
 

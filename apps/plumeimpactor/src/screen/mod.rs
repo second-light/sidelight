@@ -2,6 +2,7 @@ mod device_service;
 pub(crate) mod general;
 mod package;
 mod preview;
+mod plain_error;
 mod progress;
 pub(crate) mod remote;
 pub(crate) mod settings;
@@ -1341,7 +1342,7 @@ impl Sidelight {
             ImpactorScreen::Settings(screen) => screen
                 .view(&self.account_store, &self.selected_locale)
                 .map(Message::SettingsScreen),
-            ImpactorScreen::Progress(screen) => screen.view().map(Message::ProgressScreen),
+            ImpactorScreen::Progress(screen) => screen.view(self.look()).map(Message::ProgressScreen),
         };
         gutter(screen)
     }
@@ -1453,8 +1454,9 @@ impl Sidelight {
             let (tx, rx) = std::sync::mpsc::channel();
             let progress_rx = std::sync::Arc::new(std::sync::Mutex::new(rx));
 
+            let (app, icon) = installer.face();
             let mut progress_screen = progress::ProgressScreen::new();
-            progress_screen.start_installation(progress_rx.clone());
+            progress_screen.start_installation(progress_rx.clone(), app, icon, device.clone());
 
             let previous = std::mem::replace(
                 &mut self.current_screen,

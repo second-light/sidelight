@@ -62,7 +62,6 @@ utilities_device_paired_success = "¡Archivo de vinculación instalado con éxit
 utilities_paired_success = "¡Dispositivo vinculado con éxito!"
 utilities_mac_devices_not_supported = "Los dispositivos macOS no son compatibles"
 
-progress_installing_application = "Instalando la aplicación, esto tardará un momento. No desconectes el dispositivo hasta que termine."
 progress_finished = "¡Finalizado!"
 progress_failed = "Instalación fallida"
 

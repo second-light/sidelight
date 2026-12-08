@@ -90,7 +90,11 @@ utilities_device_paired_success = "Pairing file installed successfully!"
 utilities_paired_success = "Device paired successfully!"
 utilities_mac_devices_not_supported = "macOS devices are not supported"
 
-progress_installing_application = "Installing application, this will take a moment. Do not disconnect the device until finished."
+progress_installing = "Installing %{app}"
+progress_on = "on %{device}"
+progress_keep_connected = "This takes a moment. Keep the device connected until it's finished."
+progress_now_on = "%{app} is now on %{device}."
+progress_three_apps = "This device already has 3 apps from a free Apple ID. Delete one of them, then try again."
 progress_finished = "Finished!"
 progress_failed = "Installation Failed"
 

@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
 
@@ -83,19 +84,32 @@ impl Device {
         }
     }
 
-    pub async fn installed_apps(&self) -> Result<Vec<SignerAppReal>, Error> {
-        let device = match &self.usbmuxd_device {
-            Some(dev) => dev,
-            None => return Err(Error::Other("Device is not connected via USB".to_string())),
-        };
-
+    /// Every app installed by the user, by bundle ID, as the device describes it.
+    async fn user_apps(&self) -> Result<HashMap<String, Value>, Error> {
+        let device = self
+            .usbmuxd_device
+            .as_ref()
+            .ok_or_else(|| Error::Other("Device is not connected via USB".to_string()))?;
         let provider = device.to_provider(
             UsbmuxdAddr::from_env_var().unwrap_or_default(),
             INSTALLATION_LABEL,
         );
-
         let mut ic = InstallationProxyClient::connect(&provider).await?;
-        let apps = ic.get_apps(Some("User"), None).await?;
+        Ok(ic.get_apps(Some("User"), None).await?)
+    }
+
+    /// Every app installed by the user, bundle ID to the name the device shows.
+    pub async fn app_names(&self) -> Result<HashMap<String, String>, Error> {
+        Ok(self
+            .user_apps()
+            .await?
+            .into_iter()
+            .filter_map(|(id, info)| Some((id, get_app_name_from_info(&info)?)))
+            .collect())
+    }
+
+    pub async fn installed_apps(&self) -> Result<Vec<SignerAppReal>, Error> {
+        let apps = self.user_apps().await?;
 
         let mut found_apps = Vec::new();
 

@@ -13,7 +13,7 @@ pub(crate) use button::{p_button, s_button};
 #[allow(unused)]
 pub(crate) use fonts::{
     HACK, INTER, INTER_MEDIUM, INTER_SEMIBOLD, CHEVRON_BACK, DOWNLOAD, FILE, GEAR, MINUS, PLUS, SHARE, STAR, WRENCH, icon, icon_text,
-    fit, load_fonts, text_width,
+    balance, fit, load_fonts, text_width,
 };
 pub(crate) use drop::drop_back;
 pub(crate) use look::Look;
