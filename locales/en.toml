@@ -22,6 +22,7 @@ donate = "Donate!"
 star_us = "Star us on GitHub!"
 back = "Back"
 cancel = "Cancel"
+continue = "Continue"
 next = "Next"
 
 options_no_package = "No package selected"

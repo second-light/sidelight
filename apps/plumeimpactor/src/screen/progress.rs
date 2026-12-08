@@ -231,15 +231,7 @@ impl ProgressScreen {
         let error = container(inside)
             .padding([10.0, ERROR_MARGIN])
             .width(widest.ceil().min(ERROR_W) + 2.0 * ERROR_MARGIN + 2.0)
-            .style(move |_| container::Style {
-                background: Some(look.fill.into()),
-                border: Border {
-                    color: look.line,
-                    width: 1.0,
-                    radius: appearance::RADIUS.into(),
-                },
-                ..container::Style::default()
-            });
+            .style(move |_| style::field_box(look, false));
         column![
             well(look.red, Symbol::X),
             words(failure.title.clone(), appearance::TEXT_TITLE, look.text).font(INTER_SEMIBOLD),

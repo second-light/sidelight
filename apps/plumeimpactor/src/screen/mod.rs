@@ -1347,55 +1347,65 @@ impl Sidelight {
         gutter(screen)
     }
 
+    /// A question before going on (a certificate reset, an app from another Apple ID), over the page it came from.
     fn view_certificate_reset_prompt(&self) -> Element<'_, Message> {
+        use appearance::{INTER_SEMIBOLD, Symbol, style, symbol};
         let Some(request) = self.certificate_reset_queue.front() else {
             return container(text("")).into();
         };
-
-        let actions = row![
-            button(text("Cancel"))
-                .on_press(Message::CancelCertificateReset)
-                .style(appearance::s_button),
-            button(text("Continue"))
-                .on_press(Message::ConfirmCertificateReset)
-                .style(appearance::p_button),
-        ]
-        .spacing(appearance::THEME_PADDING);
-
+        let look = self.look();
+        let choice = |label: String, go: Message, primary: bool| {
+            button(container(text(label).font(INTER_SEMIBOLD)).center_y(Fill))
+                .height(appearance::MAIN_H_POPUP)
+                .padding([0, 16])
+                .style(move |_, status| {
+                    if primary {
+                        style::primary(look, status)
+                    } else {
+                        style::secondary(look, status)
+                    }
+                })
+                .on_press(go)
+        };
         let dialog = container(
             column![
-                text(&request.title).size(appearance::THEME_FONT_SIZE + 2.0),
-                text(&request.message),
-                actions,
+                row![
+                    symbol(Symbol::Alert, 16.0, look.amber_dot),
+                    text(&request.title).size(14).font(INTER_SEMIBOLD),
+                ]
+                .spacing(9)
+                .align_y(iced::Center),
+                container(
+                    text(&request.message)
+                        .size(appearance::TEXT)
+                        .line_height(1.45)
+                        .color(look.dim)
+                )
+                .padding(iced::Padding {
+                    top: 8.0,
+                    bottom: 16.0,
+                    left: 25.0,
+                    right: 0.0,
+                }),
+                row![
+                    iced::widget::Space::new().width(Fill),
+                    choice(rust_i18n::t!("cancel").into(), Message::CancelCertificateReset, false),
+                    choice(rust_i18n::t!("continue").into(), Message::ConfirmCertificateReset, true),
+                ]
+                .spacing(8),
             ]
-            .spacing(appearance::THEME_PADDING),
+            .width(Fill),
         )
-        .padding(appearance::THEME_PADDING * 2.0)
-        .max_width(420.0)
-        .style(|theme: &iced::Theme| container::Style {
-            background: Some(iced::Background::Color(theme.palette().background)),
-            border: iced::Border {
-                width: 1.0,
-                color: theme.palette().warning,
-                radius: appearance::THEME_CORNER_RADIUS.into(),
-            },
-            ..Default::default()
-        });
-
-        container(dialog)
-            .width(Fill)
-            .height(Fill)
-            .center(Fill)
-            .style(|_theme: &iced::Theme| container::Style {
-                background: Some(iced::Background::Color(iced::Color {
-                    r: 0.0,
-                    g: 0.0,
-                    b: 0.0,
-                    a: 0.45,
-                })),
-                ..Default::default()
-            })
-            .into()
+        .width(400)
+        .padding(iced::Padding {
+            top: 18.0,
+            right: 18.0,
+            bottom: 16.0,
+            left: 18.0,
+        })
+        .style(move |_| style::menu_box(look, 14.0));
+        // Over the whole window, title bar too, as board 10; opaque, so nothing behind it can be pressed meanwhile.
+        iced::widget::opaque(container(dialog).center(Fill).style(move |_| style::scrim(look)))
     }
 
     /// Back to the start unless an install is running or waiting for a sign-in, so the chosen

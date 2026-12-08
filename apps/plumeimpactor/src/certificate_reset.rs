@@ -10,6 +10,17 @@ pub struct ConfirmationRequest {
 }
 
 impl ConfirmationRequest {
+    /// A question, and where its answer arrives.
+    pub fn new(title: &str, message: &str) -> (Self, mpsc::Receiver<bool>) {
+        let (responder, answer) = mpsc::channel();
+        let request = Self {
+            title: title.to_string(),
+            message: message.to_string(),
+            responder,
+        };
+        (request, answer)
+    }
+
     pub fn respond(&self, accepted: bool) {
         let _ = self.responder.send(accepted);
     }
@@ -39,13 +50,7 @@ fn request_channel() -> (
 }
 
 pub fn request_confirmation(title: &str, message: &str) -> bool {
-    let (response_tx, response_rx) = mpsc::channel();
-    let request = ConfirmationRequest {
-        title: title.to_string(),
-        message: message.to_string(),
-        responder: response_tx,
-    };
-
+    let (request, response_rx) = ConfirmationRequest::new(title, message);
     let (request_tx, _) = request_channel();
     if request_tx.send(request).is_err() {
         return false;

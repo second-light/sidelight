@@ -62,6 +62,7 @@ fn long() -> bool {
     std::env::var_os("SIDELIGHT_PREVIEW_LONG").is_some()
 }
 
+const OTHER: &str = "This app is already on iPhone 17 from another Apple ID (team ABCDE12345). Installing over it keeps its files, but it can't read what it kept in the keychain: some apps, games especially, then start again from nothing and can save over the earlier progress. To keep it, install with the Apple ID used before.";
 const EXPIRED: &str = "Error: Developer API error 1100: Your session has expired. Please log in.";
 
 /// Apple's own words for its limit of 3 apps from a free Apple ID (as a tester met them), with made-up apps.
@@ -143,7 +144,7 @@ impl Sidelight {
             }
             // The app read here, so what follows comes after it: Auto Refresh on as the boards show; 8 with More options
             // (a second on, so the scroll handle still shows at the shot), 9 scrolled to its end with Signing open.
-            7..=9 => {
+            7..=10 => {
                 let Some(app) = ipa().and_then(|path| plume_utils::Package::new(path).ok()) else {
                     return Task::none();
                 };
@@ -161,6 +162,18 @@ impl Sidelight {
                         .chain(install(package::Message::MoreOptions)),
                     7 => open,
                     8 => open.chain(more),
+                    // `SIDELIGHT_PREVIEW_OTHER`: the longer question, an app from another Apple ID.
+                    10 => open.chain(Task::done(Message::CertificateResetRequested({
+                        let (request, _) = if std::env::var_os("SIDELIGHT_PREVIEW_OTHER").is_some() {
+                            crate::certificate_reset::ConfirmationRequest::new("Installed with another Apple ID", OTHER)
+                        } else {
+                            crate::certificate_reset::ConfirmationRequest::new(
+                                "Certificate reset required",
+                                crate::certificate_reset::WARNING,
+                            )
+                        };
+                        request
+                    }))),
                     _ => open
                         .chain(more)
                         .chain(wait(700))
