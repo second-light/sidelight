@@ -5,16 +5,10 @@ pub(crate) mod style;
 mod symbols;
 mod widgets;
 
-#[allow(unused)]
-pub(crate) use fonts::{
-    HACK, INTER, INTER_MEDIUM, INTER_SEMIBOLD, CHEVRON_BACK, DOWNLOAD, FILE, GEAR, MINUS, PLUS, SHARE, STAR, WRENCH, icon, icon_text,
-    balance, fit, load_fonts, text_width,
-};
+pub(crate) use fonts::{HACK, INTER, INTER_MEDIUM, INTER_SEMIBOLD, balance, fit, load_fonts, text_width};
 pub(crate) use drop::drop_back;
 pub(crate) use look::Look;
-#[allow(unused)]
 pub(crate) use symbols::{Symbol, symbol, symbol_stroke};
-#[allow(unused)]
 pub(crate) use widgets::{Align, dot, field_ring, nudge, popover, popover_near, radio, ringed, shift, standby, switch, tick};
 
 // The new look's measures (REDESIGN.md, "The look, written down").
@@ -40,4 +34,3 @@ pub(crate) const TEXT_DROP: f32 = 17.0;
 /// Inter's own line height (the boards' "normal"); iced's default is 1.3. For lines stacked one on another.
 pub(crate) const LINE: f32 = 1.21;
 
-pub(crate) const THEME_ICON_SIZE: f32 = 12.0;
