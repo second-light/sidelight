@@ -14,6 +14,11 @@ pub fn board() -> Option<u8> {
     std::env::var("SIDELIGHT_PREVIEW_BOARD").ok()?.parse().ok()
 }
 
+/// The wait before the picture: `SIDELIGHT_PREVIEW_WAIT` (ms), else `ms`.
+pub fn wait_before_shot(ms: u64) -> Task<Message> {
+    wait(std::env::var("SIDELIGHT_PREVIEW_WAIT").ok().and_then(|ms| ms.parse().ok()).unwrap_or(ms))
+}
+
 pub fn mode() -> Option<Mode> {
     option_env!("SIDELIGHT_TEST_SWITCHES")?;
     match std::env::var("SIDELIGHT_PREVIEW_MODE").ok()?.as_str() {
@@ -139,7 +144,8 @@ impl Sidelight {
             3 => Task::done(Message::MainScreen(general::Message::FilesHovered)),
             4 => Task::done(Message::DeviceMenu(true)),
             5 => {
-                self.device_service = Some(super::device_service::Setup::Missing);
+                self.device_service =
+                    Some(super::device_service::preview().unwrap_or(super::device_service::Setup::Missing));
                 Task::none()
             }
             // The app read here, so what follows comes after it: Auto Refresh on as the boards show; 8 with More options
@@ -246,7 +252,7 @@ impl Sidelight {
                         .chain(login(Login::TwoFactorCodeChanged("4812".into())))
                 };
                 open.chain(fill)
-                    .chain(wait(1500))
+                    .chain(wait_before_shot(1500))
                     .chain(iced::window::screenshot(id).map(Message::PreviewShot))
             }
             _ => Task::none(),

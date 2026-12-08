@@ -146,5 +146,5 @@ devsvc_download_failed = "Der Download von Apple brach ab. Prüfe deine Verbindu
 devsvc_save_failed = "Download nicht gespeichert. Prüfe den freien Speicher."
 devsvc_not_apple = "Nicht von Apple signiert, daher nicht verwendet."
 devsvc_install_busy = "Eine andere Installation läuft. Versuche es danach erneut."
-devsvc_install_failed = "Apples Installationsprogramm wurde mit Code %{code} beendet."
+devsvc_install_failed = "Apples Installationsprogramm endete mit Code %{code}."
 devsvc_try_again = "Erneut versuchen"

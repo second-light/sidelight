@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use chrono::{DateTime, Local, Utc};
-use iced::widget::{Space, button, column, container, image, row, text, text_input};
-use iced::{Alignment, Color, Element, Fill, Padding, Task, Theme};
+use iced::widget::{button, column, container, image, row, text, text_input};
+use iced::{Alignment, Color, Element, Fill, Padding, Task};
 use plume_store::{AccountStore, RefreshDevice};
 use rust_i18n::t;
 
@@ -269,6 +269,17 @@ impl RemoteSection {
 
 /// A status as boards 15 and 16 show one: its dot, a line, and dim lines under it (amber where the user is needed).
 fn state<'a>(look: Look, tone: Tone, title: String, under: Vec<(String, bool)>) -> Element<'a, Message> {
+    status(look, tone, title, under, Fill)
+}
+
+/// `state` at any width: the device-service line keeps its words to their own width, so its bar sits beside them.
+pub(super) fn status<'a, M: 'a>(
+    look: Look,
+    tone: Tone,
+    title: String,
+    under: Vec<(String, bool)>,
+    width: iced::Length,
+) -> Element<'a, M> {
     let mut words = column![parts::words(title, appearance::TEXT, look.text)];
     for (line, warm) in under {
         let ink = if warm { look.amber_text } else { look.dim };
@@ -280,18 +291,16 @@ fn state<'a>(look: Look, tone: Tone, title: String, under: Vec<(String, bool)>) 
     let colour = match tone {
         Tone::Good => look.green,
         Tone::Action => look.amber_dot,
+        Tone::Bad => look.red,
         Tone::Quiet => look.dim.scale_alpha(0.55),
     };
     let dot = container(appearance::dot(colour)).padding(Padding { top: 6.0, ..Padding::ZERO });
-    row![dot, words.width(Fill)].spacing(DOT_GAP).into()
+    row![dot, words.width(width)].spacing(DOT_GAP).into()
 }
 
-/// The device-service line's spacing (until Task 14 restyles it): between its lines, and above its button.
-pub(super) const LINE: f32 = 4.0;
-pub(super) const BUTTONS: f32 = 12.0;
 /// The status dot, and the room after it: lines under a dotted one start where its words do.
-const DOT: f32 = 7.0;
-const DOT_GAP: f32 = 9.0;
+pub(super) const DOT: f32 = 7.0;
+pub(super) const DOT_GAP: f32 = 9.0;
 
 /// How a device or Tailscale stands, shown by the dot's colour.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -302,6 +311,8 @@ pub enum Tone {
     Action,
     /// Nothing to do now (away, or not reached yet).
     Quiet,
+    /// Failed (the device-service line).
+    Bad,
 }
 
 /// A device's tone from its state.
@@ -316,45 +327,6 @@ pub fn tone(state: Option<&PhoneState>) -> Tone {
 /// The line under this computer's name when its Tailscale sign-in runs out soon.
 pub fn computer_key_line(at: DateTime<Utc>) -> String {
     t!("remote_key_computer_short", day = date(at)).to_string()
-}
-
-/// A dot coloured by `tone`, then the words (the main page's device-service line).
-pub(super) fn status_line<'a, M: 'a>(tone: Tone, words: iced::widget::Text<'a>) -> Element<'a, M> {
-    let dot = container(Space::new().width(DOT).height(DOT)).style(move |theme: &Theme| {
-        let p = theme.palette();
-        let color = match tone {
-            Tone::Good => p.primary,
-            Tone::Action => p.danger,
-            Tone::Quiet => p.text.scale_alpha(0.3),
-        };
-        container::Style {
-            background: Some(color.into()),
-            border: iced::Border { radius: (DOT / 2.0).into(), ..Default::default() },
-            ..Default::default()
-        }
-    });
-    row![dot, words].spacing(DOT_GAP).align_y(Alignment::Center).into()
-}
-
-/// Lines under a dotted one start where its words do.
-pub(super) fn indented<'a, M: 'a>(content: impl Into<Element<'a, M>>) -> Element<'a, M> {
-    container(content).padding(iced::Padding { left: DOT + DOT_GAP, ..Default::default() }).into()
-}
-
-pub(super) fn dim<'a>(words: impl text::IntoFragment<'a>) -> iced::widget::Text<'a> {
-    text(words)
-        .size(appearance::THEME_FONT_SIZE - 1.0)
-        .style(|theme: &Theme| text::Style { color: Some(theme.palette().text.scale_alpha(0.6)) })
-}
-
-pub(super) fn small_button<'a, M: Clone + 'a>(
-    words: impl text::IntoFragment<'a>,
-    press: Option<M>,
-) -> iced::widget::Button<'a, M> {
-    button(text(words).size(appearance::THEME_FONT_SIZE))
-        .on_press_maybe(press)
-        .padding([5, 12])
-        .style(appearance::s_button)
 }
 
 /// Runs `work` on a thread of its own with a Tokio runtime (the helper's client and the tunnel

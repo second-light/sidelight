@@ -1,13 +1,15 @@
 //! The main page's line on a PC without Apple's device service: the offer to set it up, and how that goes
 //! (docs/windows-device-service.md).
 
-use iced::widget::{column, row, text};
-use iced::{Alignment, Element, Fill};
+use iced::widget::{Space, container, progress_bar, row};
+use iced::{Alignment, Border, Element, Fill, Padding};
 use plume_utils::device_service_setup::{SetupError, Step};
 use rust_i18n::t;
 
 use super::Message;
-use super::remote::{BUTTONS, LINE, Tone, dim, indented, small_button, status_line};
+use super::parts;
+use super::remote::{Tone, status};
+use crate::appearance::{Look, style};
 
 /// Where setting up Apple's device service stands.
 #[derive(Debug, Clone, PartialEq)]
@@ -148,8 +150,9 @@ fn failure_words(error: &SetupError) -> String {
     .to_string()
 }
 
-/// Every state has a headline and a dimmer line under it, so the page doesn't jump as the state changes.
-pub fn view(setup: &Setup) -> Element<'_, Message> {
+/// Every state has a headline and a dimmer line under it, so the page doesn't jump as the state changes; boxed as
+/// boards 5 and 6, with a thin bar beside the words while downloading.
+pub fn view(look: Look, setup: &Setup) -> Element<'_, Message> {
     let mb = |bytes: u64| (bytes as f64 / 1e6).round() as u64;
     let (tone, words, help, button) = match setup {
         Setup::Missing => (Tone::Action, t!("devsvc_missing"), t!("devsvc_missing_help"), Some(t!("devsvc_set_up"))),
@@ -167,17 +170,36 @@ pub fn view(setup: &Setup) -> Element<'_, Message> {
         Setup::Installing => (Tone::Quiet, t!("devsvc_installing"), t!("devsvc_installing_help"), None),
         Setup::Ready => (Tone::Good, t!("devsvc_ready"), t!("devsvc_ready_help"), None),
         Setup::Restart => (Tone::Action, t!("devsvc_restart"), t!("devsvc_restart_help"), None),
-        Setup::Failed(why) => (Tone::Action, t!("devsvc_failed"), why.clone().into(), Some(t!("devsvc_try_again"))),
+        Setup::Failed(why) => (Tone::Bad, t!("devsvc_failed"), why.clone().into(), Some(t!("devsvc_try_again"))),
     };
-    let lines = column![status_line(tone, text(words.to_string())), indented(dim(help.to_string()))]
-        .spacing(LINE)
-        .width(Fill);
-    let mut line = row![lines].spacing(BUTTONS).align_y(Alignment::Center);
-    if let Some(button) = button {
-        line = line.push(small_button(button.to_string(), Some(Message::SetUpDeviceService)));
+    let mut line = row![status(look, tone, words.into(), vec![(help.into(), false)], iced::Length::Shrink)]
+        .spacing(GAP)
+        .align_y(Alignment::Center);
+    if let Setup::Downloading { done, total } = *setup
+        && total > 0
+    {
+        let bar = progress_bar(0.0..=total as f32, done as f32).length(BAR_W).girth(BAR_H).style(move |_| {
+            progress_bar::Style { border: Border { radius: (BAR_H / 2.0).into(), ..Border::default() }, ..style::bar(look) }
+        });
+        line = line.push(bar);
     }
-    line.into()
+    line = line.push(Space::new().width(Fill));
+    if let Some(button) = button {
+        line = line.push(parts::small(look, button.into(), None, Some(Message::SetUpDeviceService)));
+    }
+    container(line)
+        .width(Fill)
+        .padding(PADDING)
+        .style(move |_| style::group(look))
+        .into()
 }
+
+/// The box's room between its parts, its padding, and the download bar's size (board 6). Board 6 has 10 above and
+/// below; iced sets the two lines 2.5 points tighter than the board's browser.
+const GAP: f32 = 12.0;
+const PADDING: Padding = Padding { top: 11.5, right: 12.0, bottom: 11.0, left: 13.0 };
+const BAR_W: f32 = 120.0;
+const BAR_H: f32 = 4.0;
 
 /// A test build's preview of the line (`SIDELIGHT_PREVIEW_DEVICE_SERVICE` = `missing`, `finding`, `downloading`,
 /// `allow`, `installing`, `ready`, `restart`, or `failed` and each failure's own words: `failed-listed`,
@@ -288,32 +310,37 @@ mod tests {
         assert_eq!(words.iter().collect::<std::collections::HashSet<_>>().len(), 7, "{words:?}");
     }
 
-    /// Every language keeps each of the line's two lines on one line beside its button, so the page never jumps.
-    /// Measured on Windows (all 15 languages in all 12 states): a line and its button of up to 75 of
-    /// the window's fixed-width letters stayed on one line, 76 or more wrapped. One letter is kept spare. Chinese and
-    /// Japanese letters count two; the headline's letters are a point bigger than the dimmer line's.
+    /// Every language keeps each of the line's two lines on one line beside its button (and the download bar), so
+    /// the page never jumps: measured in Inter at the window's fixed width, with 4 points spare for Windows' rendering.
     #[test]
     fn every_translation_fits_on_one_line_beside_its_button() {
-        use crate::appearance::THEME_FONT_SIZE;
-        use unicode_width::UnicodeWidthStr;
-        const FITS: usize = 74;
+        use crate::appearance::{INTER, INTER_MEDIUM, MARGIN, TEXT, TEXT_HELP, text_width};
+        use crate::screen::remote::{DOT, DOT_GAP};
+        iced::advanced::graphics::text::font_system()
+            .write()
+            .unwrap()
+            .load_font(include_bytes!("../appearance/InterVariable.ttf").as_slice().into());
+        const SPARE: f32 = 4.0;
+        // The window's 575 less the page's margins, the box's border and padding, the dot, and the gap before the
+        // space that pushes the button right.
+        let room = 575.0 - 2.0 * MARGIN - 2.0 - PADDING.left - PADDING.right - DOT - DOT_GAP - GAP - SPARE;
         let mut too_long = Vec::new();
         for locale in rust_i18n::available_locales!() {
-            let set_up = t!("devsvc_set_up", locale = locale).width();
-            let try_again = t!("devsvc_try_again", locale = locale).width();
-            let headline = |width: usize| (width as f32 * THEME_FONT_SIZE / (THEME_FONT_SIZE - 1.0)).ceil() as usize;
+            let button = |key: &str| GAP + text_width(&t!(key, locale = locale), 12.5, INTER_MEDIUM) + 2.0 * 13.0;
+            let (set_up, try_again, bar) = (button("devsvc_set_up"), button("devsvc_try_again"), BAR_W + GAP);
             let lines = [
                 ("devsvc_missing", set_up, true),
                 ("devsvc_missing_help", set_up, false),
-                ("devsvc_downloading", 0, true),
-                ("devsvc_allow", 0, true),
-                ("devsvc_allow_help", 0, false),
-                ("devsvc_installing", 0, true),
-                ("devsvc_installing_help", 0, false),
-                ("devsvc_ready", 0, true),
-                ("devsvc_ready_help", 0, false),
-                ("devsvc_restart", 0, true),
-                ("devsvc_restart_help", 0, false),
+                ("devsvc_downloading", bar, true),
+                ("devsvc_downloading_help", bar, false),
+                ("devsvc_allow", 0.0, true),
+                ("devsvc_allow_help", 0.0, false),
+                ("devsvc_installing", 0.0, true),
+                ("devsvc_installing_help", 0.0, false),
+                ("devsvc_ready", 0.0, true),
+                ("devsvc_ready_help", 0.0, false),
+                ("devsvc_restart", 0.0, true),
+                ("devsvc_restart_help", 0.0, false),
                 ("devsvc_failed", try_again, true),
                 ("devsvc_not_allowed", try_again, false),
                 ("devsvc_not_listed", try_again, false),
@@ -323,11 +350,11 @@ mod tests {
                 ("devsvc_install_busy", try_again, false),
                 ("devsvc_install_failed", try_again, false),
             ];
-            for (key, button, is_headline) in lines {
-                let words = t!(key, locale = locale, code = 1603);
-                let width = if is_headline { headline(words.width()) } else { words.width() };
-                if words.starts_with("devsvc_") || width + button > FITS {
-                    too_long.push(format!("{locale} {key}: {words}"));
+            for (key, beside, headline) in lines {
+                let words = t!(key, locale = locale, code = 1603, done = 40, total = 40);
+                let width = text_width(&words, if headline { TEXT } else { TEXT_HELP }, INTER);
+                if words.starts_with("devsvc_") || width + beside > room {
+                    too_long.push(format!("{locale} {key}: {width:.0} + {beside:.0} > {room:.0}: {words}"));
                 }
             }
             let progress = t!("devsvc_downloading_help", locale = locale, done = 13, total = 40);

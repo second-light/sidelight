@@ -94,6 +94,8 @@ fn test_commands(path: &String) -> futures::channel::mpsc::UnboundedReceiver<Mes
 pub enum Message {
     /// The computer switched between light and dark (or said which it is at start-up).
     ModeChanged(iced::theme::Mode),
+    /// A window opened: on Windows its title bar takes the window's colour.
+    WindowOpened(window::Id),
     /// Test builds: put the app in a board's state (`preview.rs`).
     PreviewBoard(u8),
     /// The main page's "Set up" (or "Try again") for Apple's device service.
@@ -302,9 +304,7 @@ impl Sidelight {
                 None if !main_page => iced::widget::operation::snap_to_end(settings::SCROLL),
                 _ => Task::none(),
             })
-            .chain(wait(
-                std::env::var("SIDELIGHT_PREVIEW_WAIT").ok().and_then(|ms| ms.parse().ok()).unwrap_or(1500),
-            ))
+            .chain(preview::wait_before_shot(1500))
             .chain(match board {
                 Some(18 | 19) => Task::none(),
                 _ => window::screenshot(window).map(Message::PreviewShot),
@@ -335,8 +335,10 @@ impl Sidelight {
         match message {
             Message::ModeChanged(mode) => {
                 self.mode = preview::mode().unwrap_or(mode);
-                Task::none()
+                let windows = self.main_window.into_iter().chain(self.login_windows.keys().copied());
+                Task::batch(windows.map(|id| colour_title_bar(id, self.look())).collect::<Vec<_>>())
             }
+            Message::WindowOpened(id) => colour_title_bar(id, self.look()),
             Message::PreviewBoard(board) => self.preview_board(board),
             Message::Scaled(scale) => {
                 self.scale = scale;
@@ -1250,6 +1252,7 @@ impl Sidelight {
             remote_subscription,
             motion_subscription,
             iced::system::theme_changes().map(Message::ModeChanged),
+            window::open_events().map(Message::WindowOpened),
         ])
     }
 
@@ -1265,7 +1268,7 @@ impl Sidelight {
         let top_bar = gutter(self.view_top_bar());
         let mut parts = vec![top_bar];
         if let (ImpactorScreen::Main(_), Some(setup)) = (&self.current_screen, &self.device_service) {
-            parts.push(gutter(device_service::view(setup)));
+            parts.push(gutter(device_service::view(self.look(), setup)));
         }
         parts.push(screen_content);
         let base: Element<'_, Message> = container(column(parts).spacing(appearance::GAP))
@@ -1452,6 +1455,36 @@ impl Sidelight {
 }
 
 /// A page part that stops short of the scroll handle's gutter (`appearance::GUTTER`).
+/// Windows' title bar in the window's own colour, its words in the text's, dark or light with the computer (board 5).
+fn colour_title_bar(id: window::Id, look: appearance::Look) -> Task<Message> {
+    #[cfg(windows)]
+    return window::run(id, move |w| {
+        use window::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        use windows_sys::Win32::Graphics::Dwm::{
+            DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute,
+        };
+        let Ok(handle) = w.window_handle() else { return };
+        let RawWindowHandle::Win32(handle) = handle.as_raw() else { return };
+        // A COLORREF: 0x00BBGGRR.
+        let colorref = |c: iced::Color| {
+            let [r, g, b, _] = c.into_rgba8();
+            u32::from(r) | u32::from(g) << 8 | u32::from(b) << 16
+        };
+        let set = |attribute, value: u32| unsafe {
+            DwmSetWindowAttribute(handle.hwnd.get() as _, attribute as u32, (&raw const value).cast(), 4);
+        };
+        set(DWMWA_USE_IMMERSIVE_DARK_MODE, u32::from(look.dark));
+        set(DWMWA_CAPTION_COLOR, colorref(look.bg));
+        set(DWMWA_TEXT_COLOR, colorref(look.text));
+    })
+    .discard();
+    #[cfg(not(windows))]
+    {
+        let _ = (id, look);
+        Task::none()
+    }
+}
+
 fn gutter<'a>(part: Element<'a, Message>) -> Element<'a, Message> {
     container(part).padding(iced::Padding { right: appearance::GUTTER, ..iced::Padding::ZERO }).into()
 }

@@ -51,7 +51,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-registry = "0.5"                                                       # Reading the start-at-login entry
-windows-sys = { version = "0.59", features = ["Win32_System_Power"] }         # Keeping awake while apps are due
+windows-sys = { version = "0.59", features = ["Win32_System_Power", "Win32_Foundation", "Win32_Graphics_Dwm"] } # Keeping awake; the title bar's colour
 
 [dev-dependencies]
 unicode-width = "0.2"  # How wide each translation of the device-service line is
