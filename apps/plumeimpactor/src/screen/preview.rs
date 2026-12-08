@@ -35,6 +35,28 @@ pub fn wait(ms: u64) -> Task<Message> {
     .discard()
 }
 
+/// A frame `t` seconds into a transition: `SIDELIGHT_PREVIEW_FRAMES` = a file it is added to, to measure smoothness;
+/// `SIDELIGHT_PREVIEW_HOLD` = seconds the motion stops at, to photograph one moment. Gives the time to draw.
+pub fn frame(t: f32) -> f32 {
+    if option_env!("SIDELIGHT_TEST_SWITCHES").is_none() {
+        return t;
+    }
+    if let Some(path) = std::env::var_os("SIDELIGHT_PREVIEW_FRAMES") {
+        use std::io::Write;
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+        {
+            let _ = writeln!(f, "{t:.4}");
+        }
+    }
+    std::env::var("SIDELIGHT_PREVIEW_HOLD")
+        .ok()
+        .and_then(|h| h.parse().ok())
+        .map_or(t, |h: f32| t.min(h))
+}
+
 fn long() -> bool {
     std::env::var_os("SIDELIGHT_PREVIEW_LONG").is_some()
 }
@@ -111,17 +133,26 @@ impl Sidelight {
                     return Task::none();
                 };
                 let install = |m: package::Message| Task::done(Message::InstallerScreen(m));
-                let open = Task::done(Message::MainScreen(general::Message::NavigateToInstaller(app)))
-                    .chain(install(package::Message::ToggleRefresh(true)));
+                let open = Task::done(Message::MainScreen(general::Message::NavigateToInstaller(
+                    app,
+                )))
+                .chain(install(package::Message::ToggleRefresh(true)));
                 let more = wait(1000).chain(install(package::Message::MoreOptions));
                 match board {
+                    // `SIDELIGHT_PREVIEW_CLOSE`: More options opened and closed again first, to time the closing.
+                    7 if std::env::var_os("SIDELIGHT_PREVIEW_CLOSE").is_some() => open
+                        .chain(more)
+                        .chain(wait(2000))
+                        .chain(install(package::Message::MoreOptions)),
                     7 => open,
                     8 => open.chain(more),
                     _ => open
                         .chain(more)
                         .chain(wait(700))
                         .chain(iced::widget::operation::snap_to_end(package::OPTIONS))
-                        .chain(install(package::Message::Menu(Some(package::Choice::Signing)))),
+                        .chain(install(package::Message::Menu(Some(
+                            package::Choice::Signing,
+                        )))),
                 }
             }
             11 => {

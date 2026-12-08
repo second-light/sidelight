@@ -143,7 +143,12 @@ pub(crate) fn select(look: Look, open: bool, status: button::Status) -> button::
         button::Status::Pressed => look.press(look.fill),
         _ => look.fill,
     };
-    plain(look, fill, if open { look.accent } else { look.line }, RADIUS)
+    plain(
+        look,
+        fill,
+        if open { look.accent } else { look.line },
+        RADIUS,
+    )
 }
 
 /// A control with nothing round it (a tick box's row, the app's icon, More options).
@@ -246,9 +251,16 @@ pub(crate) fn field(look: Look, status: text_input::Status) -> text_input::Style
 }
 
 /// Lists: no rail; a dim handle, at `thumb` under the pointer and `resting` away from it.
-pub(crate) fn scroll(look: Look, status: scrollable::Status, thumb: f32, resting: f32) -> scrollable::Style {
+pub(crate) fn scroll(
+    look: Look,
+    status: scrollable::Status,
+    thumb: f32,
+    resting: f32,
+) -> scrollable::Style {
     let over = !matches!(status, scrollable::Status::Active { .. });
-    let handle = look.dim.scale_alpha(0.35 * if over { thumb } else { resting });
+    let handle = look
+        .dim
+        .scale_alpha(0.35 * if over { thumb } else { resting });
     let rail = scrollable::Rail {
         background: None,
         border: Border::default(),

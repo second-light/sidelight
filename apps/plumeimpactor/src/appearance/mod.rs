@@ -21,7 +21,7 @@ pub(crate) use picklist::s_pick_list;
 #[allow(unused)]
 pub(crate) use symbols::{Symbol, symbol, symbol_stroke};
 #[allow(unused)]
-pub(crate) use widgets::{Align, dot, nudge, popover, radio, ringed, shift, switch, tick};
+pub(crate) use widgets::{Align, dot, nudge, popover, radio, ringed, shift, standby, switch, tick};
 
 // The new look's measures (REDESIGN.md, "The look, written down").
 pub(crate) const MARGIN: f32 = 16.0;

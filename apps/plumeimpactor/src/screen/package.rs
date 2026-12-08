@@ -7,7 +7,7 @@ use iced::Alignment::{Center, End};
 use iced::Length::Fill;
 use iced::widget::text::LineHeight;
 use iced::widget::{
-    Column, Space, button, column, container, hover, image, row, rule, scrollable, stack, text, text_input,
+    Column, button, column, container, hover, image, row, rule, scrollable, stack, text, text_input,
 };
 use iced::{Border, Color, Element, Padding, Radians, Rotation, Shadow, Task, Vector};
 use plume_utils::{Package, PlistInfoTrait, SignerInstallMode, SignerMode, SignerOptions};
@@ -15,8 +15,8 @@ use rust_i18n::t;
 use tiny_skia::{FillRule, Mask, Path, PathBuilder, Transform};
 
 use crate::appearance::{
-    self, Align, GAP, GUTTER, INTER_MEDIUM, INTER_SEMIBOLD, LINE, Look, RADIUS, Symbol, nudge, popover, ringed, shift,
-    style, switch, symbol, symbol_stroke, tick,
+    self, Align, GAP, GUTTER, INTER_MEDIUM, INTER_SEMIBOLD, LINE, Look, RADIUS, Symbol, nudge,
+    popover, ringed, shift, standby, style, switch, symbol, symbol_stroke, tick,
 };
 use crate::motion::{self, Direction, Parts};
 
@@ -138,13 +138,29 @@ impl PackageScreen {
             return Task::none();
         }
         // Closing while the handle still shows after opening: it fades from there, not from nothing.
-        let from = if self.advanced { self.transition.map_or(0.0, |_| self.parts().hint) } else { 1.0 };
+        let from = if self.advanced {
+            self.transition.map_or(0.0, |_| self.parts().hint)
+        } else {
+            1.0
+        };
         self.advanced = !self.advanced;
         self.menu = None;
-        let direction = if self.advanced { Direction::Open } else { Direction::Close };
-        self.transition = Some(Moving { direction, start: now, t: 0.0, from });
+        let direction = if self.advanced {
+            Direction::Open
+        } else {
+            Direction::Close
+        };
+        self.transition = Some(Moving {
+            direction,
+            start: now,
+            t: 0.0,
+            from,
+        });
         if self.advanced {
-            iced::widget::operation::snap_to(OPTIONS, iced::widget::operation::RelativeOffset::START)
+            iced::widget::operation::snap_to(
+                OPTIONS,
+                iced::widget::operation::RelativeOffset::START,
+            )
         } else {
             Task::none()
         }
@@ -247,7 +263,7 @@ impl PackageScreen {
             Message::MoreOptions => self.swap(),
             Message::Frame(now) => {
                 if let Some(m) = &mut self.transition {
-                    m.t = now.duration_since(m.start).as_secs_f32();
+                    m.t = super::preview::frame(now.duration_since(m.start).as_secs_f32());
                     if m.t >= m.direction.lasts() {
                         self.transition = None;
                     }
@@ -356,27 +372,32 @@ impl PackageScreen {
     }
 
     /// `account`: the Apple ID it signs with, if one is signed in.
-    pub fn view(&self, look: Look, has_device: bool, account: Option<&str>) -> Element<'_, Message> {
+    pub fn view(
+        &self,
+        look: Look,
+        has_device: bool,
+        account: Option<&str>,
+    ) -> Element<'_, Message> {
         let Some(pkg) = &self.selected_package else {
             return column![
-                text(t!("options_no_package")).size(appearance::TEXT_TITLE).color(look.text),
+                text(t!("options_no_package"))
+                    .size(appearance::TEXT_TITLE)
+                    .color(look.text),
                 text(t!("options_go_back_and_get_package")).color(look.dim),
             ]
             .spacing(appearance::INNER)
             .into();
         };
         let parts = self.parts();
-        let basic: Element<'_, Message> = if parts.basic.0 > 0.0 {
-            shift(parts.basic.1, self.basic(look, parts.basic.0, pkg, account))
-        } else {
-            Space::new().into()
-        };
-        let options: Element<'_, Message> = if parts.groups.iter().any(|g| g.0 > 0.0) {
-            self.options(look, parts)
-        } else {
-            Space::new().into()
-        };
-        let inset = |e: Element<'static, Message>| container(e).padding(Padding { right: GUTTER, ..Padding::ZERO });
+        // Both views stay laid out, the hidden one faded to nothing, so neither has to be made in the middle of the motion.
+        let basic = standby(
+            !self.advanced,
+            shift(
+                parts.basic.1,
+                inset(self.basic(look, parts.basic.0, pkg, account)),
+            ),
+        );
+        let options = standby(self.advanced, self.options(look, parts));
         column![
             stack![basic, options].width(Fill).height(Fill),
             inset(more_label(look, parts)),
@@ -387,14 +408,33 @@ impl PackageScreen {
     }
 
     /// The app's icon; clicked, it asks for another picture (or goes back to the app's own).
-    fn icon(&self, look: Look, alpha: f32, size: f32, badge: f32, hang: Vector) -> Element<'static, Message> {
-        let picture: Element<'static, Message> = match self.custom_icon_handle.as_ref().or(self.package_icon_handle.as_ref()) {
-            Some(handle) => image(handle.clone()).width(size).height(size).opacity(alpha).into(),
+    fn icon(
+        &self,
+        look: Look,
+        alpha: f32,
+        size: f32,
+        badge: f32,
+        hang: Vector,
+    ) -> Element<'static, Message> {
+        let picture: Element<'static, Message> = match self
+            .custom_icon_handle
+            .as_ref()
+            .or(self.package_icon_handle.as_ref())
+        {
+            Some(handle) => image(handle.clone())
+                .width(size)
+                .height(size)
+                .opacity(alpha)
+                .into(),
             None => container(symbol(Symbol::Grid, size * 0.4, look.dim))
                 .center(size)
                 .style(move |_| container::Style {
                     background: Some(look.raised.into()),
-                    border: Border { color: look.line, width: 1.0, radius: (size * IOS_ICON_CORNER_RADIUS_FACTOR).into() },
+                    border: Border {
+                        color: look.line,
+                        width: 1.0,
+                        radius: (size * IOS_ICON_CORNER_RADIUS_FACTOR).into(),
+                    },
                     ..container::Style::default()
                 })
                 .into(),
@@ -403,11 +443,21 @@ impl PackageScreen {
             .center(badge)
             .style(move |_| container::Style {
                 background: Some(look.raised.into()),
-                border: Border { color: look.line, width: 1.0, radius: (badge / 2.0).into() },
+                border: Border {
+                    color: look.line,
+                    width: 1.0,
+                    radius: (badge / 2.0).into(),
+                },
                 ..container::Style::default()
             });
-        let corner = container(nudge(hang, pencil)).align_right(size).align_bottom(size);
-        let message = if self.custom_icon_path.is_some() { Message::ClearCustomIcon } else { Message::SetCustomIcon };
+        let corner = container(nudge(hang, pencil))
+            .align_right(size)
+            .align_bottom(size);
+        let message = if self.custom_icon_path.is_some() {
+            Message::ClearCustomIcon
+        } else {
+            Message::SetCustomIcon
+        };
         button(stack![picture, corner])
             .padding(0)
             .style(move |_, status| style::bare(look, status))
@@ -416,21 +466,48 @@ impl PackageScreen {
     }
 
     /// Board 7: the icon, the name, Auto Refresh and the Apple ID, in the middle of the page.
-    fn basic(&self, look: Look, alpha: f32, pkg: &Package, account: Option<&str>) -> Element<'_, Message> {
+    fn basic(
+        &self,
+        look: Look,
+        alpha: f32,
+        pkg: &Package,
+        account: Option<&str>,
+    ) -> Element<'_, Message> {
         let look = look.fade(alpha);
-        let name = self.options.custom_name.clone().or_else(|| pkg.get_name()).unwrap_or_default();
-        let id = self.options.custom_identifier.clone().or_else(|| pkg.get_bundle_identifier()).unwrap_or_default();
-        let version = self.options.custom_version.clone().or_else(|| pkg.get_version()).unwrap_or_default();
+        let name = self
+            .options
+            .custom_name
+            .clone()
+            .or_else(|| pkg.get_name())
+            .unwrap_or_default();
+        let id = self
+            .options
+            .custom_identifier
+            .clone()
+            .or_else(|| pkg.get_bundle_identifier())
+            .unwrap_or_default();
+        let version = self
+            .options
+            .custom_version
+            .clone()
+            .or_else(|| pkg.get_version())
+            .unwrap_or_default();
         // A soft shadow under the icon, as the boards' drop-shadow.
-        let icon = container(self.icon(look, alpha, 76.0, 24.0, Vector::new(6.0, 2.0))).style(move |_| container::Style {
-            shadow: Shadow {
-                color: Color::from_rgba(0.0, 0.0, 0.0, 0.22 * alpha),
-                offset: Vector::new(0.0, 6.0),
-                blur_radius: 14.0,
-            },
-            border: Border { radius: (76.0 * IOS_ICON_CORNER_RADIUS_FACTOR).into(), ..Border::default() },
-            ..container::Style::default()
-        });
+        let icon =
+            container(self.icon(look, alpha, 76.0, 24.0, Vector::new(6.0, 6.0))).style(move |_| {
+                container::Style {
+                    shadow: Shadow {
+                        color: Color::from_rgba(0.0, 0.0, 0.0, 0.22 * alpha),
+                        offset: Vector::new(0.0, 6.0),
+                        blur_radius: 14.0,
+                    },
+                    border: Border {
+                        radius: (76.0 * IOS_ICON_CORNER_RADIUS_FACTOR).into(),
+                        ..Border::default()
+                    },
+                    ..container::Style::default()
+                }
+            });
         let name_field = text_input("", &name)
             .on_input(Message::UpdateCustomName)
             .size(15)
@@ -441,29 +518,58 @@ impl PackageScreen {
             .width(260)
             .style(move |_, status| style::field(look, status));
         let ident = column![
-            container(icon).padding(Padding { bottom: 4.0, ..Padding::ZERO }),
+            container(icon).padding(Padding {
+                bottom: 4.0,
+                ..Padding::ZERO
+            }),
             name_field,
             words(format!("{id} · {version}"), appearance::TEXT_HELP, look.dim),
         ]
         .spacing(10)
         .align_x(Center);
         let who: Element<'_, Message> = match account {
-            Some(email) => row![words(email.to_string(), appearance::TEXT, look.text), small(look, t!("change").into(), None, Some(Message::ChangeAccount))]
-                .spacing(10)
-                .align_y(Center)
-                .into(),
-            None => row![words(t!("not_signed_in"), appearance::TEXT, look.dim), small(look, t!("sign_in").into(), None, Some(Message::ChangeAccount))]
-                .spacing(10)
-                .align_y(Center)
-                .into(),
+            Some(email) => row![
+                words(email.to_string(), appearance::TEXT, look.text),
+                small(
+                    look,
+                    t!("change").into(),
+                    None,
+                    Some(Message::ChangeAccount)
+                )
+            ]
+            .spacing(10)
+            .align_y(Center)
+            .into(),
+            None => row![
+                words(t!("not_signed_in"), appearance::TEXT, look.dim),
+                small(
+                    look,
+                    t!("sign_in").into(),
+                    None,
+                    Some(Message::ChangeAccount)
+                )
+            ]
+            .spacing(10)
+            .align_y(Center)
+            .into(),
         };
         let rows = column![
-            setting(look, t!("options_auto_refresh"), Some(t!("options_auto_refresh_help").into()), switch(look, self.options.refresh, Message::ToggleRefresh)),
+            setting(
+                look,
+                t!("options_auto_refresh"),
+                Some(t!("options_auto_refresh_help").into()),
+                switch(look, self.options.refresh, Message::ToggleRefresh)
+            ),
             line(look),
             setting(look, t!("apple_id"), None, who),
         ];
-        let rows = container(rows).width(440).padding(1).style(move |_| style::group(look));
-        container(column![ident, rows].spacing(22).align_x(Center)).center(Fill).into()
+        let rows = container(rows)
+            .width(440)
+            .padding(1)
+            .style(move |_| style::group(look));
+        container(column![ident, rows].spacing(22).align_x(Center))
+            .center(Fill)
+            .into()
     }
 
     /// Boards 8 and 9: every option, in two columns of groups that rise into place a row at a time.
@@ -480,53 +586,125 @@ impl PackageScreen {
             place(1, self.advanced_group(fade(1))),
             place(2, self.install_group(fade(2))),
         ];
-        let columns = row![left.spacing(GAP).width(Fill), right.spacing(GAP).width(Fill)].spacing(GAP);
+        let columns = row![
+            left.spacing(GAP).width(Fill),
+            right.spacing(GAP).width(Fill)
+        ]
+        .spacing(GAP);
         let resting = parts.thumb * parts.hint * self.transition.map_or(0.0, |m| m.from);
-        scrollable(container(columns).padding(Padding { right: GUTTER, ..Padding::ZERO }))
-            .id(OPTIONS)
-            .direction(scrollable::Direction::Vertical(style::scrollbar()))
-            .style(move |_, status| style::scroll(look, status, parts.thumb, resting))
-            .height(Fill)
-            .into()
+        scrollable(container(columns).padding(Padding {
+            right: GUTTER,
+            ..Padding::ZERO
+        }))
+        .id(OPTIONS)
+        .direction(scrollable::Direction::Vertical(style::scrollbar()))
+        .style(move |_, status| style::scroll(look, status, parts.thumb, resting))
+        .height(Fill)
+        .into()
     }
 
     fn app_group(&self, look: Look, alpha: f32) -> Element<'static, Message> {
         let pkg = self.selected_package.as_ref();
-        let value = |custom: &Option<String>, own: Option<String>| custom.clone().or(own).unwrap_or_default();
+        let value = |custom: &Option<String>, own: Option<String>| {
+            custom.clone().or(own).unwrap_or_default()
+        };
         let name = value(&self.options.custom_name, pkg.and_then(|p| p.get_name()));
-        let id = value(&self.options.custom_identifier, pkg.and_then(|p| p.get_bundle_identifier()));
-        let version = value(&self.options.custom_version, pkg.and_then(|p| p.get_version()));
+        let id = value(
+            &self.options.custom_identifier,
+            pkg.and_then(|p| p.get_bundle_identifier()),
+        );
+        let version = value(
+            &self.options.custom_version,
+            pkg.and_then(|p| p.get_version()),
+        );
         let top = row![
             self.icon(look, alpha, 52.0, 20.0, Vector::new(5.0, 5.0)),
-            labelled(look, t!("options_name"), field(look, name, Message::UpdateCustomName)),
+            labelled(
+                look,
+                t!("options_name"),
+                field(look, name, Message::UpdateCustomName)
+            ),
         ]
         .spacing(10)
         .align_y(End)
-        .padding(Padding { top: 12.0, left: 12.0, right: 12.0, bottom: 0.0 });
+        .padding(Padding {
+            top: 12.0,
+            left: 12.0,
+            right: 12.0,
+            bottom: 0.0,
+        });
         let body = column![
             top,
-            labelled(look, t!("options_identifier"), field(look, id, Message::UpdateCustomIdentifier))
-                .padding(Padding { top: 8.0, ..Padding::from([0, 12]) }),
-            labelled(look, t!("options_version"), field(look, version, Message::UpdateCustomVersion))
-                .padding(Padding { top: 8.0, bottom: 12.0, ..Padding::from([0, 12]) }),
+            labelled(
+                look,
+                t!("options_identifier"),
+                field(look, id, Message::UpdateCustomIdentifier)
+            )
+            .padding(Padding {
+                top: 8.0,
+                ..Padding::from([0, 12])
+            }),
+            labelled(
+                look,
+                t!("options_version"),
+                field(look, version, Message::UpdateCustomVersion)
+            )
+            .padding(Padding {
+                top: 8.0,
+                bottom: 12.0,
+                ..Padding::from([0, 12])
+            }),
         ];
         group(look, t!("options_app"), body)
     }
 
     fn entitlements_group(&self, look: Look) -> Element<'static, Message> {
         let on = self.options.embedding.single_profile;
-        let file = self.options.custom_entitlements.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned());
-        let shown = file.clone().unwrap_or_else(|| t!("options_no_entitlements").into());
+        let file = self
+            .options
+            .custom_entitlements
+            .as_ref()
+            .and_then(|p| p.file_name())
+            .map(|n| n.to_string_lossy().into_owned());
+        let shown = file
+            .clone()
+            .unwrap_or_else(|| t!("options_no_entitlements").into());
         let row = row![
             symbol(Symbol::File, 16.0, look.dim),
-            words(shown, appearance::TEXT, if on && file.is_some() { look.text } else { look.dim }).width(Fill),
-            small(look, String::new(), Some(Symbol::Plus), on.then_some(Message::SetCustomEntitlements)),
-            small(look, String::new(), Some(Symbol::Minus), (on && file.is_some()).then_some(Message::ClearCustomEntitlements)),
+            words(
+                shown,
+                appearance::TEXT,
+                if on && file.is_some() {
+                    look.text
+                } else {
+                    look.dim
+                }
+            )
+            .width(Fill),
+            small(
+                look,
+                String::new(),
+                Some(Symbol::Plus),
+                on.then_some(Message::SetCustomEntitlements)
+            ),
+            small(
+                look,
+                String::new(),
+                Some(Symbol::Minus),
+                (on && file.is_some()).then_some(Message::ClearCustomEntitlements)
+            ),
         ]
         .spacing(8)
         .align_y(Center)
-        .padding(Padding { top: 8.0, ..Padding::from([0, 12]) });
-        let note = container(note(look, t!("options_entitlements_warn"))).padding(Padding { top: 6.0, bottom: 10.0, ..Padding::from([0, 12]) });
+        .padding(Padding {
+            top: 8.0,
+            ..Padding::from([0, 12])
+        });
+        let note = container(note(look, t!("options_entitlements_warn"))).padding(Padding {
+            top: 6.0,
+            bottom: 10.0,
+            ..Padding::from([0, 12])
+        });
         group(look, t!("options_entitlements"), column![row, note])
     }
 
@@ -534,38 +712,89 @@ impl PackageScreen {
         let tweaks = self.options.tweaks.clone().unwrap_or_default();
         let mut body = Column::new();
         if tweaks.is_empty() {
-            body = body.push(container(note(look, t!("options_no_tweaks"))).padding(Padding { top: 10.0, bottom: 4.0, ..Padding::from([0, 12]) }));
+            body = body.push(
+                container(note(look, t!("options_no_tweaks"))).padding(Padding {
+                    top: 10.0,
+                    bottom: 4.0,
+                    ..Padding::from([0, 12])
+                }),
+            );
         }
         for (i, tweak) in tweaks.iter().enumerate() {
-            let name = tweak.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let name = tweak
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
             body = body.push(
                 row![
                     symbol(Symbol::File, 16.0, look.dim),
                     words(name, appearance::TEXT, look.text).width(Fill),
-                    small(look, String::new(), Some(Symbol::Minus), Some(Message::RemoveTweak(i))),
+                    small(
+                        look,
+                        String::new(),
+                        Some(Symbol::Minus),
+                        Some(Message::RemoveTweak(i))
+                    ),
                 ]
                 .spacing(8)
                 .align_y(Center)
-                .padding(Padding { top: 8.0, ..Padding::from([0, 12]) }),
+                .padding(Padding {
+                    top: 8.0,
+                    ..Padding::from([0, 12])
+                }),
             );
         }
         let add = row![
-            small(look, t!("options_add_tweak").into(), Some(Symbol::Plus), Some(Message::AddTweak)),
-            small(look, t!("options_add_bundle").into(), Some(Symbol::Plus), Some(Message::AddBundle)),
+            small(
+                look,
+                t!("options_add_tweak").into(),
+                Some(Symbol::Plus),
+                Some(Message::AddTweak)
+            ),
+            small(
+                look,
+                t!("options_add_bundle").into(),
+                Some(Symbol::Plus),
+                Some(Message::AddBundle)
+            ),
         ]
         .spacing(8)
-        .padding(Padding { top: 8.0, bottom: 12.0, ..Padding::from([0, 12]) });
+        .padding(Padding {
+            top: 8.0,
+            bottom: 12.0,
+            ..Padding::from([0, 12])
+        });
         group(look, t!("options_tweaks"), body.push(add))
     }
 
     fn general_group(&self, look: Look) -> Element<'static, Message> {
         let f = &self.options.features;
         let ticks = [
-            (t!("options_support_versions"), f.support_minimum_os_version, Message::ToggleMinimumOsVersion as fn(bool) -> Message),
-            (t!("options_file_sharing"), f.support_file_sharing, Message::ToggleFileSharing),
-            (t!("options_ipad_fullscreen"), f.support_ipad_fullscreen, Message::ToggleIpadFullscreen),
-            (t!("options_game_mode"), f.support_game_mode, Message::ToggleGameMode),
-            (t!("options_pro_motion"), f.support_pro_motion, Message::ToggleProMotion),
+            (
+                t!("options_support_versions"),
+                f.support_minimum_os_version,
+                Message::ToggleMinimumOsVersion as fn(bool) -> Message,
+            ),
+            (
+                t!("options_file_sharing"),
+                f.support_file_sharing,
+                Message::ToggleFileSharing,
+            ),
+            (
+                t!("options_ipad_fullscreen"),
+                f.support_ipad_fullscreen,
+                Message::ToggleIpadFullscreen,
+            ),
+            (
+                t!("options_game_mode"),
+                f.support_game_mode,
+                Message::ToggleGameMode,
+            ),
+            (
+                t!("options_pro_motion"),
+                f.support_pro_motion,
+                Message::ToggleProMotion,
+            ),
         ];
         group(look, t!("options_general"), ticked(look, ticks))
     }
@@ -573,10 +802,26 @@ impl PackageScreen {
     fn advanced_group(&self, look: Look) -> Element<'static, Message> {
         let o = &self.options;
         let ticks = [
-            (t!("options_register_main_bundle"), o.embedding.single_profile, Message::ToggleSingleProfile as fn(bool) -> Message),
-            (t!("options_liquid_glass"), o.features.support_liquid_glass, Message::ToggleLiquidGlass),
-            (t!("options_ellekit"), o.features.support_ellekit, Message::ToggleElleKit),
-            (t!("options_auto_refresh"), o.refresh, Message::ToggleRefresh),
+            (
+                t!("options_register_main_bundle"),
+                o.embedding.single_profile,
+                Message::ToggleSingleProfile as fn(bool) -> Message,
+            ),
+            (
+                t!("options_liquid_glass"),
+                o.features.support_liquid_glass,
+                Message::ToggleLiquidGlass,
+            ),
+            (
+                t!("options_ellekit"),
+                o.features.support_ellekit,
+                Message::ToggleElleKit,
+            ),
+            (
+                t!("options_auto_refresh"),
+                o.refresh,
+                Message::ToggleRefresh,
+            ),
             (t!("options_update"), o.update, Message::ToggleUpdate),
         ];
         group(look, t!("options_advanced"), ticked(look, ticks))
@@ -588,22 +833,70 @@ impl PackageScreen {
             SignerInstallMode::Export => t!("export"),
         };
         let modes = [SignerInstallMode::Install, SignerInstallMode::Export].map(|m| {
-            menu_row(look, mode(m).into(), None, m == self.options.install_mode, Message::UpdateInstallMode(m))
+            menu_row(
+                look,
+                mode(m).into(),
+                None,
+                m == self.options.install_mode,
+                Message::UpdateInstallMode(m),
+            )
         });
         let signings = [
-            (SignerMode::Pem, t!("signing_apple_id"), t!("signing_apple_id_help")),
-            (SignerMode::Adhoc, t!("signing_none"), t!("signing_none_help")),
-            (SignerMode::None, t!("signing_keep"), t!("signing_keep_help")),
+            (
+                SignerMode::Pem,
+                t!("signing_apple_id"),
+                t!("signing_apple_id_help"),
+            ),
+            (
+                SignerMode::Adhoc,
+                t!("signing_none"),
+                t!("signing_none_help"),
+            ),
+            (
+                SignerMode::None,
+                t!("signing_keep"),
+                t!("signing_keep_help"),
+            ),
         ];
-        let signing_name = signings.iter().find(|s| s.0 == self.options.mode).map(|s| s.1.clone()).unwrap_or_default();
+        let signing_name = signings
+            .iter()
+            .find(|s| s.0 == self.options.mode)
+            .map(|s| s.1.clone())
+            .unwrap_or_default();
         let signings = signings.map(|(m, name, help)| {
-            menu_row(look, name.into(), Some(help.into()), m == self.options.mode, Message::UpdateSignerMode(m))
+            menu_row(
+                look,
+                name.into(),
+                Some(help.into()),
+                m == self.options.mode,
+                Message::UpdateSignerMode(m),
+            )
         });
         let body = column![
-            labelled(look, t!("options_mode"), self.select(look, Choice::Mode, mode(self.options.install_mode).into(), modes))
-                .padding(Padding { top: 8.0, ..Padding::from([0, 12]) }),
-            labelled(look, t!("options_signing"), self.select(look, Choice::Signing, signing_name.into(), signings))
-                .padding(Padding { top: 8.0, bottom: 12.0, ..Padding::from([0, 12]) }),
+            labelled(
+                look,
+                t!("options_mode"),
+                self.select(
+                    look,
+                    Choice::Mode,
+                    mode(self.options.install_mode).into(),
+                    modes
+                )
+            )
+            .padding(Padding {
+                top: 8.0,
+                ..Padding::from([0, 12])
+            }),
+            labelled(
+                look,
+                t!("options_signing"),
+                self.select(look, Choice::Signing, signing_name.into(), signings)
+            )
+            .padding(Padding {
+                top: 8.0,
+                bottom: 12.0,
+                ..Padding::from([0, 12])
+            }),
         ];
         group(look, t!("options_install_group"), body)
     }
@@ -618,20 +911,33 @@ impl PackageScreen {
     ) -> Element<'static, Message> {
         let open = self.menu == Some(choice);
         let field = button(
-            row![words(value, appearance::TEXT, look.text).width(Fill), symbol(Symbol::Chev, 14.0, look.dim)]
-                .spacing(8)
-                .align_y(Center),
+            row![
+                words(value, appearance::TEXT, look.text).width(Fill),
+                symbol(Symbol::Chev, 14.0, look.dim)
+            ]
+            .spacing(8)
+            .height(Fill)
+            .align_y(Center),
         )
         .width(Fill)
         .height(appearance::FIELD_H)
-        .padding(Padding { left: 11.0, right: 10.0, ..Padding::ZERO })
+        .padding(Padding {
+            left: 11.0,
+            right: 10.0,
+            ..Padding::ZERO
+        })
         .style(move |_, status| style::select(look, open, status))
         .on_press(Message::Menu((!open).then_some(choice)));
         let menu = container(Column::from_iter(rows).spacing(2))
             .padding(6)
             .width(MENU_W)
             .style(move |_| style::menu_box(look, appearance::RADIUS_GROUP));
-        popover(ringed(open, look, RADIUS, field), open.then(|| menu.into()), Align::Right, Message::Menu(None))
+        popover(
+            ringed(open, look, RADIUS, field),
+            open.then(|| menu.into()),
+            Align::Right,
+            Message::Menu(None),
+        )
     }
 
     fn buttons(&self, look: Look, has_device: bool) -> Element<'static, Message> {
@@ -640,7 +946,12 @@ impl PackageScreen {
             SignerInstallMode::Export => (true, t!("export"), Symbol::Share),
         };
         let main = |s: Symbol, label: String, ink: Color| {
-            container(row![symbol(s, 16.0, ink), text(label).font(INTER_SEMIBOLD)].spacing(8).align_y(Center)).center(Fill)
+            container(
+                row![symbol(s, 16.0, ink), text(label).font(INTER_SEMIBOLD)]
+                    .spacing(8)
+                    .align_y(Center),
+            )
+            .center(Fill)
         };
         let back = button(main(Symbol::Back, t!("back").into(), look.text))
             .width(Fill)
@@ -648,7 +959,11 @@ impl PackageScreen {
             .padding(0)
             .style(move |_, status| style::secondary(look, status))
             .on_press(Message::Back);
-        let ink = if ready { look.on_accent } else { look.on_accent.scale_alpha(0.4) };
+        let ink = if ready {
+            look.on_accent
+        } else {
+            look.on_accent.scale_alpha(0.4)
+        };
         let install = button(main(mark, label.into(), ink))
             .width(Fill)
             .height(appearance::MAIN_H)
@@ -660,21 +975,38 @@ impl PackageScreen {
 }
 
 fn words<'a>(content: impl Into<String>, size: f32, color: Color) -> text::Text<'a> {
-    text(content.into()).size(size).color(color).line_height(LINE)
+    text(content.into())
+        .size(size)
+        .color(color)
+        .line_height(LINE)
 }
 
 /// An options group: its name, then its box.
-fn group<'a>(look: Look, title: impl Into<String>, body: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
+fn group<'a>(
+    look: Look,
+    title: impl Into<String>,
+    body: impl Into<Element<'a, Message>>,
+) -> Element<'a, Message> {
     column![
-        container(words(title, appearance::TEXT_HELP, look.dim).font(INTER_SEMIBOLD))
-            .padding(Padding { left: 4.0, bottom: 6.0, ..Padding::ZERO }),
-        container(body).width(Fill).padding(1).style(move |_| style::group(look)),
+        container(words(title, appearance::TEXT_HELP, look.dim).font(INTER_SEMIBOLD)).padding(
+            Padding {
+                left: 4.0,
+                bottom: 6.0,
+                ..Padding::ZERO
+            }
+        ),
+        container(body)
+            .width(Fill)
+            .padding(1)
+            .style(move |_| style::group(look)),
     ]
     .into()
 }
 
 fn line<'a>(look: Look) -> Element<'a, Message> {
-    rule::horizontal(1).style(move |_| style::divider(look)).into()
+    rule::horizontal(1)
+        .style(move |_| style::divider(look))
+        .into()
 }
 
 /// A setting's row: its name (and a line of help) on the left, its control on the right.
@@ -684,21 +1016,30 @@ fn setting<'a>(
     help: Option<String>,
     control: impl Into<Element<'a, Message>>,
 ) -> Element<'a, Message> {
-    let mut names = column![words(name, appearance::TEXT, look.text)].spacing(1).width(Fill);
+    let mut names = column![words(name, appearance::TEXT, look.text)]
+        .spacing(1)
+        .width(Fill);
     if let Some(help) = help {
         names = names.push(words(help, appearance::TEXT_HELP, look.dim));
     }
-    container(row![names, control.into()].spacing(12).align_y(Center)).padding([6, 12]).into()
+    container(row![names, control.into()].spacing(12).align_y(Center))
+        .padding([6, 12])
+        .into()
 }
 
 /// Tick boxes, one to a row, with a line between rows.
-fn ticked<const N: usize>(look: Look, ticks: [(std::borrow::Cow<'static, str>, bool, fn(bool) -> Message); N]) -> Element<'static, Message> {
+fn ticked<const N: usize>(
+    look: Look,
+    ticks: [(std::borrow::Cow<'static, str>, bool, fn(bool) -> Message); N],
+) -> Element<'static, Message> {
     let mut rows = Column::new();
     for (i, (name, on, message)) in ticks.into_iter().enumerate() {
         if i > 0 {
             rows = rows.push(line(look));
         }
-        let row = row![tick(look, on), words(name, appearance::TEXT, look.text)].spacing(9).align_y(Center);
+        let row = row![tick(look, on), words(name, appearance::TEXT, look.text)]
+            .spacing(9)
+            .align_y(Center);
         rows = rows.push(
             button(container(row).height(Fill).align_y(Center))
                 .width(Fill)
@@ -711,8 +1052,16 @@ fn ticked<const N: usize>(look: Look, ticks: [(std::borrow::Cow<'static, str>, b
     rows.into()
 }
 
-fn labelled<'a>(look: Look, name: impl Into<String>, control: impl Into<Element<'a, Message>>) -> Column<'a, Message> {
-    column![words(name, appearance::TEXT_HELP, look.dim).font(INTER_MEDIUM), control.into()].spacing(4)
+fn labelled<'a>(
+    look: Look,
+    name: impl Into<String>,
+    control: impl Into<Element<'a, Message>>,
+) -> Column<'a, Message> {
+    column![
+        words(name, appearance::TEXT_HELP, look.dim).font(INTER_MEDIUM),
+        control.into()
+    ]
+    .spacing(4)
 }
 
 fn field(look: Look, value: String, on_input: fn(String) -> Message) -> Element<'static, Message> {
@@ -726,12 +1075,24 @@ fn field(look: Look, value: String, on_input: fn(String) -> Message) -> Element<
 }
 
 fn note<'a>(look: Look, words: impl Into<String>) -> text::Text<'a> {
-    text(words.into()).size(appearance::TEXT_HELP).color(look.dim).line_height(1.4)
+    text(words.into())
+        .size(appearance::TEXT_HELP)
+        .color(look.dim)
+        .line_height(1.4)
 }
 
 /// The small 28-point buttons; an empty label makes a square one for its symbol.
-fn small(look: Look, label: String, mark: Option<Symbol>, message: Option<Message>) -> Element<'static, Message> {
-    let ink = if message.is_some() { look.text } else { look.text.scale_alpha(0.4) };
+fn small(
+    look: Look,
+    label: String,
+    mark: Option<Symbol>,
+    message: Option<Message>,
+) -> Element<'static, Message> {
+    let ink = if message.is_some() {
+        look.text
+    } else {
+        look.text.scale_alpha(0.4)
+    };
     let square = label.is_empty();
     let mut inside = row![].spacing(6).align_y(Center);
     if let Some(mark) = mark {
@@ -740,21 +1101,40 @@ fn small(look: Look, label: String, mark: Option<Symbol>, message: Option<Messag
     if !square {
         inside = inside.push(text(label).size(12.5).font(INTER_MEDIUM).line_height(LINE));
     }
-    button(container(inside).center_y(Fill).center_x(if square { Fill } else { iced::Length::Shrink }))
-        .height(appearance::SMALL_H)
-        .width(if square { iced::Length::Fixed(appearance::SMALL_H) } else { iced::Length::Shrink })
-        .padding(Padding::from([0.0, if square { 0.0 } else { 13.0 }]))
-        .style(move |_, status| style::small(look, status))
-        .on_press_maybe(message)
-        .into()
+    button(container(inside).center_y(Fill).center_x(if square {
+        Fill
+    } else {
+        iced::Length::Shrink
+    }))
+    .height(appearance::SMALL_H)
+    .width(if square {
+        iced::Length::Fixed(appearance::SMALL_H)
+    } else {
+        iced::Length::Shrink
+    })
+    .padding(Padding::from([0.0, if square { 0.0 } else { 13.0 }]))
+    .style(move |_, status| style::small(look, status))
+    .on_press_maybe(message)
+    .into()
 }
 
 /// A menu's row: its name, a line of help if it has one, and a tick when chosen.
-fn menu_row(look: Look, name: String, help: Option<String>, chosen: bool, message: Message) -> Element<'static, Message> {
+fn menu_row(
+    look: Look,
+    name: String,
+    help: Option<String>,
+    chosen: bool,
+    message: Message,
+) -> Element<'static, Message> {
     let tall = help.is_some();
     let mut names = column![words(name, appearance::TEXT, look.text)].spacing(1);
     if let Some(help) = help {
-        names = names.push(text(help).size(appearance::TEXT_HELP).color(look.dim).line_height(1.35));
+        names = names.push(
+            text(help)
+                .size(appearance::TEXT_HELP)
+                .color(look.dim)
+                .line_height(1.35),
+        );
     }
     let mut row = row![names.width(Fill)].align_y(Center);
     if chosen {
@@ -762,7 +1142,11 @@ fn menu_row(look: Look, name: String, help: Option<String>, chosen: bool, messag
     }
     button(container(row).center_y(if tall { iced::Length::Shrink } else { Fill }))
         .width(Fill)
-        .height(if tall { iced::Length::Shrink } else { iced::Length::Fixed(appearance::SQUARE) })
+        .height(if tall {
+            iced::Length::Shrink
+        } else {
+            iced::Length::Fixed(appearance::SQUARE)
+        })
         .padding(if tall { [6, 9] } else { [0, 9] })
         .style(move |_, status| style::menu_row(look, chosen, status))
         .on_press(message)
@@ -771,21 +1155,32 @@ fn menu_row(look: Look, name: String, help: Option<String>, chosen: bool, messag
 
 /// "More options" and "Fewer options" in one place, each with its arrow: one fades out as the other comes in.
 fn more_label(look: Look, parts: Parts) -> Element<'static, Message> {
-    let (more, fewer) = (t!("more_options").to_string(), t!("fewer_options").to_string());
+    let (more, fewer) = (
+        t!("more_options").to_string(),
+        t!("fewer_options").to_string(),
+    );
     let (size, font) = (12.5, INTER_SEMIBOLD);
-    let width = appearance::text_width(&more, size, font).max(appearance::text_width(&fewer, size, font)) + 5.0 + 14.0;
+    let width = appearance::text_width(&more, size, font)
+        .max(appearance::text_width(&fewer, size, font))
+        + 5.0
+        + 14.0;
     let turn = Rotation::Floating(Radians(parts.arrow_deg.to_radians()));
     let labels = move |ink: Color| {
         let one = |words: &str, alpha: f32| {
             let ink = ink.scale_alpha(alpha);
             container(
-                row![text(words.to_string()).size(size).font(font).color(ink), symbol(Symbol::Chev, 14.0, ink).rotation(turn)]
-                    .spacing(5)
-                    .align_y(Center),
+                row![
+                    text(words.to_string()).size(size).font(font).color(ink),
+                    symbol(Symbol::Chev, 14.0, ink).rotation(turn)
+                ]
+                .spacing(5)
+                .align_y(Center),
             )
             .center(Fill)
         };
-        stack![one(&more, parts.more_label), one(&fewer, parts.fewer_label)].width(width).height(26.5)
+        stack![one(&more, parts.more_label), one(&fewer, parts.fewer_label)]
+            .width(width)
+            .height(26.5)
     };
     container(
         button(hover(labels(look.accent), labels(look.accent_hover)))
@@ -907,6 +1302,16 @@ fn ios_icon_mask(width: f32, height: f32) -> Option<Path> {
     path.finish()
 }
 
+/// Clear of the list's scroll bar, on the right, as the options' columns are.
+fn inset<'a>(part: Element<'a, Message>) -> Element<'a, Message> {
+    container(part)
+        .padding(Padding {
+            right: GUTTER,
+            ..Padding::ZERO
+        })
+        .into()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -925,7 +1330,10 @@ mod tests {
         assert!(s.advanced);
         assert_eq!(s.transition.map(|m| m.start), first);
         // Once it has moved, Fewer options works, even while the scroll handle still shows.
-        s.transition = s.transition.map(|m| Moving { start: m.start - Duration::from_secs_f32(motion::OPEN_LEN), ..m });
+        s.transition = s.transition.map(|m| Moving {
+            start: m.start - Duration::from_secs_f32(motion::OPEN_LEN),
+            ..m
+        });
         let _ = s.update(Message::MoreOptions);
         assert!(!s.advanced);
         assert_eq!(s.transition.map(|m| m.direction), Some(Direction::Close));

@@ -387,6 +387,17 @@ pub(crate) fn nudge<'a, M: 'a>(by: Vector, content: impl Into<Element<'a, M>>) -
     Element::new(Shift {
         by,
         ring: None,
+        live: true,
+        content: content.into(),
+    })
+}
+
+/// Laid out and drawn while hidden too, so its words and symbols are ready before it shows; takes no clicks unless `live`.
+pub(crate) fn standby<'a, M: 'a>(live: bool, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
+    Element::new(Shift {
+        by: Vector::ZERO,
+        ring: None,
+        live,
         content: content.into(),
     })
 }
@@ -401,6 +412,7 @@ pub(crate) fn ringed<'a, M: 'a>(
     Element::new(Shift {
         by: Vector::ZERO,
         ring: on.then_some((look.ring, radius)),
+        live: true,
         content: content.into(),
     })
 }
@@ -408,6 +420,7 @@ pub(crate) fn ringed<'a, M: 'a>(
 struct Shift<'a, M> {
     by: Vector,
     ring: Option<(Color, f32)>,
+    live: bool,
     content: Element<'a, M>,
 }
 
@@ -450,6 +463,19 @@ impl<M> Widget<M, Theme, Renderer> for Shift<'_, M> {
         shell: &mut Shell<'_, M>,
         viewport: &Rectangle,
     ) {
+        // Hidden, it still hears each redraw (iced works out a control's look then; without it, drawn as switched off).
+        let redraw = matches!(
+            event,
+            Event::Window(iced::window::Event::RedrawRequested(_))
+        );
+        if !self.live && !redraw {
+            return;
+        }
+        let cursor = if self.live {
+            cursor
+        } else {
+            mouse::Cursor::Unavailable
+        };
         self.content.as_widget_mut().update(
             &mut tree.children[0],
             event,
@@ -470,6 +496,9 @@ impl<M> Widget<M, Theme, Renderer> for Shift<'_, M> {
         viewport: &Rectangle,
         renderer: &Renderer,
     ) -> mouse::Interaction {
+        if !self.live {
+            return mouse::Interaction::None;
+        }
         self.content.as_widget().mouse_interaction(
             &tree.children[0],
             layout,
@@ -515,6 +544,26 @@ impl<M> Widget<M, Theme, Renderer> for Shift<'_, M> {
                 viewport,
             );
         });
+    }
+
+    fn overlay<'b>(
+        &'b mut self,
+        tree: &'b mut Tree,
+        layout: Layout<'b>,
+        renderer: &Renderer,
+        viewport: &Rectangle,
+        translation: Vector,
+    ) -> Option<overlay::Element<'b, M, Theme, Renderer>> {
+        if !self.live {
+            return None;
+        }
+        self.content.as_widget_mut().overlay(
+            &mut tree.children[0],
+            layout,
+            renderer,
+            viewport,
+            translation + self.by,
+        )
     }
 
     fn operate(

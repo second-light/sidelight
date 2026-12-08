@@ -197,7 +197,10 @@ mod tests {
     #[test]
     fn the_handle_stays_a_moment_then_rests() {
         near(parts(Open, OPEN_LEN + HINT_HOLD).hint, 1.0);
-        near(parts(Open, OPEN_LEN + HINT_HOLD + HINT_FADE / 2.0).hint, 1.0 - leave(0.5));
+        near(
+            parts(Open, OPEN_LEN + HINT_HOLD + HINT_FADE / 2.0).hint,
+            1.0 - leave(0.5),
+        );
         let open = rest(true);
         near(open.hint, 0.0);
         near(open.thumb, 1.0);
