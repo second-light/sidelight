@@ -9,11 +9,11 @@ explains how the change works.
 The first release of Sidelight, built on Impactor 2.7.3.
 
 ### Added
-- **"This is an update" option when installing.** The first install sends the whole app as usual and remembers it.
-  After that, only the files that changed are sent, so a large app's transfer and install take seconds instead of minutes (unpacking and
-  signing take as long as before). If the copy
-  on the device doesn't match (installed another way, or from another computer), the whole app is sent again
-  automatically. In plumesign: `--update`, with `--apple-id`. ([fast-update.md](docs/fast-update.md))
+- **Updates send only what changed.** The first install of an app sends the whole app as usual and remembers it.
+  After that, only the files that changed are sent, so a large app's transfer and install take seconds instead of
+  minutes (unpacking and signing take as long as before). If the copy on the device doesn't match (installed another
+  way, or from another computer), the whole app is sent instead, automatically. Nothing needs switching on. In
+  plumesign: `--update`, with `--apple-id`. ([fast-update.md](docs/fast-update.md))
 - **Refresh from anywhere.** Auto Refresh can now renew apps on a phone that is away from home, over the internet,
   through Apple's RemotePairing tunnel carried by Tailscale. The phone needs the free Tailscale app and any Wi-Fi
   connection. Set it up once in Settings: switch on, scan the QR code, tap Trust on the phone.
@@ -40,6 +40,14 @@ The first release of Sidelight, built on Impactor 2.7.3.
   apps kept for refreshing, paired phones, the Tailscale node) to its own, and takes over Impactor's Launch on Startup
   entry and, on macOS, its Reminders list, so nothing has to be set up again. Quit Impactor first: while it runs,
   Sidelight says so and closes. Impactor itself then starts afresh, with nothing set up.
+- **A new look and its own icon.** Sidelight is dark blue when the computer is in dark mode and light in light mode,
+  set in the Inter typeface. Its icon replaces Impactor's on every system, in the menu bar and in the tray. The
+  install screen shows the app's icon and name, Auto Refresh and the Apple ID that signs it, with every other option
+  under More options. The Utilities page is gone: the chosen device and the pairing files for apps are in Settings,
+  under This device and Pairing files, and Settings shows the version number; Reset Anisette Data is under
+  Troubleshooting; Export P12 and Remove Account are in each account's own menu. Launch on Startup switches on by
+  itself the first time Auto Refresh is used, and Settings says so. Star on GitHub and Support Sidelight are small
+  links on the main page.
 - **Auto Refresh is no longer marked beta.** It carries on over Wi-Fi when the cable is pulled out, re-signs the app
   (sending only the changed files) when the device won't take a new profile, never puts back a different version over
   the one installed since, and retries a failed refresh after 30 minutes, then less often, up to every 6 hours.

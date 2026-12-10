@@ -17,8 +17,7 @@ computer has no record of the app on that device, when the app has been installe
 another tool), or when the device refuses the patch. In the last two cases the log says
 `Update not possible (...); installing the whole app`.
 
-It has no effect in Export mode or for installs to the Mac. In 1.0.0 it was a tick-box, "This is an update"; it
-became the only way once the fall-back to a full install was proven on macOS and Windows (8 December 2026).
+It has no effect in Export mode or for installs to the Mac.
 
 Sidelight logs only errors unless `RUST_LOG` is set. Started with `RUST_LOG=info`, it logs a line for each install,
 giving how many files and bytes were sent out of the app's total
