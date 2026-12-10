@@ -9,7 +9,7 @@ use idevice::usbmuxd::{Connection, UsbmuxdDevice};
 use plume_utils::Device;
 use rust_i18n::t;
 
-use super::{ImpactorScreen, Message, Sidelight, general, package, progress, settings};
+use super::{Message, Screen, Sidelight, general, package, progress, settings};
 
 pub fn board() -> Option<u8> {
     option_env!("SIDELIGHT_TEST_SWITCHES")?;
@@ -144,17 +144,17 @@ impl Sidelight {
                     .and_then(|data| package::icon_handle_from_bytes(data))
             });
         let progress = |status: &str, value: i32| {
-            let mut screen = progress::ProgressScreen::new();
+            let mut screen = progress::ProgressScreen::default();
             screen.status = status.into();
             screen.progress = value;
-            screen.is_installing = true;
+            screen.installing = true;
             screen.app = "Pixel Arcade".into();
             screen.icon = icon.clone();
             screen.device = device.clone();
-            ImpactorScreen::Progress(screen)
+            Screen::Progress(screen)
         };
         match board {
-            3 => Task::done(Message::MainScreen(general::Message::FilesHovered)),
+            3 => Task::done(Message::Main(general::Message::Hovered(true))),
             4 => Task::done(Message::DeviceMenu(true)),
             5 => {
                 self.device_service = Some(
@@ -169,11 +169,9 @@ impl Sidelight {
                 let Some(app) = ipa().and_then(|path| plume_utils::Package::new(path).ok()) else {
                     return Task::none();
                 };
-                let install = |m: package::Message| Task::done(Message::InstallerScreen(m));
-                let open = Task::done(Message::MainScreen(general::Message::NavigateToInstaller(
-                    app,
-                )))
-                .chain(install(package::Message::ToggleRefresh(true)));
+                let install = |m: package::Message| Task::done(Message::Install(m));
+                let open = Task::done(Message::Main(general::Message::Opened(app)))
+                    .chain(install(package::Message::ToggleRefresh(true)));
                 let more = wait(1000).chain(install(package::Message::MoreOptions));
                 match board {
                     // `SIDELIGHT_PREVIEW_CLOSE`: More options opened and closed again first, to time the closing.
@@ -184,7 +182,7 @@ impl Sidelight {
                     7 => open,
                     8 => open.chain(more),
                     // `SIDELIGHT_PREVIEW_OTHER`: the longer question, an app from another Apple ID.
-                    10 => open.chain(Task::done(Message::CertificateResetRequested({
+                    10 => open.chain(Task::done(Message::Asked({
                         let (request, _) = if std::env::var_os("SIDELIGHT_PREVIEW_OTHER").is_some()
                         {
                             let message = t!(
@@ -217,37 +215,33 @@ impl Sidelight {
                 }
             }
             11 => {
-                self.current_screen = progress(&t!("progress_signing"), 70);
+                self.screen = progress(&t!("progress_signing"), 70);
                 Task::none()
             }
             12 => {
                 // The last step at 100 finishes the screen.
-                self.current_screen = progress(&t!("progress_installing_step"), 90);
-                Task::done(Message::ProgressScreen(
-                    progress::Message::InstallationProgress(
-                        t!("progress_installing_step").to_string(),
-                        100,
-                    ),
-                ))
+                self.screen = progress(&t!("progress_installing_step"), 90);
+                Task::done(Message::Progress(progress::Message::Step(
+                    t!("progress_installing_step").to_string(),
+                    100,
+                )))
             }
             13 => {
-                self.current_screen = progress(&t!("progress_installing_step"), 80);
-                Task::done(Message::ProgressScreen(
-                    progress::Message::InstallationError(
-                        if std::env::var_os("SIDELIGHT_PREVIEW_THREE").is_some() {
-                            THREE_APPS
-                        } else if super::trust::preview().is_some() {
-                            NOT_TRUSTED
-                        } else {
-                            EXPIRED
-                        }
-                        .into(),
-                    ),
-                ))
+                self.screen = progress(&t!("progress_installing_step"), 80);
+                Task::done(Message::Progress(progress::Message::Failed(
+                    if std::env::var_os("SIDELIGHT_PREVIEW_THREE").is_some() {
+                        THREE_APPS
+                    } else if super::trust::preview().is_some() {
+                        NOT_TRUSTED
+                    } else {
+                        EXPIRED
+                    }
+                    .into(),
+                )))
             }
             // Made-up teams (two, so the picker shows) and, on 17, the phone's apps that take a pairing file.
             14..=17 => {
-                let settings = |m: settings::Message| Task::done(Message::SettingsScreen(m));
+                let settings = |m: settings::Message| Task::done(Message::Settings(m));
                 let team = |name: &str, id: &str| settings::Team {
                     name: name.into(),
                     id: id.into(),
@@ -258,42 +252,40 @@ impl Sidelight {
                 ];
                 let apps = ["com.SideStore.SideStore", "com.kdt.livecontainer"]
                     .map(|id| plume_utils::SignerAppReal::from_bundle_identifier(Some(id)));
-                Task::done(Message::NavigateToScreen(
-                    super::ImpactorScreenType::Settings,
-                ))
-                .chain(settings(settings::Message::TeamsLoaded(
-                    "name@example.com".into(),
-                    teams,
-                )))
-                .chain(match board {
-                    14 => settings(settings::Message::Menu(Some(
-                        match std::env::var("SIDELIGHT_PREVIEW_MENU").as_deref() {
-                            Ok("language") => settings::Menu::Language,
-                            Ok("team") => settings::Menu::Team,
-                            _ => settings::Menu::Account(0),
-                        },
-                    ))),
-                    // As the boards are scrolled; 17 to the end (`snap_to_end` doesn't take here).
-                    15..=17 => {
-                        let apps = settings(settings::Message::Device(
-                            super::utilties::Message::AppsLoaded(
-                                devices()[0].udid.clone(),
-                                Ok(apps.into()),
-                            ),
-                        ));
-                        let y = [134.0, 198.5, 10_000.0][board as usize - 15];
-                        (if board == 17 { apps } else { Task::none() })
-                            .chain(wait(500))
-                            .chain(iced::widget::operation::scroll_to(
-                                settings::SCROLL,
-                                iced::widget::scrollable::AbsoluteOffset {
-                                    x: None,
-                                    y: Some(y),
-                                },
-                            ))
-                    }
-                    _ => Task::none(),
-                })
+                Task::done(Message::OpenSettings)
+                    .chain(settings(settings::Message::TeamsLoaded(
+                        "name@example.com".into(),
+                        teams,
+                    )))
+                    .chain(match board {
+                        14 => settings(settings::Message::Menu(Some(
+                            match std::env::var("SIDELIGHT_PREVIEW_MENU").as_deref() {
+                                Ok("language") => settings::Menu::Language,
+                                Ok("team") => settings::Menu::Team,
+                                _ => settings::Menu::Account(0),
+                            },
+                        ))),
+                        // As the boards are scrolled; 17 to the end (`snap_to_end` doesn't take here).
+                        15..=17 => {
+                            let apps = settings(settings::Message::Device(
+                                super::utilities::Message::AppsLoaded(
+                                    devices()[0].udid.clone(),
+                                    Ok(apps.into()),
+                                ),
+                            ));
+                            let y = [134.0, 198.5, 10_000.0][board as usize - 15];
+                            (if board == 17 { apps } else { Task::none() })
+                                .chain(wait(500))
+                                .chain(iced::widget::operation::scroll_to(
+                                    settings::SCROLL,
+                                    iced::widget::scrollable::AbsoluteOffset {
+                                        x: None,
+                                        y: Some(y),
+                                    },
+                                ))
+                        }
+                        _ => Task::none(),
+                    })
             }
             // The sign-in window, photographed in place of the main one: board 18 typing the password, 19 the code half in.
             18 | 19 => {
@@ -302,7 +294,7 @@ impl Sidelight {
                 let Some(id) = self.login_windows.keys().copied().next() else {
                     return Task::none();
                 };
-                let login = move |m: Login| Task::done(Message::LoginWindowMessage(id, m));
+                let login = move |m: Login| Task::done(Message::SignIn(id, m));
                 let said = std::env::var_os("SIDELIGHT_PREVIEW_SAID").is_some();
                 let fill = if board == 18 {
                     let refused = plume_core::Error::SignInRefused("HTTP 503".into());

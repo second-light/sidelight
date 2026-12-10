@@ -71,19 +71,19 @@ pub(crate) fn tray() -> Subscription<Message> {
         fed_by(|send| {
             loop {
                 if let Ok(chosen) = MenuEvent::receiver().try_recv() {
-                    let _ = send.unbounded_send(Message::TrayMenuClicked(chosen.id));
+                    let _ = send.unbounded_send(Message::TrayMenu(chosen.id));
                 }
                 if let Ok(TrayIconEvent::DoubleClick {
                     button: MouseButton::Left,
                     ..
                 }) = TrayIconEvent::receiver().try_recv()
                 {
-                    let _ = send.unbounded_send(Message::TrayIconClicked);
+                    let _ = send.unbounded_send(Message::TrayIcon);
                 }
                 #[cfg(target_os = "linux")]
                 let _ = send.unbounded_send(Message::GtkTick);
                 #[cfg(target_os = "macos")]
-                let _ = send.unbounded_send(Message::MacOsActivationTick);
+                let _ = send.unbounded_send(Message::FrontTick);
                 std::thread::sleep(Duration::from_millis(32));
             }
         })
@@ -96,7 +96,7 @@ pub(crate) fn tray_times() -> Subscription<Message> {
         fed_by(|send| {
             loop {
                 std::thread::sleep(Duration::from_secs(30));
-                let _ = send.unbounded_send(Message::UpdateTrayMenu);
+                let _ = send.unbounded_send(Message::UpdateTray);
             }
         })
     })
@@ -107,7 +107,7 @@ pub(crate) fn questions() -> Subscription<Message> {
     Subscription::run(|| {
         fed_by(|send| {
             while let Some(question) = crate::certificate_reset::next_question() {
-                let _ = send.unbounded_send(Message::CertificateResetRequested(question));
+                let _ = send.unbounded_send(Message::Asked(question));
             }
         })
     })
@@ -118,7 +118,7 @@ pub(crate) fn later_starts() -> Subscription<Message> {
     Subscription::run(|| {
         let (send, received) = unbounded();
         let shown = crate::relaunch::listen(move || {
-            let _ = send.unbounded_send(Message::RelaunchRequested);
+            let _ = send.unbounded_send(Message::StartedAgain);
         });
         if let Err(e) = shown {
             log::warn!("Failed to start relaunch listener: {e}");
@@ -131,12 +131,12 @@ pub(crate) fn later_starts() -> Subscription<Message> {
 pub(crate) fn dropped_files() -> Subscription<Message> {
     window::events().filter_map(|(_, event)| {
         let dropped = match event {
-            window::Event::FileHovered(_) => general::Message::FilesHovered,
-            window::Event::FilesHoveredLeft => general::Message::FilesHoveredLeft,
-            window::Event::FileDropped(path) => general::Message::FilesDropped(vec![path]),
+            window::Event::FileHovered(_) => general::Message::Hovered(true),
+            window::Event::FilesHoveredLeft => general::Message::Hovered(false),
+            window::Event::FileDropped(path) => general::Message::Dropped(vec![path]),
             _ => return None,
         };
-        Some(Message::MainScreen(dropped))
+        Some(Message::Main(dropped))
     })
 }
 

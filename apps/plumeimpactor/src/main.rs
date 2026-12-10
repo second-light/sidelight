@@ -93,7 +93,7 @@ fn main() -> iced::Result {
     }
 
     let (_refresher, connected) = refresh::start();
-    screen::set_refresh_daemon_devices(connected);
+    screen::share_connected(connected);
 
     #[cfg(target_os = "linux")]
     choose_renderer();

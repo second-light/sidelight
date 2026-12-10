@@ -318,7 +318,7 @@ pub fn pair_in_background(device: Device) {
 
 /// Trigger (a): every Auto Refresh phone connected now.
 pub fn pair_connected() {
-    let Some(devices) = crate::screen::refresh_daemon_devices() else {
+    let Some(devices) = crate::screen::connected_devices() else {
         return;
     };
     let now: Vec<Device> = devices

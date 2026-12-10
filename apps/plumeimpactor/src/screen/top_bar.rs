@@ -9,7 +9,7 @@ use plume_utils::Device;
 use rust_i18n::t;
 
 use super::parts::{menu, menu_item};
-use super::{ImpactorScreen, ImpactorScreenType, Message, Sidelight};
+use super::{Message, Screen, Sidelight};
 use crate::appearance::{self, Align, INTER_SEMIBOLD, Look, MENU_GAP, Symbol, style, symbol};
 
 /// The widest a device's name is drawn, in the menu and on its button.
@@ -96,8 +96,8 @@ fn square<'a>(look: Look, s: Symbol, message: Message) -> Element<'a, Message> {
 impl Sidelight {
     pub(super) fn view_top_bar(&self) -> Element<'_, Message> {
         let look = self.look();
-        let title = match &self.current_screen {
-            ImpactorScreen::Settings(_) => Some(t!("settings")),
+        let title = match &self.screen {
+            Screen::Settings(_) => Some(t!("settings")),
             _ => None,
         };
         let align = if title.is_some() {
@@ -108,7 +108,7 @@ impl Sidelight {
         let devices = self.device_menu_button(look, align);
         let top = match title {
             Some(title) => row![
-                square(look, Symbol::Back, Message::PreviousScreen),
+                square(look, Symbol::Back, Message::Back),
                 text(title)
                     .size(appearance::TEXT_TITLE)
                     .font(INTER_SEMIBOLD),
@@ -118,11 +118,7 @@ impl Sidelight {
             None => row![
                 devices,
                 Space::new().width(Fill),
-                square(
-                    look,
-                    Symbol::Cog,
-                    Message::NavigateToScreen(ImpactorScreenType::Settings)
-                ),
+                square(look, Symbol::Cog, Message::OpenSettings),
             ],
         };
         top.spacing(10)
