@@ -152,7 +152,7 @@ async fn profile(args: &ProfileArgs) -> Result<(String, usize), (&'static str, S
         Err(_) => ("account", "no saved sign-in".into()),
     })?;
     let identifier = format!("watch.impactor.{}", args.team.to_lowercase());
-    let app_id = session.qh_ensure_app_id(&args.team, &WATCH_APP.into(), &identifier).await;
+    let app_id = session.qh_ensure_app_id(&args.team, WATCH_APP, &identifier).await;
     let app_id = app_id.map_err(|e| ("app id", apple(e)))?;
     let profile = session.qh_get_profile(&args.team, &app_id.app_id_id).await;
     let profile = profile.map_err(|e| ("profile", apple(e)))?.provisioning_profile;

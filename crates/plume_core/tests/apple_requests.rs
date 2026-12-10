@@ -887,30 +887,24 @@ fn developer_services() {
         note(ok(s.qh_list_certs(team).await, |r| {
             format!("= certificates {:?}", r.certificates.iter().map(|c| &c.serial_number).collect::<Vec<_>>())
         }));
-        let csr = s.qh_submit_cert_csr(team, "made-up CSR".into(), &"Sidelight".into()).await;
+        let csr = s.qh_submit_cert_csr(team, "made-up CSR".into(), "Sidelight").await;
         note(ok(csr, |r| format!("= certificate {}", r.cert_request.certificate_id)));
-        note(ok(s.qh_revoke_cert(team, &"2B3C4D5E6F708192".into()).await, |r| {
-            format!("= revoked: {}", r.protocol_version)
-        }));
-        note(ok(s.qh_ensure_device(team, &"Test iPhone".into(), &iphone).await, |d| format!("= device {}", d.name)));
-        note(ok(s.qh_ensure_device(team, &"New iPad".into(), &ipad).await, |d| format!("= device {}", d.name)));
-        note(ok(s.qh_ensure_app_id(team, &"Update Test 2!".into(), &found).await, |a| {
-            format!("= app ID {}", a.app_id_id)
-        }));
+        note(ok(s.qh_revoke_cert(team, "2B3C4D5E6F708192").await, |r| format!("= revoked: {}", r.protocol_version)));
+        note(ok(s.qh_ensure_device(team, "Test iPhone", &iphone).await, |d| format!("= device {}", d.name)));
+        note(ok(s.qh_ensure_device(team, "New iPad", &ipad).await, |d| format!("= device {}", d.name)));
+        note(ok(s.qh_ensure_app_id(team, "Update Test 2!", &found).await, |a| format!("= app ID {}", a.app_id_id)));
         let new = "com.example.new.ABCDE12345".to_string();
-        note(ok(s.qh_ensure_app_id(team, &"New: App 3".into(), &new).await, |a| format!("= app ID {}", a.app_id_id)));
-        note(ok(s.qh_ensure_app_group(team, &"Group".into(), &group).await, |g| {
-            format!("= group {}", g.application_group)
-        }));
+        note(ok(s.qh_ensure_app_id(team, "New: App 3", &new).await, |a| format!("= app ID {}", a.app_id_id)));
+        note(ok(s.qh_ensure_app_group(team, "Group", &group).await, |g| format!("= group {}", g.application_group)));
         let other = "group.com.example.game.ABCDE12345".to_string();
-        note(ok(s.qh_ensure_app_group(team, &"group.com.example 2".into(), &other).await, |g| {
+        note(ok(s.qh_ensure_app_group(team, "group.com.example 2", &other).await, |g| {
             format!("= group {}", g.application_group)
         }));
         let groups = vec!["GRP0000001".to_string(), "GRP0000002".to_string()];
-        note(ok(s.qh_assign_app_group(team, &"APPID00001".into(), &groups).await, |r| {
+        note(ok(s.qh_assign_app_group(team, "APPID00001", &groups).await, |r| {
             format!("= assigned: {}", r.protocol_version)
         }));
-        note(ok(s.qh_get_profile(team, &"APPID00001".into()).await, |p| {
+        note(ok(s.qh_get_profile(team, "APPID00001").await, |p| {
             format!("= profile {}", p.provisioning_profile.filename)
         }));
         note(ok(s.qh_get_account_info(team).await, |r| format!("= developer {}", r.developer.developer_status)));
@@ -931,7 +925,7 @@ fn developer_services() {
         note(ok(s.v1_request_capabilities_for_entitlements(team, &found, &entitlements).await, |_| {
             "= capabilities set".into()
         }));
-        note(ok(s.v1_update_app_id(team, &"com.example.missing".into(), vec!["APP_GROUPS".into()]).await, |_| {
+        note(ok(s.v1_update_app_id(team, "com.example.missing", vec!["APP_GROUPS".into()]).await, |_| {
             "= updated".into()
         }));
     });
@@ -964,7 +958,7 @@ fn developer_refusals() {
             return;
         };
         let taken = "com.example.taken".to_string();
-        note(ok(s.qh_ensure_app_id(team, &"Taken".into(), &taken).await, |a| format!("= app ID {}", a.app_id_id)));
+        note(ok(s.qh_ensure_app_id(team, "Taken", &taken).await, |a| format!("= app ID {}", a.app_id_id)));
         note(ok(s.v1_list_app_ids(team, Some(&taken)).await, |r| format!("= bundle IDs {}", r.data.len())));
         note(ok(s.qh_list_devices(team).await, |r| format!("= devices {}", r.devices.len())));
         note(ok(s.qh_list_teams().await, |r| format!("= teams {}", r.teams.len())));
