@@ -200,13 +200,17 @@ fn file_name(path: &Path) -> Result<&str, Error> {
     path.file_name().and_then(|n| n.to_str()).ok_or(Error::TweakInvalidPath)
 }
 
-/// Unpacks an archive of any kind the decompress crate knows, by its name, off the async threads.
+/// Unpacks an archive of any kind the decompress crate knows, by its name, off the async threads. A file named
+/// to land outside `into` (an absolute path, or one climbing out with "..") is skipped: tweaks come from anywhere.
 async fn unpack(archive: PathBuf, into: PathBuf) -> Result<(), String> {
     let unpacked = tokio::task::spawn_blocking(move || {
+        let inside = into.clone();
         let everything = ExtractOpts {
             strip: 0,
             detect_content: false,
-            filter: Box::new(|_: &Path| true),
+            filter: Box::new(move |p: &Path| {
+                p.starts_with(&inside) && !p.components().any(|c| c == std::path::Component::ParentDir)
+            }),
             map: Box::new(|p: &Path| Cow::Borrowed(p)),
         };
         decompress::decompress(&archive, &into, &everything)

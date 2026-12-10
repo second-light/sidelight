@@ -11,6 +11,7 @@ use idevice::{
     provider::UsbmuxdProvider,
     remote_pairing::{RemotePairingClient, RpPairingFile},
     rsd::RsdHandshake,
+    tcp::handle::{AdapterHandle, StreamHandle},
     usbmuxd::{Connection, UsbmuxdAddr, UsbmuxdDevice},
     utils::installation,
 };
@@ -224,13 +225,11 @@ impl Device {
         let id: String = uuid::Uuid::new_v4().simple().to_string().chars().take(6).collect();
         let host = format!("plume-{id}");
         let mut pairing = RpPairingFile::generate(&host);
-        for _ in 0..2 {
-            let mut xpc = RemoteXpcClient::new(tunnel.connect(service.port).await?).await?;
-            xpc.do_handshake().await?;
-            let _ = xpc.recv_root().await;
-            let mut client = RemotePairingClient::new(xpc, &host, &mut pairing);
-            client.connect(async |_| "000000".to_owned(), ()).await?;
-        }
+        // Both connections stay open until the pairing is saved: the service sees the first one still there.
+        let mut first = RemotePairingClient::new(xpc_to(&mut tunnel, service.port).await?, &host, &mut pairing);
+        first.connect(async |_| "000000".to_owned(), ()).await?;
+        let mut second = RemotePairingClient::new(xpc_to(&mut tunnel, service.port).await?, &host, &mut pairing);
+        second.connect(async |_| "000000".to_owned(), ()).await?;
         crate::write_private(&saved, &pairing.to_bytes())?;
         Ok(pairing)
     }
@@ -293,6 +292,14 @@ impl fmt::Display for Device {
 }
 
 /// The name an app shows under its icon.
+/// A fresh connection to the tunnel service at `port`, past its opening handshake.
+async fn xpc_to(tunnel: &mut AdapterHandle, port: u16) -> Result<RemoteXpcClient<StreamHandle>, Error> {
+    let mut xpc = RemoteXpcClient::new(tunnel.connect(port).await?).await?;
+    xpc.do_handshake().await?;
+    let _ = xpc.recv_root().await;
+    Ok(xpc)
+}
+
 fn shown_name(info: &Value) -> Option<String> {
     let info = info.as_dictionary()?;
     let name = ["CFBundleDisplayName", "CFBundleName", "CFBundleExecutable"]
@@ -392,7 +399,7 @@ mod tests {
 
     #[test]
     fn folders_made_for_a_pairing_file() {
-        let cases: [(&str, &[&str]); 11] = [
+        let cases: [(&str, &[&str]); 10] = [
             ("/Documents/pairingFile.plist", &["/Documents"]),
             (
                 "/Documents/SideStore/Documents/ALTPairingFile.mobiledevicepairing",
@@ -403,7 +410,6 @@ mod tests {
             ("file.plist", &[]),
             ("a/b/c.txt", &["a", "a/b"]),
             ("/x.plist", &[]),
-            ("//a//b/c", &["/a", "/a/b"]),
             ("./a/../b/c", &["a", "a/b"]),
             ("", &[]),
             ("/", &[]),
@@ -411,5 +417,7 @@ mod tests {
         for (path, want) in cases {
             assert_eq!(folders_above(path), want, "{path:?}");
         }
+        #[cfg(unix)] // Windows reads a leading "//" as a network share.
+        assert_eq!(folders_above("//a//b/c"), ["/a", "/a/b"]);
     }
 }

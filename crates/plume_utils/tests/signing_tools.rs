@@ -1262,6 +1262,34 @@ async fn tweak_links_are_skipped() {
     check("tweak-links", &format!("{}\n{}", result(r), app_state(&app)));
 }
 
+/// A .deb whose files are named to land outside its work folder: none may be written there.
+#[tokio::test]
+async fn tweak_files_stay_in_their_folder() {
+    let dir = scratch();
+    // The work folder is <temp>/plume_tweak_<id>/deb_contents, so "../../" climbs to the temporary folder.
+    let climbed = std::env::temp_dir().join(format!("sidelight-climbed-{}.txt", std::process::id()));
+    let absolute = std::env::temp_dir().join(format!("sidelight-absolute-{}.txt", std::process::id()));
+    let mut tar = tar::Builder::new(Vec::new());
+    for name in ["../../".to_owned() + climbed.file_name().unwrap().to_str().unwrap(), absolute.display().to_string()] {
+        let mut h = tar::Header::new_gnu();
+        h.as_gnu_mut().unwrap().name[..name.len()].copy_from_slice(name.as_bytes());
+        h.set_mtime(0);
+        h.set_mode(0o644);
+        h.set_size(4);
+        h.set_entry_type(tar::EntryType::Regular);
+        h.set_cksum();
+        tar.append(&h, b"oops".as_slice()).unwrap();
+    }
+    std::fs::write(dir.join("climb.deb"), deb("data.tar", &tar.into_inner().unwrap())).unwrap();
+    let app = Bundle::new(test_app(&dir.join("app"))).unwrap();
+    let r = plume_utils::Tweak::new(dir.join("climb.deb"), &app).await.unwrap().apply().await;
+    let escaped = (climbed.exists(), absolute.exists());
+    let _ = std::fs::remove_file(&climbed);
+    let _ = std::fs::remove_file(&absolute);
+    assert_eq!(result(r), "ok");
+    assert_eq!(escaped, (false, false), "written outside the work folder (climbed, absolute)");
+}
+
 // ---- Signing ----
 
 /// Each program's entitlements and identity, and every file but the signatures (which hold the time).
