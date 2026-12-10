@@ -81,7 +81,6 @@ pub trait PlistInfoTrait {
     fn get_bundle_identifier(&self) -> Option<String>;
     fn get_bundle_name(&self) -> Option<String>;
     fn get_version(&self) -> Option<String>;
-    fn get_build_version(&self) -> Option<String>;
 }
 
 pub async fn copy_dir_recursively(src: &Path, dst: &Path) -> Result<(), Error> {

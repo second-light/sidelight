@@ -256,10 +256,6 @@ impl PlistInfoTrait for Package {
     fn get_version(&self) -> Option<String> {
         get_plist_dict_value!(self, "CFBundleShortVersionString")
     }
-
-    fn get_build_version(&self) -> Option<String> {
-        get_plist_dict_value!(self, "CFBundleVersion")
-    }
 }
 
 impl Package {
