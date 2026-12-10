@@ -1,0 +1,380 @@
+client info Some("<MacBookPro17,1> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"):
+ headers cpd false, client info false, app info false:
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+ headers cpd true, client info true, app info true:
+  X-Apple-App-Info: com.apple.gs.xcode.auth
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Client-Info: <MacBookPro17,1> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+  X-Xcode-Version: 11.2 (11B41)
+  bootstrap: true
+  icscrec: true
+  loc: en_GB
+  pbe: false
+  prkgen: true
+  svct: iCloud
+ headers cpd false, client info true, app info true:
+  X-Apple-App-Info: com.apple.gs.xcode.auth
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Client-Info: <MacBookPro17,1> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+  X-Xcode-Version: 11.2 (11B41)
+ headers cpd true, client info false, app info false:
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+  bootstrap: true
+  icscrec: true
+  loc: en_GB
+  pbe: false
+  prkgen: true
+  svct: iCloud
+ cpd: {"X-Apple-I-Client-Time": String("2026-01-01T12:00:00Z"), "X-Apple-I-MD": String("TWFkZS11cCBvbmUtdGltZQ=="), "X-Apple-I-MD-LU": String("4D414445555041"), "X-Apple-I-MD-M": String("TWFkZS11cCBtYWNoaW5l"), "X-Apple-I-MD-RINFO": String("17106176"), "X-Apple-I-SRL-NO": String("0"), "X-Apple-I-TimeZone": String("UTC"), "X-Apple-Locale": String("en_US"), "X-Mme-Device-Id": String("00000000-0000-4000-A000-0000000000AA"), "bootstrap": String("true"), "icscrec": String("true"), "loc": String("en_GB"), "pbe": String("false"), "prkgen": String("true"), "svct": String("iCloud")}
+ header x-mme-client-info: Ok("<MacBookPro17,1> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>")
+ header X-APPLE-LOCALE: Ok("en_US")
+ header x-apple-app-info: Ok("com.apple.gs.xcode.auth")
+ header loc: Ok("en_GB")
+ header X-Missing: Err("DeveloperSessionRequestFailed")
+client info Some("<MacBookPro13,2> <macOS;13.1;22C65> <com.apple.AuthKit/1 (com.apple.dt.Xcode/3594.4.19)>"):
+ headers cpd false, client info false, app info false:
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+ headers cpd true, client info true, app info true:
+  X-Apple-App-Info: com.apple.gs.xcode.auth
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Client-Info: <MacBookPro13,2> <macOS;13.1;22C65> <com.apple.AuthKit/1 (com.apple.akd/1.0)>
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+  X-Xcode-Version: 11.2 (11B41)
+  bootstrap: true
+  icscrec: true
+  loc: en_GB
+  pbe: false
+  prkgen: true
+  svct: iCloud
+ headers cpd false, client info true, app info true:
+  X-Apple-App-Info: com.apple.gs.xcode.auth
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Client-Info: <MacBookPro13,2> <macOS;13.1;22C65> <com.apple.AuthKit/1 (com.apple.akd/1.0)>
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+  X-Xcode-Version: 11.2 (11B41)
+ headers cpd true, client info false, app info false:
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+  bootstrap: true
+  icscrec: true
+  loc: en_GB
+  pbe: false
+  prkgen: true
+  svct: iCloud
+ cpd: {"X-Apple-I-Client-Time": String("2026-01-01T12:00:00Z"), "X-Apple-I-MD": String("TWFkZS11cCBvbmUtdGltZQ=="), "X-Apple-I-MD-LU": String("4D414445555041"), "X-Apple-I-MD-M": String("TWFkZS11cCBtYWNoaW5l"), "X-Apple-I-MD-RINFO": String("17106176"), "X-Apple-I-SRL-NO": String("0"), "X-Apple-I-TimeZone": String("UTC"), "X-Apple-Locale": String("en_US"), "X-Mme-Device-Id": String("00000000-0000-4000-A000-0000000000AA"), "bootstrap": String("true"), "icscrec": String("true"), "loc": String("en_GB"), "pbe": String("false"), "prkgen": String("true"), "svct": String("iCloud")}
+ header x-mme-client-info: Ok("<MacBookPro13,2> <macOS;13.1;22C65> <com.apple.AuthKit/1 (com.apple.akd/1.0)>")
+ header X-APPLE-LOCALE: Ok("en_US")
+ header x-apple-app-info: Ok("com.apple.gs.xcode.auth")
+ header loc: Ok("en_GB")
+ header X-Missing: Err("DeveloperSessionRequestFailed")
+client info Some("<iMac> <Mac OS X;10.15;19A583> <app> <app>"):
+ headers cpd false, client info false, app info false:
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+ headers cpd true, client info true, app info true:
+  X-Apple-App-Info: com.apple.gs.xcode.auth
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Client-Info: <iMac> <Mac OS X;10.15;19A583> <com.apple.AuthKit/1 (com.apple.akd/1.0)> <com.apple.AuthKit/1 (com.apple.akd/1.0)>
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+  X-Xcode-Version: 11.2 (11B41)
+  bootstrap: true
+  icscrec: true
+  loc: en_GB
+  pbe: false
+  prkgen: true
+  svct: iCloud
+ headers cpd false, client info true, app info true:
+  X-Apple-App-Info: com.apple.gs.xcode.auth
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Client-Info: <iMac> <Mac OS X;10.15;19A583> <com.apple.AuthKit/1 (com.apple.akd/1.0)> <com.apple.AuthKit/1 (com.apple.akd/1.0)>
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+  X-Xcode-Version: 11.2 (11B41)
+ headers cpd true, client info false, app info false:
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+  bootstrap: true
+  icscrec: true
+  loc: en_GB
+  pbe: false
+  prkgen: true
+  svct: iCloud
+ cpd: {"X-Apple-I-Client-Time": String("2026-01-01T12:00:00Z"), "X-Apple-I-MD": String("TWFkZS11cCBvbmUtdGltZQ=="), "X-Apple-I-MD-LU": String("4D414445555041"), "X-Apple-I-MD-M": String("TWFkZS11cCBtYWNoaW5l"), "X-Apple-I-MD-RINFO": String("17106176"), "X-Apple-I-SRL-NO": String("0"), "X-Apple-I-TimeZone": String("UTC"), "X-Apple-Locale": String("en_US"), "X-Mme-Device-Id": String("00000000-0000-4000-A000-0000000000AA"), "bootstrap": String("true"), "icscrec": String("true"), "loc": String("en_GB"), "pbe": String("false"), "prkgen": String("true"), "svct": String("iCloud")}
+ header x-mme-client-info: Ok("<iMac> <Mac OS X;10.15;19A583> <com.apple.AuthKit/1 (com.apple.akd/1.0)> <com.apple.AuthKit/1 (com.apple.akd/1.0)>")
+ header X-APPLE-LOCALE: Ok("en_US")
+ header x-apple-app-info: Ok("com.apple.gs.xcode.auth")
+ header loc: Ok("en_GB")
+ header X-Missing: Err("DeveloperSessionRequestFailed")
+client info Some("<iMac> <Mac OS X;10.15;19A583> <>"):
+ headers cpd false, client info false, app info false:
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+ headers cpd true, client info true, app info true:
+  X-Apple-App-Info: com.apple.gs.xcode.auth
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Client-Info: <iMac> <Mac OS X;10.15;19A583> <>
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+  X-Xcode-Version: 11.2 (11B41)
+  bootstrap: true
+  icscrec: true
+  loc: en_GB
+  pbe: false
+  prkgen: true
+  svct: iCloud
+ headers cpd false, client info true, app info true:
+  X-Apple-App-Info: com.apple.gs.xcode.auth
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Client-Info: <iMac> <Mac OS X;10.15;19A583> <>
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+  X-Xcode-Version: 11.2 (11B41)
+ headers cpd true, client info false, app info false:
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+  bootstrap: true
+  icscrec: true
+  loc: en_GB
+  pbe: false
+  prkgen: true
+  svct: iCloud
+ cpd: {"X-Apple-I-Client-Time": String("2026-01-01T12:00:00Z"), "X-Apple-I-MD": String("TWFkZS11cCBvbmUtdGltZQ=="), "X-Apple-I-MD-LU": String("4D414445555041"), "X-Apple-I-MD-M": String("TWFkZS11cCBtYWNoaW5l"), "X-Apple-I-MD-RINFO": String("17106176"), "X-Apple-I-SRL-NO": String("0"), "X-Apple-I-TimeZone": String("UTC"), "X-Apple-Locale": String("en_US"), "X-Mme-Device-Id": String("00000000-0000-4000-A000-0000000000AA"), "bootstrap": String("true"), "icscrec": String("true"), "loc": String("en_GB"), "pbe": String("false"), "prkgen": String("true"), "svct": String("iCloud")}
+ header x-mme-client-info: Ok("<iMac> <Mac OS X;10.15;19A583> <>")
+ header X-APPLE-LOCALE: Ok("en_US")
+ header x-apple-app-info: Ok("com.apple.gs.xcode.auth")
+ header loc: Ok("en_GB")
+ header X-Missing: Err("DeveloperSessionRequestFailed")
+client info Some("<iMac> <Mac OS X>"):
+ headers cpd false, client info false, app info false:
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+ headers cpd true, client info true, app info true:
+  X-Apple-App-Info: com.apple.gs.xcode.auth
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Client-Info: <iMac> <Mac OS X>
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+  X-Xcode-Version: 11.2 (11B41)
+  bootstrap: true
+  icscrec: true
+  loc: en_GB
+  pbe: false
+  prkgen: true
+  svct: iCloud
+ headers cpd false, client info true, app info true:
+  X-Apple-App-Info: com.apple.gs.xcode.auth
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Client-Info: <iMac> <Mac OS X>
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+  X-Xcode-Version: 11.2 (11B41)
+ headers cpd true, client info false, app info false:
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+  bootstrap: true
+  icscrec: true
+  loc: en_GB
+  pbe: false
+  prkgen: true
+  svct: iCloud
+ cpd: {"X-Apple-I-Client-Time": String("2026-01-01T12:00:00Z"), "X-Apple-I-MD": String("TWFkZS11cCBvbmUtdGltZQ=="), "X-Apple-I-MD-LU": String("4D414445555041"), "X-Apple-I-MD-M": String("TWFkZS11cCBtYWNoaW5l"), "X-Apple-I-MD-RINFO": String("17106176"), "X-Apple-I-SRL-NO": String("0"), "X-Apple-I-TimeZone": String("UTC"), "X-Apple-Locale": String("en_US"), "X-Mme-Device-Id": String("00000000-0000-4000-A000-0000000000AA"), "bootstrap": String("true"), "icscrec": String("true"), "loc": String("en_GB"), "pbe": String("false"), "prkgen": String("true"), "svct": String("iCloud")}
+ header x-mme-client-info: Ok("<iMac> <Mac OS X>")
+ header X-APPLE-LOCALE: Ok("en_US")
+ header x-apple-app-info: Ok("com.apple.gs.xcode.auth")
+ header loc: Ok("en_GB")
+ header X-Missing: Err("DeveloperSessionRequestFailed")
+client info None:
+ headers cpd false, client info false, app info false:
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+ headers cpd true, client info true, app info true:
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+ headers cpd false, client info true, app info true:
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+ headers cpd true, client info false, app info false:
+  X-Apple-I-Client-Time: 2026-01-01T12:00:00Z
+  X-Apple-I-MD: TWFkZS11cCBvbmUtdGltZQ==
+  X-Apple-I-MD-LU: 4D414445555041
+  X-Apple-I-MD-M: TWFkZS11cCBtYWNoaW5l
+  X-Apple-I-MD-RINFO: 17106176
+  X-Apple-I-SRL-NO: 0
+  X-Apple-I-TimeZone: UTC
+  X-Apple-Locale: en_US
+  X-Mme-Device-Id: 00000000-0000-4000-A000-0000000000AA
+  bootstrap: true
+  icscrec: true
+  loc: en_GB
+  pbe: false
+  prkgen: true
+  svct: iCloud
+ cpd: {"X-Apple-I-Client-Time": String("2026-01-01T12:00:00Z"), "X-Apple-I-MD": String("TWFkZS11cCBvbmUtdGltZQ=="), "X-Apple-I-MD-LU": String("4D414445555041"), "X-Apple-I-MD-M": String("TWFkZS11cCBtYWNoaW5l"), "X-Apple-I-MD-RINFO": String("17106176"), "X-Apple-I-SRL-NO": String("0"), "X-Apple-I-TimeZone": String("UTC"), "X-Apple-Locale": String("en_US"), "X-Mme-Device-Id": String("00000000-0000-4000-A000-0000000000AA"), "bootstrap": String("true"), "icscrec": String("true"), "loc": String("en_GB"), "pbe": String("false"), "prkgen": String("true"), "svct": String("iCloud")}
+ header x-mme-client-info: Err("DeveloperSessionRequestFailed")
+ header X-APPLE-LOCALE: Ok("en_US")
+ header x-apple-app-info: Err("DeveloperSessionRequestFailed")
+ header loc: Err("DeveloperSessionRequestFailed")
+ header X-Missing: Err("DeveloperSessionRequestFailed")
+needs refreshing: now false, a minute ago true, ahead true
+current, when fresh: the same headers true

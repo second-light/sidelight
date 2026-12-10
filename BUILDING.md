@@ -70,7 +70,7 @@ After changing `go.mod`, build the helper once and run `tools/sidelight-tailnet/
 
 ## Tests
 ```sh
-cargo test -p plumeimpactor -p plume_utils -p plume_store -p plume_core
+SIDELIGHT_TEST_SWITCHES=1 cargo test -p plumeimpactor -p plume_utils -p plume_store -p plume_core
 (cd tools/sidelight-tailnet && go test -tags "$(sed -n 's/^TAGS=//p' build.sh)" ./...)
 ```
 The Go tests take the same leave-out tags as the build, so they need only the modules the helper is built from.
@@ -79,4 +79,5 @@ Windows. Run one with `cargo test -p <package> <test name> -- --ignored` on a ma
 
 Builds made with the environment variable `SIDELIGHT_TEST_SWITCHES` set at compile time accept extra test switches at
 run time (for example `SIDELIGHT_TEST_COMMANDS`, `SIDELIGHT_TAILNET_HELPER`, `SIDELIGHT_TEST_REFUSE_PROFILE`). Release
-builds ignore them completely.
+builds ignore them completely. The tests need them: `plume_core`'s `apple_requests` sends Apple's traffic to a
+stand-in on the computer (`SIDELIGHT_TEST_APPLE`), and refuses to run in a build without them.

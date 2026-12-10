@@ -101,12 +101,24 @@ pub enum Error {
 /// capitals Apple's servers expect, each connection logged, and never a wait for ever (Apple's answers take seconds).
 pub fn client() -> Result<reqwest::Client, Error> {
     let apple_root = reqwest::Certificate::from_der(include_bytes!("apple_root.der"))?;
-    let client = reqwest::Client::builder()
+    let builder = reqwest::Client::builder()
         .add_root_certificate(apple_root)
         .http1_title_case_headers()
         .connection_verbose(true)
         .connect_timeout(Duration::from_secs(30))
-        .timeout(Duration::from_secs(120))
-        .build()?;
-    Ok(client)
+        .timeout(Duration::from_secs(120));
+    Ok(stand_in(builder)?.build()?)
+}
+
+/// Test builds only: `SIDELIGHT_TEST_APPLE=<address> <certificate file>` sends Apple's traffic to a stand-in at that
+/// address, trusting only that certificate (`tests/apple_requests.rs`).
+fn stand_in(builder: reqwest::ClientBuilder) -> Result<reqwest::ClientBuilder, Error> {
+    let to = option_env!("SIDELIGHT_TEST_SWITCHES").and_then(|_| std::env::var("SIDELIGHT_TEST_APPLE").ok());
+    let Some((address, file)) = to.as_deref().and_then(|to| to.split_once(' ')) else {
+        return Ok(builder);
+    };
+    let address = address.parse().map_err(|_| Error::Parse)?;
+    let root = reqwest::Certificate::from_der(&std::fs::read(file)?)?;
+    let builder = builder.tls_backend_rustls().tls_certs_only([root]).no_proxy();
+    Ok(builder.resolve("gsa.apple.com", address).resolve("developerservices2.apple.com", address))
 }
