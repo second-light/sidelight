@@ -71,6 +71,11 @@ The first release of Sidelight, built on Impactor 2.7.3.
   sent instead where the newer one can't be made. ([without-the-cable.md](docs/without-the-cable.md))
 
 ### Fixed
+- **When an Apple ID has no room for another certificate, only Sidelight's own is revoked.** Impactor revoked the
+  first certificate in Apple's list, whichever tool had made it (Xcode's, say), and could keep trying to revoke the
+  same one again and again. Sidelight now revokes only certificates under its own machine name ("AltStore", the
+  name AltServer also uses), the one running out soonest first, each tried once. The question names the date it runs
+  out. When only other tools' certificates are left, Sidelight names those tools and leaves them alone.
 - **Sign-in loop.** The verification code never arrived, or the code box kept coming back, and accounts that only get
   codes by text message couldn't sign in. The anisette server reported an old macOS, which Apple now refuses; Sidelight
   presents a current Mac instead. First reported on the original project as

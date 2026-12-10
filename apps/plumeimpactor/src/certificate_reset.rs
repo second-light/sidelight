@@ -1,3 +1,4 @@
+use plume_core::developer::qh::certs::Cert;
 use rust_i18n::t;
 use std::sync::{Mutex, OnceLock, mpsc};
 
@@ -58,8 +59,18 @@ pub fn request_confirmation(title: &str, message: &str) -> bool {
     response_rx.recv().unwrap_or(false)
 }
 
-pub fn confirm() -> bool {
-    let message = t!("cert_reset_message");
+/// The question before Sidelight revokes one of its own certificates, which runs out at `ends`.
+pub fn message(ends: std::time::SystemTime) -> String {
+    message_in(ends, &rust_i18n::locale())
+}
+
+pub fn message_in(ends: std::time::SystemTime, lang: &str) -> String {
+    let date = crate::screen::remote::date_with_year(ends.into(), lang);
+    t!("cert_reset_message", locale = lang, ends = date).to_string()
+}
+
+pub fn confirm(cert: &Cert) -> bool {
+    let message = message(cert.expiration_date.into());
     log::warn!("{message}");
     request_confirmation(&t!("cert_reset_title"), &message)
 }

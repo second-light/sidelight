@@ -315,9 +315,12 @@ pub(crate) async fn run_installation(
 
             let team_id = team_to_use(&teams_response.teams, account.team_id())?;
 
-            let mut on_certificate_reset = || {
-                send(t!("cert_reset_message").to_string(), 20);
-                crate::certificate_reset::confirm()
+            let mut on_certificate_reset = |cert: &plume_core::developer::qh::certs::Cert| {
+                send(
+                    crate::certificate_reset::message(cert.expiration_date.into()),
+                    20,
+                );
+                crate::certificate_reset::confirm(cert)
             };
             let identity = CertificateIdentity::new_with_session(
                 &session,

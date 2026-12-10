@@ -199,7 +199,10 @@ impl Sidelight {
                         } else {
                             crate::certificate_reset::ConfirmationRequest::new(
                                 &t!("cert_reset_title"),
-                                &t!("cert_reset_message"),
+                                &crate::certificate_reset::message(
+                                    std::time::SystemTime::now()
+                                        + std::time::Duration::from_secs(200 * 86_400),
+                                ),
                             )
                         };
                         request

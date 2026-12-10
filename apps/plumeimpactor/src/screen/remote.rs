@@ -516,6 +516,13 @@ pub fn date(at: DateTime<Utc>) -> String {
     in_words(at, false, &rust_i18n::locale())
 }
 
+/// A date a year or so away in `lang`, with its year (when a certificate runs out).
+pub fn date_with_year(at: DateTime<Utc>, lang: &str) -> String {
+    at.with_timezone(&Local)
+        .format_localized(&t!("date_year", locale = lang), names_for(lang))
+        .to_string()
+}
+
 /// A date in words in `lang`: the order its locale file gives (`date_long` with the weekday,
 /// `date_short` without) and its own month and day names.
 pub fn in_words(at: DateTime<Utc>, long: bool, lang: &str) -> String {
@@ -733,6 +740,25 @@ mod tests {
             key_expiry: expiry,
             direct: false,
         }
+    }
+
+    #[test]
+    fn every_language_says_when_the_certificate_runs_out() {
+        let ends = Utc.with_ymd_and_hms(2027, 6, 28, 12, 0, 0).unwrap();
+        for lang in rust_i18n::available_locales!() {
+            let date = date_with_year(ends, &lang);
+            let asked = crate::certificate_reset::message_in(ends.into(), &lang);
+            assert!(
+                date.contains("2027") && !date.contains('%'),
+                "{lang}: {date}"
+            );
+            assert!(
+                asked.contains(&date) && !asked.contains("%{"),
+                "{lang}: {asked}"
+            );
+        }
+        assert_eq!(date_with_year(ends, "en"), "28 June 2027");
+        assert_eq!(date_with_year(ends, "ru"), "28 июня 2027");
     }
 
     #[test]
