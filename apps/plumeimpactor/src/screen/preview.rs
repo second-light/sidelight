@@ -1,7 +1,7 @@
 //! Test builds only (made with SIDELIGHT_TEST_SWITCHES): the app put into the state of one of the design's boards
 //! (its numbered screens) with made-up data, so it can be photographed beside it. `SIDELIGHT_PREVIEW_BOARD` = the number,
 //! `SIDELIGHT_PREVIEW_MODE` = `dark` or `light`, `SIDELIGHT_PREVIEW_LONG` = 1 for 40-character names,
-//! `_THREE` = 1 for board 13's 3-app limit, `_PHONES` = how many trusted phones board 19 has.
+//! `_THREE` = 1 for board 13's 3-app limit, `_PHONES` = how many trusted phones board 19 has, `_TRUST` the Trust line.
 use iced::Task;
 use iced::theme::Mode;
 use idevice::usbmuxd::{Connection, UsbmuxdDevice};
@@ -74,6 +74,7 @@ fn long() -> bool {
 }
 
 const EXPIRED: &str = "Error: Developer API error 1100: Your session has expired. Please log in.";
+const NOT_TRUSTED: &str = "Idevice error: unexpected response from device: missing PairRecordData in pair record response";
 
 /// Apple's own words for its limit of 3 apps from a free Apple ID (as a tester met them), with made-up apps.
 pub const THREE_APPS: &str = "This device has reached the maximum number of installed apps using a free developer \
@@ -125,6 +126,9 @@ impl Sidelight {
     pub(super) fn preview_board(&mut self, board: u8) -> Task<Message> {
         self.devices = if board == 5 { Vec::new() } else { devices() };
         self.selected_device = self.devices.first().cloned();
+        if let (Some(seen), Some(phone)) = (super::trust::preview(), self.devices.first()) {
+            self.untrusted.insert(phone.device_id, seen);
+        }
         let ipa = || std::env::var_os("SIDELIGHT_PREVIEW_IPA").map(std::path::PathBuf::from);
         let device = self.selected_device.clone();
         // The made-up app's icon, from the boards' test app.
@@ -225,6 +229,8 @@ impl Sidelight {
                     progress::Message::InstallationError(
                         if std::env::var_os("SIDELIGHT_PREVIEW_THREE").is_some() {
                             THREE_APPS
+                        } else if super::trust::preview().is_some() {
+                            NOT_TRUSTED
                         } else {
                             EXPIRED
                         }
@@ -254,20 +260,25 @@ impl Sidelight {
                 )))
                 .chain(match board {
                     14 => settings(settings::Message::Menu(Some(settings::Menu::Account(0)))),
-                    // Scrolled as the boards are, the section's end near the window's.
-                    15 | 16 => wait(500).chain(iced::widget::operation::scroll_to(
-                        settings::SCROLL,
-                        iced::widget::scrollable::AbsoluteOffset {
-                            x: None,
-                            y: Some(if board == 15 { 134.0 } else { 198.5 }),
-                        },
-                    )),
-                    17 => settings(settings::Message::Device(
-                        super::utilties::Message::AppsLoaded(
-                            devices()[0].udid.clone(),
-                            Ok(apps.into()),
-                        ),
-                    )),
+                    // As the boards are scrolled; 17 to the end (`snap_to_end` doesn't take here).
+                    15..=17 => {
+                        let apps = settings(settings::Message::Device(
+                            super::utilties::Message::AppsLoaded(
+                                devices()[0].udid.clone(),
+                                Ok(apps.into()),
+                            ),
+                        ));
+                        let y = [134.0, 198.5, 10_000.0][board as usize - 15];
+                        (if board == 17 { apps } else { Task::none() })
+                            .chain(wait(500))
+                            .chain(iced::widget::operation::scroll_to(
+                                settings::SCROLL,
+                                iced::widget::scrollable::AbsoluteOffset {
+                                    x: None,
+                                    y: Some(y),
+                                },
+                            ))
+                    }
                     _ => Task::none(),
                 })
             }

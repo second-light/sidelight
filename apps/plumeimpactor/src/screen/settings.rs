@@ -446,7 +446,7 @@ impl SettingsScreen {
         container(field).width(LANGUAGE_W).into()
     }
 
-    /// The chosen device's name and UDID (pressed, it is copied), and Trust Device.
+    /// The chosen device's name and UDID (pressed, it is copied).
     fn this_device(&self, look: Look) -> Element<'_, Message> {
         let utilities = &self.device;
         let Some(device) = &utilities.device else {
@@ -468,27 +468,6 @@ impl SettingsScreen {
             line(look),
             setting(look, t!("settings_udid"), None, udid),
         ];
-        if !device.is_mac {
-            let busy = utilities.trust_loading;
-            let label = if busy {
-                t!("utilities_pairing")
-            } else {
-                t!("utilities_trust_device")
-            };
-            let trust = Message::Device(utilties::Message::Trust);
-            let trust = small(
-                look,
-                label.into(),
-                Some(Symbol::Shield),
-                (!busy).then_some(trust),
-            );
-            body = body.push(line(look)).push(setting(
-                look,
-                t!("settings_trust"),
-                Some(t!("settings_trust_help").into()),
-                trust,
-            ));
-        }
         if let Some(status) = &utilities.status_message {
             body = body
                 .push(line(look))

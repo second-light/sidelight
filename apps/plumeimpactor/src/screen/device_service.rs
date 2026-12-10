@@ -242,6 +242,11 @@ pub fn view(look: Look, setup: &Setup) -> Element<'_, Message> {
             Some(Message::SetUpDeviceService),
         ));
     }
+    panel(look, line)
+}
+
+/// The box the main page's lines sit in: this one and the Trust line.
+pub(super) fn panel<'a>(look: Look, line: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
     container(line)
         .width(Fill)
         .padding(PADDING)

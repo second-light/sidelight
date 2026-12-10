@@ -114,6 +114,15 @@ pub fn reset(dir: &Path) {
     }
 }
 
+/// One route's machine identity goes, so the next sign-in through it makes a new one: done by the sign-in itself when
+/// Apple's answers show the old one has gone bad (`login.rs`, `STALE_ANISETTE`).
+pub fn forget(config: &AnisetteConfiguration, route: &Route) {
+    let state = apply(config, route).configuration_path().clone();
+    if !state.as_os_str().is_empty() {
+        let _ = fs::remove_file(state.join("state.plist"));
+    }
+}
+
 /// `config` set up for `route`. Only the route Impactor always used (the first server, the built-in Mac) keeps its
 /// anisette state in the data folder; any other keeps its own in `anisette/<host>/<Mac>/`, so trying one never replaces
 /// the machine identity the saved sign-in belongs to.
@@ -184,6 +193,25 @@ mod tests {
         reset(&dir);
         assert!(!dir.join("state.plist").exists() && !dir.join("anisette").exists());
         assert_eq!(Routes::load(&dir).active(), Routes::default().active());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn forget_takes_only_that_routes_identity() {
+        let dir = folder("forget");
+        let config = AnisetteConfiguration::default().set_configuration_path(dir.clone());
+        let original = Routes::default().active();
+        let other = Route { server: SERVERS[1].into(), ..original.clone() };
+        let other_state = apply(&config, &other).configuration_path().join("state.plist");
+        fs::create_dir_all(other_state.parent().unwrap()).unwrap();
+        fs::write(&other_state, "x").unwrap();
+        fs::write(dir.join("state.plist"), "x").unwrap();
+        forget(&config, &other);
+        assert!(!other_state.exists() && dir.join("state.plist").exists());
+        forget(&config, &original);
+        assert!(!dir.join("state.plist").exists());
+        // No data folder: nothing is touched (never `state.plist` in the working folder).
+        forget(&AnisetteConfiguration::default(), &original);
         let _ = fs::remove_dir_all(dir);
     }
 

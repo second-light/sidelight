@@ -124,8 +124,9 @@ The button in Settings now resets every route (`routes::reset`):
 The next sign-in sets the computer up with Apple afresh, so Apple treats it as a new computer and asks for a code, and
 saved accounts may need to sign in again. In 2.7.3 the button removed only `state.plist`.
 
-It is the way out when Apple accepts codes but keeps asking for new ones, and the way back to the original route after a
-fallback.
+A sign-in resets the identity of the route it uses by itself when Apple's answers show it has gone bad
+([sign-in.md](sign-in.md), "Anisette data reset by itself"); the button is the last resort, and the way back to the
+original route after a fallback.
 
 ## The result log
 
@@ -140,10 +141,12 @@ Every sign-in step and developer-service call adds one JSON line to `results.log
 ```
 
 - `t`: the time, in seconds since 1970.
-- `step`: `anisette` (a route's server failing during a sign-in), `password step`, `sign-in` (the whole sign-in's
+- `step`: `anisette` (a route's server failing during a sign-in), `anisette reset` (a sign-in giving its route a new
+  identity, its outcome the reason: `apple -22410`, `apple -45061` or `asked again after 2 codes`), `password step`,
+  `sign-in` (the whole sign-in's
   outcome), or a developer-service endpoint in a few words (`listTeams`, `ios/downloadTeamProvisioningProfile`,
   `bundleIds`).
-- `server` and `mac`: the route, on `anisette` and `password step` lines. `mac` is the identity presented to Apple, not
+- `server` and `mac`: the route, on `anisette`, `anisette reset` and `password step` lines. `mac` is the identity presented to Apple, not
   the user's computer.
 - `outcome`: `ok`, `signed in`, `code needed`, `apple <code>` (Apple's error code), `apple <code> (http <status>)`
   (developer service), `http <status>`, `refused, HTTP 503`, `code refused`, `sign-in expired`, `stopped in Sidelight`

@@ -11,6 +11,7 @@ pub mod remote;
 mod signer;
 mod stage;
 mod tweak;
+pub mod trust;
 mod update;
 
 use std::path::Path;

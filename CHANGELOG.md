@@ -48,6 +48,13 @@ The first release of Sidelight, built on Impactor 2.7.3.
   the old copy's keychain access group, so apps that keep a save key in the keychain find it again. If the copy on the
   device came from another Apple ID, Sidelight asks before installing. ([keychain.md](docs/keychain.md))
 - **Launch on Startup follows the app** when it is moved (into Applications on macOS, or anywhere on Windows).
+- **Trust by itself.** A phone plugged in that doesn't trust the computer yet is asked to (on Windows Sidelight raises
+  the "Trust This Computer?" box; macOS and Linux raise it themselves), and the main page says what to do until it does.
+  An install that fails for want of trust says so in plain words. The Trust Device button is gone.
+  ([trust.md](docs/trust.md))
+- **Anisette data reset by itself.** When Apple's answers show the computer's sign-in identity has gone bad (-22410 or
+  -45061 at the password step, or a new code asked for after two accepted ones), the sign-in gives that route a new
+  identity and carries on, once. Reset Anisette Data in Settings stays as a last resort. ([sign-in.md](docs/sign-in.md))
 
 ### Fixed
 - **Sign-in loop.** The verification code never arrived, or the code box kept coming back, and accounts that only get

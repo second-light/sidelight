@@ -92,32 +92,25 @@ The line under it says why:
 
 ## Trust and pairing
 
-### "Trust This Computer?" on the phone
-- Cause: the phone hasn't been paired with this computer's device service. Installs, Trust Device and refresh from
-  anywhere all need the pairing.
-- What to do: unlock the phone, tap Trust and enter the passcode. If Sidelight says "device is locked", unlock the phone
-  and try again; if it says "pairing trust dialog pending", answer the box on the phone first, then try again.
+### "Trust this computer on *phone*" on the main page
+- Cause: the phone on the cable doesn't trust this computer yet: it was never paired with this computer's device
+  service (Windows keeps the records in `C:\ProgramData\Apple\Lockdown`, so a reinstalled or replaced device service
+  starts with none), or its trust settings were reset (Settings, General, Transfer or Reset iPhone, Reset, Reset
+  Location & Privacy). Installs and refresh from anywhere need the pairing.
+- What to do: unlock the phone, tap Trust and enter the passcode; the line goes once the phone trusts the computer. If
+  no box appears, unplug the phone and plug it in again. Over Wi-Fi a phone can't be asked: use the cable.
+- This version: Sidelight asks by itself ([trust.md](trust.md)); there is no Trust Device button.
 
-### "missing PairRecordData in pair record response" (Windows)
-- Seen as: an install fails with "unexpected response from device: missing PairRecordData in pair record response".
-- Cause: the phone has never been paired with this PC's Apple device service, so there is no pairing record (Windows
-  keeps them in `C:\ProgramData\Apple\Lockdown`). Common after the device service was reinstalled or replaced.
-- What to do: plug the phone in, unlock it, open Utilities and press "Trust Device", then tap Trust on the phone and
-  enter the passcode. Sidelight says "Device paired successfully!" and installs work again.
-- This version: Trust Device pairs first time with the service Set up installs. Sidelight doesn't yet offer Trust Device
-  by itself when an install fails this way.
+### "*phone* didn't trust this computer"
+- Cause: "Don't Trust" was tapped, or the box was dismissed. iOS doesn't ask again on the same cable connection.
+- What to do: unplug the phone, plug it in again, unlock it and tap Trust.
 
-### "user denied pairing trust", with no box on the phone
-- Cause: this is the phone's own answer, not Sidelight's. iOS gives it at once, without showing a box, when pairing was
-  already refused on the current cable connection: "Don't Trust" was tapped, or a box another program raised was
-  dismissed.
-- What to do: unplug the phone, plug it in again, unlock it, press "Trust Device" straight away and tap Trust.
-- This version: the message isn't yet explained in plain words in the app.
-
-### "device does not have pairing file"
-- Cause: the phone no longer trusts this computer, for example after its trust settings were reset (Settings,
-  General, Transfer or Reset iPhone, Reset, Reset Location & Privacy).
-- What to do: press "Trust Device" in Utilities and tap Trust on the phone.
+### "This device doesn't trust this computer yet." when an install fails
+- Seen as: an install ends with "This device doesn't trust this computer yet. Plug it in by cable, unlock it and tap
+  Trust, then try again." The phone's own words behind it are "missing PairRecordData in pair record response" (no
+  pairing record here), "user denied pairing trust" (Don't Trust tapped on this cable connection) or "device does not
+  have pairing file" (the phone no longer accepts the record).
+- What to do: as it says. The main page's Trust line shows until the phone trusts the computer.
 
 ## Signing in to Apple
 
@@ -145,9 +138,20 @@ These all came from the sign-in in 2.7.3 and are fixed here ([sign-in.md](sign-i
 - "Incorrect password" with the right password, on accounts where Apple asks for its `s2k_fo` password scheme.
 - Impactor quitting without a word during sign-in, or "Logging in..." for ever when the anisette server hung.
 
-### "Apple accepted the code but keeps asking for a new one, so it isn't recognising this computer."
-- Cause: Apple takes the code but doesn't recognise the computer's identity (its anisette data).
-- What to do: as the message says, press "Reset Anisette Data" in Settings, then sign in again.
+### "Apple accepted the code but keeps asking for a new one, so it isn't recognising this computer, even with new Anisette data."
+- Cause: Apple takes the code but doesn't recognise the computer's identity (its anisette data). After the second
+  accepted code Sidelight gives the computer new anisette data by itself and asks for one more code ("Apple didn't
+  recognise this computer, so Sidelight gave it new Anisette data."); this message means Apple still didn't recognise it.
+- What to do: try again later. "Reset Anisette Data" in Settings, under Troubleshooting, resets every route's identity
+  as a last resort.
+- This version: the reset is done by itself, once in a sign-in ([sign-in.md](sign-in.md), "Anisette data reset by
+  itself").
+
+### "Authentication SRP error -22410: This action could not be completed. Try again."
+- Cause: Apple refusing the computer's anisette data at the password step. Sidelight resets that route's anisette data
+  by itself and signs in again (Apple may ask for a code); the message shows only when Apple refuses after the reset
+  too, with "Sidelight has already reset this computer's Anisette data; try again later." The same goes for -45061.
+- What to do: try again later; "Reset Anisette Data" in Settings is the last resort.
 
 ### "The sign-in has expired. Sign in again for a new code."
 - Cause: the sign-in waited too long on the code screen, and Apple's session for it ran out (Apple answered the code
@@ -355,8 +359,6 @@ Wi-Fi, never on mobile data alone. Another phone's Personal Hotspot counts as Wi
 ## Known gaps
 
 ### Not fixed yet
-- Sidelight doesn't offer Trust Device by itself when an install fails with "missing PairRecordData", and doesn't
-  explain "user denied pairing trust" in plain words.
 - plumesign's `--udid` takes the device service's number, not a UDID (see above).
 - Old profiles are never removed from the phone: each renewal adds one and removes none. A phone refreshed weekly
   gathers about 50 a year for each app. No failure from it has been seen.

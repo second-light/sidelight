@@ -25,8 +25,11 @@ The problem is tracked on the original project as
 6. If the sign-in cannot go on (see "The code step" below), the window goes back to the first screen with the
    reason in red. Type the password again and press Next to start a new one.
 
-If the screen says "Apple accepted the code but keeps asking for a new one", Apple is not recognising this computer:
-press Reset Anisette Data in Settings, then sign in again.
+If Apple accepts a second code and still asks for a new one, it is not recognising this computer. Sidelight then gives
+the computer new anisette data by itself and asks for one more code: "Apple didn't recognise this computer, so Sidelight
+gave it new Anisette data. Type the new code Apple sends." Only if that fails too does the sign-in end, with "Apple
+accepted the code but keeps asking for a new one, so it isn't recognising this computer, even with new Anisette data.
+Try again later." Reset Anisette Data in Settings, under Troubleshooting, stays as a last resort.
 
 The command-line tool signs in the same way:
 
@@ -105,12 +108,29 @@ phone numbers, and `error`, the reason the code is asked for again. The app show
 | Apple can't push the code to the account's devices | shows the code box with "Use Send via SMS instead." if Apple lists phone numbers; ends the sign-in if it lists none |
 | A code check answers HTTP 401 or 403 | ends: "The sign-in has expired. Sign in again for a new code." (`Error::SignInExpired`) |
 | Apple accepts a code but asks for a new one | asks again: "Apple accepted the code but asked for a new one. Type the next code it sends." |
-| The same happens after a second accepted code | ends, advising Reset Anisette Data: more codes won't change Apple's view of the computer |
+| The same happens after a second accepted code | resets that route's anisette data once (below) and asks for a new code: more codes alone won't change Apple's view of the computer |
+| It happens again after that reset | ends: "... even with new Anisette data. Try again later." |
 | The user presses Cancel | ends |
 
 In 2.7.3 any error ended the sign-in behind the code screen, which stayed up with nothing listening: Verify said
 "Verifying..." for ever and Send via SMS did nothing. Now `LoginFailed` always returns the window to the first screen,
 where Next starts a new sign-in.
+
+### Anisette data reset by itself
+Some of Apple's answers mean the computer's anisette data (the machine identity a sign-in presents, one per route:
+[apple-changes.md](apple-changes.md)) has gone bad, and only a new identity fixes them. Sidelight makes one by itself, at
+most once in a sign-in, when:
+
+- Apple answers the password step with -22410, "This action could not be completed. Try again." (reports from other
+  sideloading tools: Reset Anisette fixed it), or -45061, the identity not set up with Apple;
+- Apple accepts a second code and still asks for a new one.
+
+Only the route in use loses its identity (`routes::forget`): its `state.plist`, in the data folder for the original
+route or in `anisette/<server>/<Mac>/` for any other. A new one is made through the same route, the password step runs
+again, and Apple usually asks for a code, as for a new computer. The result log gets an `anisette reset` line with
+the reason. If Apple answers the same way after the reset, the sign-in ends with Apple's words and a note that the reset
+was already done. Signing in is the only time it happens: Auto Refresh and refresh from anywhere never reset anything.
+Settings' Reset Anisette Data still resets every route.
 
 ### Text messages
 
@@ -211,7 +231,8 @@ round count only between 1 and 1,000,000.
   `provision` and `provision_steps`, the anisette server's time limits.
 - `crates/plume_core/src/auth/anisette_data.rs`: `AnisetteData` with its user agent and route, `current`,
   `first_answering`.
-- `crates/plume_core/src/auth/account/login.rs`: `login`, `login_with_anisette` (the code loop), `text_code`,
+- `crates/plume_core/src/auth/account/login.rs`: `login`, `login_with_anisette` (the code loop), `STALE_ANISETTE` and
+  `fresh_anisette` (the reset by itself), `text_code`,
   `login_email_pass` and `email_pass` (the password step, `s2k_fo`).
 - `crates/plume_core/src/auth/account/two_factor_auth.rs`: `SmsSent`, `sms_answer`, `digits`, `expired`,
   `verify_2fa`, `verify_sms_2fa`, `build_2fa_headers`, tests.

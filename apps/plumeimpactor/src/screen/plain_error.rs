@@ -12,8 +12,22 @@ pub struct PlainError {
 /// iOS's limit of 3 apps at once from a free Apple ID, as the device words it.
 const THREE_APPS: &str = "maximum number of installed apps using a free developer profile";
 
+/// The phone doesn't trust this computer: no pairing record here, Don't Trust tapped, or one it no longer accepts.
+const NOT_TRUSTED: [&str; 3] = [
+    "missing PairRecordData",
+    "user denied pairing trust",
+    "device does not have pairing file",
+];
+
 pub fn plain_error(raw: &str) -> PlainError {
     let title = t!("progress_failed").to_string();
+    if NOT_TRUSTED.iter().any(|words| raw.contains(words)) {
+        return PlainError {
+            title,
+            body: t!("progress_not_trusted").to_string(),
+            apps: Vec::new(),
+        };
+    }
     let Some(at) = raw.find(THREE_APPS) else {
         return PlainError {
             title,
@@ -76,6 +90,21 @@ mod tests {
             e.apps,
             ["com.example.one", "com.example.two", "com.example.three"]
         );
+    }
+
+    #[test]
+    fn plain_error_not_trusted() {
+        for raw in [
+            "Idevice error: Unexpected response: missing PairRecordData in pair record response",
+            "Idevice error: user denied pairing trust",
+            "Idevice error: device does not have pairing file",
+        ] {
+            assert!(
+                plain_error(raw)
+                    .body
+                    .starts_with("This device doesn't trust this computer yet.")
+            );
+        }
     }
 
     #[test]

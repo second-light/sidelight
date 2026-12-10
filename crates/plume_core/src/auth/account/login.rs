@@ -4,7 +4,7 @@ use reqwest::header::{HeaderMap, HeaderValue};
 use sha2::{Digest, Sha256};
 use srp::groups::G2048;
 
-use crate::{Error, results};
+use crate::{Error, results, routes};
 
 use crate::auth::account::two_factor_auth::SmsSent;
 use crate::auth::account::{check_error, parse_response};
@@ -14,6 +14,9 @@ use crate::auth::{
     LoginState, PhoneNumber, RequestHeader, TrustedPhoneNumber, TwoFactorAction, TwoFactorMethod,
     TwoFactorRequest, VerifyBody,
 };
+
+/// Apple's answers at the password step that mean stale Anisette data: -22410 ("could not be completed"), -45061.
+const STALE_ANISETTE: [i64; 2] = [-22410, -45061];
 
 impl Account {
     pub async fn login(
@@ -41,6 +44,7 @@ impl Account {
             Error::AuthSrpWithMessage(0, format!("Failed to get Apple ID credentials: {}", e))
         })?;
 
+        let mut reset = false;
         // A refused first step moves on to the next route (kept once the teams load: DeveloperSession::keep_route)
         let mut response = loop {
             match _self.login_email_pass(&username, &password).await {
@@ -50,6 +54,14 @@ impl Account {
                         Ok(next) => _self = Account::new_with_anisette(next)?,
                         Err(_) => return Err(Error::SignInRefused(why)),
                     }
+                }
+                Err(Error::AuthSrpWithMessage(code, em)) if STALE_ANISETTE.contains(&code) => {
+                    if reset {
+                        let em = format!("{em} Sidelight has already reset this computer's Anisette data; try again later.");
+                        return Err(Error::AuthSrpWithMessage(code, em));
+                    }
+                    reset = true;
+                    _self = _self.fresh_anisette(&format!("apple {code}")).await?;
                 }
                 result => break result?,
             }
@@ -160,19 +172,27 @@ impl Account {
                 }
                 LoginState::NeedsLogin => {
                     let state = _self.login_email_pass(&username, &password).await?;
+                    let asks_again =
+                        !matches!(state, LoginState::LoggedIn | LoginState::NeedsExtraStep(_));
                     // Apple asking again after accepting codes means it doesn't recognise this
-                    // computer; more codes won't change that.
-                    if accepted >= 2
-                        && !matches!(state, LoginState::LoggedIn | LoginState::NeedsExtraStep(_))
-                    {
-                        return Err(Error::TwoFactor(
-                            "Apple accepted the code but keeps asking for a new one, so it isn't recognising this computer. In Settings, press Reset Anisette Data, then sign in again.".into(),
-                        ));
+                    // computer; more codes won't change that, new Anisette data may.
+                    if accepted >= 2 && asks_again {
+                        if reset {
+                            return Err(Error::TwoFactor(
+                                "Apple accepted the code but keeps asking for a new one, so it isn't recognising this computer, even with new Anisette data. Try again later.".into(),
+                            ));
+                        }
+                        reset = true;
+                        accepted = 0;
+                        _self = _self.fresh_anisette("asked again after 2 codes").await?;
+                        notice = Some("Apple didn't recognise this computer, so Sidelight gave it new Anisette data. Type the new code Apple sends.".into());
+                        _self.login_email_pass(&username, &password).await?
+                    } else {
+                        if asks_again {
+                            notice = Some("Apple accepted the code but asked for a new one. Type the next code it sends.".into());
+                        }
+                        state
                     }
-                    if !matches!(state, LoginState::LoggedIn | LoginState::NeedsExtraStep(_)) {
-                        notice = Some("Apple accepted the code but asked for a new one. Type the next code it sends.".into());
-                    }
-                    state
                 }
                 LoginState::LoggedIn => return Ok(_self),
                 LoginState::NeedsExtraStep(step) => {
@@ -184,6 +204,15 @@ impl Account {
                 }
             };
         }
+    }
+
+    /// The automatic Reset Anisette Data, for this route only, recorded in the result log.
+    async fn fresh_anisette(&self, why: &str) -> Result<Account, Error> {
+        let tried = self.anisette.lock().await.clone();
+        routes::forget(&tried.config, &tried.route);
+        let dir = tried.config.configuration_path();
+        results::record(dir, "anisette reset", Some(&tried.route), why);
+        Account::new_with_anisette(AnisetteData::with_route(tried.config, tried.route).await?)
     }
 
     /// Asks Apple to text a code to phone `id`. If it doesn't, `retry` is asked for again with

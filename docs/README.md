@@ -12,5 +12,6 @@ was tested. [CHANGELOG.md](../CHANGELOG.md) lists every change; [BUILDING.md](..
 | [apple-changes.md](apple-changes.md) | Coping with changes on Apple's side, and what Sidelight contacts |
 | [keychain.md](keychain.md) | Keeping an app's keychain when installing over another tool's copy |
 | [work-folders.md](work-folders.md) | Cleaning up the staged copies of apps in the temp folder |
+| [trust.md](trust.md) | Trust: asking a phone on the cable to trust the computer, by itself |
 | [windows-device-service.md](windows-device-service.md) | Apple's device service on Windows: following it, and setting it up without iTunes |
 | [troubleshooting.md](troubleshooting.md) | Problems you may meet, and what to do |

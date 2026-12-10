@@ -1,7 +1,8 @@
-//! Settings' This device and Pairing files: the chosen device, Trust Device, and pairing files for its apps.
+//! Settings' This device and Pairing files: the chosen device and pairing files for its apps.
 use iced::{Color, Task};
 use rust_i18n::t;
 
+use super::plain_error::plain_error;
 use crate::appearance::Look;
 use crate::defaults::get_data_path;
 use plume_utils::{Device, SignerAppReal};
@@ -40,8 +41,6 @@ pub enum Message {
     /// Each answer names the device (its UDID) it came from: one for a device no longer chosen is dropped.
     AppsLoaded(String, Result<Vec<SignerAppReal>, String>),
     InstallPairingFile(SignerAppReal),
-    Trust,
-    PairResult(String, Result<(), String>),
     InstallPairingResult(String, String, Result<(), String>),
     ToggleRPPairing(bool),
 }
@@ -53,7 +52,6 @@ pub struct UtilitiesScreen {
     pub status_message: Option<StatusMessage>,
     app_statuses: HashMap<String, StatusMessage>,
     pub loading: bool,
-    pub trust_loading: bool,
     pub rppairing_enabled: bool,
 }
 
@@ -65,7 +63,6 @@ impl UtilitiesScreen {
             status_message: None,
             app_statuses: HashMap::new(),
             loading: false,
-            trust_loading: false,
             rppairing_enabled: false,
         }
     }
@@ -115,9 +112,7 @@ impl UtilitiesScreen {
                     ))
                 }
             }
-            Message::AppsLoaded(udid, _)
-            | Message::PairResult(udid, _)
-            | Message::InstallPairingResult(udid, ..)
+            Message::AppsLoaded(udid, _) | Message::InstallPairingResult(udid, ..)
                 if !self.is_chosen(&udid) =>
             {
                 Task::none()
@@ -130,7 +125,7 @@ impl UtilitiesScreen {
                         self.status_message = None;
                     }
                     Err(e) => {
-                        self.status_message = Some(StatusMessage::error(e));
+                        self.status_message = Some(StatusMessage::error(plain_error(&e).body));
                         self.installed_apps.clear();
                     }
                 }
@@ -186,57 +181,10 @@ impl UtilitiesScreen {
                     Task::none()
                 }
             }
-            Message::Trust => {
-                self.trust_loading = true;
-                self.status_message = None;
-                if let Some(device) = &self.device {
-                    let device = device.clone();
-                    let udid = device.udid.clone();
-                    let (tx, rx) = std::sync::mpsc::sync_channel(1);
-
-                    std::thread::spawn(move || {
-                        let rt = tokio::runtime::Runtime::new().unwrap();
-                        let result = rt.block_on(async move {
-                            device
-                                .pair()
-                                .await
-                                .map_err(|e| format!("Failed to pair: {}", e))
-                        });
-                        let _ = tx.send(result);
-                    });
-
-                    Task::perform(
-                        async move {
-                            std::thread::spawn(move || {
-                                rx.recv()
-                                    .unwrap_or_else(|_| Err("Failed to receive result".to_string()))
-                            })
-                            .join()
-                            .unwrap()
-                        },
-                        move |result| Message::PairResult(udid, result),
-                    )
-                } else {
-                    Task::none()
-                }
-            }
-            Message::PairResult(_, result) => {
-                self.trust_loading = false;
-                match result {
-                    Ok(_) => {
-                        self.status_message =
-                            Some(StatusMessage::success(t!("utilities_paired_success")));
-                    }
-                    Err(e) => {
-                        self.status_message = Some(StatusMessage::error(e));
-                    }
-                }
-                Task::none()
-            }
             Message::InstallPairingResult(_, app_key, result) => {
                 let status = match result {
                     Ok(_) => StatusMessage::success(t!("utilities_device_paired_success")),
-                    Err(e) => StatusMessage::error(e),
+                    Err(e) => StatusMessage::error(plain_error(&e).body),
                 };
                 self.app_statuses.insert(app_key, status);
                 Task::none()
@@ -291,16 +239,14 @@ mod tests {
     fn another_devices_answers_are_ignored() {
         let mut screen = UtilitiesScreen::new(Some(device("ipad", false)));
         screen.loading = true;
-        screen.trust_loading = true;
         let app = SignerAppReal::from_bundle_identifier(Some("com.example.one"));
         let _ = screen.update(Message::AppsLoaded("iphone".into(), Ok(vec![app.clone()])));
-        let _ = screen.update(Message::PairResult("iphone".into(), Ok(())));
         let _ = screen.update(Message::InstallPairingResult(
             "iphone".into(),
             "com.example.one".into(),
             Ok(()),
         ));
-        assert!(screen.installed_apps.is_empty() && screen.loading && screen.trust_loading);
+        assert!(screen.installed_apps.is_empty() && screen.loading);
         assert!(screen.status_message.is_none() && screen.app_status(&app).is_none());
         let _ = screen.update(Message::AppsLoaded("ipad".into(), Ok(vec![app])));
         assert_eq!(screen.installed_apps.len(), 1);

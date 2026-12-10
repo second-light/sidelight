@@ -67,7 +67,7 @@ On Windows the service listens on `127.0.0.1:27015`; on macOS and Linux it is th
 Setting `USBMUXD_SOCKET_ADDRESS` points Sidelight somewhere else (an `address:port`, or on macOS and Linux a socket
 path), which tools that stand in for Apple's service, such as netmuxd, rely on. Every connection Sidelight and plumesign
 make to the service now reads it; in 2.7.3 several used the default address regardless: the device listener,
-the phone's name, Trust Device, Install Pairing, `get_device_for_id` and plumesign's `device` command.
+the phone's name, Trust Device (now the Trust watch), Install Pairing, `get_device_for_id` and plumesign's `device` command.
 
 On Windows the service comes in two forms:
 - Apple Mobile Device Support, which iTunes from Apple's website installs: a Windows service named "Apple Mobile
@@ -94,7 +94,7 @@ consequences:
   phone, or to none;
 - a service that accepted the connection but never answered left the listener waiting for ever.
 
-Every other use of the service (installs, Trust Device, the profile and installation calls in
+Every other use of the service (installs, the Trust watch, the profile and installation calls in
 `crates/plume_utils/src/device.rs`, plumesign's `device` command) connects for one job and lets go, so the next job
 connects afresh. Auto Refresh and refresh from anywhere read the phones from the listener's list, so they were blind
 with it and are fixed with it.
@@ -199,8 +199,9 @@ How other tools handled Windows at the time of writing:
 | iPhoneMirror | only Apple Mobile Device Support, downloaded from Apple | not applicable |
 | netmuxd (experimental) | only Apple's USB driver, which it talks to directly; administrator rights | not applicable |
 
-Sidelight pairs a phone itself too: Utilities, Trust Device (`Device::pair` in `device.rs`) makes the pairing and saves
-the record through the service. With the service Set up installs, it pairs first time.
+Sidelight pairs a phone itself too: when a phone on the cable doesn't trust the PC, `Device::pair` (`trust.rs`) raises
+the box, makes the pairing and saves the record through the service ([trust.md](trust.md)). With the service Set up
+installs, it pairs first time.
 
 ### Finding the installer
 `find_installer` in `crates/plume_utils/src/device_service_setup.rs` reads Apple's catalogue of its Windows software,
@@ -303,8 +304,6 @@ are shorter. The strings are the `devsvc_*` keys in `locales/*.toml`.
 - A phone unplugged in the instant between the service's list and its acceptance of `Listen` stays listed until the
   service restarts; plugged in again, it gets a second entry.
 - A phone that doesn't give its name within 10 seconds is listed without one until it is plugged in again.
-- An install that fails with "missing PairRecordData" doesn't yet offer Trust Device by itself, and "user denied
-  pairing trust" isn't yet explained in plain words. Both are covered in [troubleshooting.md](troubleshooting.md).
 
 ## How it was tested
 
@@ -353,7 +352,7 @@ Started again: answering 2 seconds later.
 - Beside the Microsoft Store iTunes: with the service from Set up installed, iTunes used it and started no device
   process of its own; Sidelight kept its phone and logged no warning. A fresh start with the service installed shows no
   line at all.
-- Trust Device with an iPad Air on the cable, using the service from Set up: the iPad asked "Trust This Computer?",
+- Pairing (then the Trust Device button) with an iPad Air on the cable, using the service from Set up: the iPad asked "Trust This Computer?",
   Trust was tapped, and Sidelight said "Device paired successfully!" the first time.
 - Every language in every state, photographed at 100% display scaling: no line wraps and nothing moves between states.
 
@@ -369,7 +368,7 @@ state whatever the device service does. Release builds ignore the variable.
   `on_cable`, and the pretend-service tests.
 - `apps/plumeimpactor/src/subscriptions.rs`: `device_listener`, which runs `follow_devices` for the app.
 - `crates/plume_utils/src/device.rs`: `Device::new` and `name_of` (the 10-second limit on a phone's name),
-  `Device::pair` (Trust Device).
+  and `crates/plume_utils/src/trust.rs`: `Device::pair` ([trust.md](trust.md)).
 - `crates/plume_utils/src/device_service_setup.rs`: `set_up`, `find_installer`, `newest_installer`, `download`,
   `web_client`, `by_megabyte`, `Step`, `SetupError`.
 - `crates/plume_utils/src/device_service_setup/on_windows.rs`: `installed`, `supported`, `hold`, `signed_by_apple`,

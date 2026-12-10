@@ -9,6 +9,7 @@ mod progress;
 pub(crate) mod remote;
 pub(crate) mod settings;
 mod top_bar;
+mod trust;
 mod utilties;
 mod windows;
 
@@ -113,6 +114,8 @@ pub enum Message {
     DeviceServiceSetUp(Result<(), String>),
     /// Set up has waited for the service to start.
     DeviceServiceWaited,
+    /// How a phone on the cable (by its number) stands with trusting this computer.
+    Trust(u32, plume_utils::trust::Seen),
     // Navigation
     NavigateToScreen(ImpactorScreenType),
     NextScreen,
@@ -191,6 +194,8 @@ pub struct Sidelight {
     chosen: Option<String>,
     /// Shown on the main page while Apple's device service is missing or being set up.
     device_service: Option<device_service::Setup>,
+    /// Phones on the cable (by number) that don't trust this computer yet, each with a line on the main page.
+    untrusted: std::collections::BTreeMap<u32, plume_utils::trust::Seen>,
     /// Since when Apple's device service hasn't answered; `None` while it answers (the listener says when that changes).
     service_silent_since: Option<std::time::Instant>,
     tray: Option<ImpactorTray>,
@@ -261,6 +266,7 @@ impl Sidelight {
                 scale: 2.0,
                 chosen: None,
                 device_service: device_service::preview(),
+                untrusted: Default::default(),
                 service_silent_since: None,
                 tray: Some(tray),
                 main_window,
@@ -321,7 +327,7 @@ impl Sidelight {
             .chain(open)
             .chain(preview::wait(2000))
             .chain(match std::env::var_os("SIDELIGHT_PREVIEW_TOP") {
-                _ if board.is_some_and(|n| n != 17) => Task::none(),
+                _ if board.is_some() => Task::none(),
                 None if !main_page => iced::widget::operation::snap_to_end(settings::SCROLL),
                 _ => Task::none(),
             })
@@ -392,8 +398,12 @@ impl Sidelight {
                 if device.device_id != u32::MAX {
                     self.device_service = device_service::after_phone(self.device_service.take());
                 }
+                let mut watch = Task::none();
                 if !self.devices.iter().any(|d| d.device_id == device.device_id) {
                     self.devices.push(device.clone());
+                    if on_cable(&device) && !device.is_mac {
+                        watch = trust::watch(device.clone());
+                    }
 
                     let first = self.selected_device.is_none() && device.device_id != u32::MAX;
                     if first
@@ -408,11 +418,6 @@ impl Sidelight {
                     }
                 }
 
-                // Refresh from anywhere: an Auto Refresh phone plugged in by cable gets its pairing.
-                if on_cable(&device) {
-                    crate::remote::setup::pair_in_background(device.clone());
-                }
-
                 // A device on the cable and on Wi-Fi is listed twice; the refresh uses the cable.
                 if let Some(daemon_devices) = REFRESH_DAEMON_DEVICES.get() {
                     if let Ok(mut devices) = daemon_devices.lock() {
@@ -425,7 +430,29 @@ impl Sidelight {
                     }
                 }
 
-                self.settings_device_changed()
+                Task::batch([watch, self.settings_device_changed()])
+            }
+            Message::Trust(id, seen) => {
+                let Some(device) = self.devices.iter().find(|d| d.device_id == id).cloned() else {
+                    return Task::none();
+                };
+                if seen != plume_utils::trust::Seen::Trusted {
+                    self.untrusted.insert(id, seen);
+                    return Task::none();
+                }
+                self.untrusted.remove(&id);
+                // Refresh from anywhere: an Auto Refresh phone plugged in by cable gets its pairing, which needs this one.
+                crate::remote::setup::pair_in_background(device);
+                match &self.current_screen {
+                    ImpactorScreen::Settings(screen)
+                        if screen.device.device.as_ref().map(|d| d.device_id) == Some(id) =>
+                    {
+                        Task::done(Message::SettingsScreen(settings::Message::Device(
+                            utilties::Message::RefreshApps,
+                        )))
+                    }
+                    _ => Task::none(),
+                }
             }
             Message::DeviceDisconnected(id) => {
                 let udid = self
@@ -435,6 +462,7 @@ impl Sidelight {
                     .map(|d| d.udid.clone());
 
                 self.devices.retain(|d| d.device_id != id);
+                self.untrusted.remove(&id);
                 self.device_menu &= !self.devices.is_empty();
 
                 if self.selected_device.as_ref().map(|d| d.device_id) == Some(id) {
@@ -1345,6 +1373,13 @@ impl Sidelight {
         if let (ImpactorScreen::Main(_), Some(setup)) = (&self.current_screen, &self.device_service)
         {
             page.push(parts::gutter(device_service::view(self.look(), setup)));
+        }
+        if let ImpactorScreen::Main(_) = &self.current_screen {
+            for (id, seen) in &self.untrusted {
+                if let Some(phone) = self.devices.iter().find(|d| d.device_id == *id) {
+                    page.push(parts::gutter(trust::view(self.look(), &phone.name, *seen)));
+                }
+            }
         }
         page.push(screen_content);
         let margins = iced::Padding::new(appearance::MARGIN)
