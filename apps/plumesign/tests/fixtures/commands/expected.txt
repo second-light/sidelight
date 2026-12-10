@@ -378,31 +378,31 @@ exit 1
 err| Error: No account currently logged in
 $ plumesign account list
 exit 0
-err| [INFO  plumesign::commands::account] No accounts found. Use 'account login' to add an account.
+err| [INFO] No accounts found. Use 'account login' to add an account.
 $ plumesign account switch name@example.com
 exit 1
 err| Error: Account 'name@example.com' not found. Use 'account list' to see available accounts.
 ## one-account
 $ plumesign account list
 exit 0
-err| [INFO  plumesign::commands::account] Saved accounts:
-err| [INFO  plumesign::commands::account]  [Test] <email> (selected)
+err| [INFO] Saved accounts:
+err| [INFO]  [Test] <email> (selected)
 $ plumesign account switch nobody@example.com
 exit 1
 err| Error: Account 'nobody@example.com' not found. Use 'account list' to see available accounts.
 $ plumesign account switch name@example.com
 exit 0
-err| [INFO  plumesign::commands::account] Switched to account: <email>
+err| [INFO] Switched to account: <email>
 $ plumesign account list
 exit 0
-err| [INFO  plumesign::commands::account] Saved accounts:
-err| [INFO  plumesign::commands::account]  [Test] <email> (selected)
+err| [INFO] Saved accounts:
+err| [INFO]  [Test] <email> (selected)
 $ plumesign account logout
 exit 0
-err| [INFO  plumesign::commands::account] Successfully logged out and removed account.
+err| [INFO] Successfully logged out and removed account.
 $ plumesign account list
 exit 0
-err| [INFO  plumesign::commands::account] No accounts found. Use 'account login' to add an account.
+err| [INFO] No accounts found. Use 'account login' to add an account.
 $ plumesign account logout
 exit 1
 err| Error: No account currently logged in
@@ -448,17 +448,18 @@ err| Error: No account currently logged in
 ## several-accounts
 $ plumesign account list
 exit 0
-err| [INFO  plumesign::commands::account]  [Test] <email> 
-err| [INFO  plumesign::commands::account]  [Test] <email> (selected)
-err| [INFO  plumesign::commands::account] Saved accounts:
+err| [INFO] Saved accounts:
+err| [INFO]  [Test] <email> 
+err| [INFO]  [Test] <email> (selected)
 $ plumesign account switch name.two@example.com
 exit 0
-err| [INFO  plumesign::commands::account] Switched to account: <email>
+err| [INFO] Switched to account: <email>
 $ plumesign account list
 exit 0
-err| [INFO  plumesign::commands::account]  [Test] <email> 
-err| [INFO  plumesign::commands::account]  [Test] <email> (selected)
-err| [INFO  plumesign::commands::account] Saved accounts:
+err| [INFO] Saved accounts:
+err| [INFO]  [Test] <email> 
+err| [INFO]  [Test] <email> (selected)
+-- accounts.json afterwards: "selected_account": "name.two@example.com",
 ## routes
 $ plumesign check routes --data {dir}/none
 exit 0
@@ -526,7 +527,12 @@ exit 0
 -- UpdateTest sha256 5cd2fddf0db822e8a8227c12c47b1194d34215afb24a87c1caa0ad776059a0e3
 $ plumesign sign -p UpdateTest.ipa --pem identity.pem --provision p.mobileprovision -o out.ipa
 exit 0
-err| [INFO  plumesign::commands::sign] Saved signed package to: out.ipa
+err| [INFO] Signing bundle: ~/plume_stage_<id>/Payload/UpdateTest.app
+err| [WARN] signing bundle at ~/plume_stage_<id>/Payload/UpdateTest.app
+err| [WARN] signing bundle at ~/plume_stage_<id>/Payload/UpdateTest.app into ~/plume_stage_<id>/Payload/UpdateTest.app
+err| [WARN] signing main executable UpdateTest
+err| [WARN] creating cryptographic signature with certificate Apple Development: <name> (FGHIJ67890)
+err| [INFO] Saved signed package to: out.ipa
 $ plumesign mach-o Signed --entitlements
 exit 0
 out| <?xml version="1.0" encoding="UTF-8"?>

@@ -1,3 +1,11 @@
+entry Payload/UpdateTest.app/ folder mode=Some("40755") Stored
+entry Payload/UpdateTest.app/Info.plist file mode=Some("100644") Deflated
+entry Payload/UpdateTest.app/UpdateTest file mode=Some("100644") Deflated
+entry Payload/UpdateTest.app/_CodeSignature/ folder mode=Some("40755") Stored
+entry Payload/UpdateTest.app/_CodeSignature/CodeResources file mode=Some("100644") Deflated
+entry Payload/UpdateTest.app/embedded.mobileprovision file mode=Some("100644") Deflated
+entry Payload/UpdateTest.app/note.txt file mode=Some("100644") Deflated
+entry Payload/UpdateTest.app/same.bin file mode=Some("100644") Deflated
 file Info.plist size=1265 sha256=eafc1b62e76202e1b7ed8a41dc561c14aceeeb7bad569b9674831affde06d081
   | <?xml version="1.0" encoding="UTF-8"?>
   | <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -56,6 +64,7 @@ file Info.plist size=1265 sha256=eafc1b62e76202e1b7ed8a41dc561c14aceeeb7bad569b9
 file UpdateTest size=78128
 macho UpdateTest slice 0 code sha256=c2397e5677a4434f592fa9c103f8053f8effba1b840680ee83a22a02cfcf51ab
   cd CodeDirectory (0) type=sha256 version=0x20400 flags=CodeSignatureFlags(0x0) ident=io.github.second-light.UpdateTest team=- pages=18 pages_sha256=11c9a6f8d9090d2f2c3653b6d4f79a1f51ab1a101ef32263d5544b290a166f98 page_size=4096 code_limit=70960 exec_seg=Some(0)/Some(32768)/Some(ExecutableSegmentFlags(MAIN_BINARY | ALLOW_UNSIGNED)) runtime=None platform=0
+    sha256 with the seal's slot zeroed=0f191636e1aa251a3b2e1ac59d87590eb6b240678b94090b27d606c356bb6415
     special Info (1) eafc1b62e76202e1b7ed8a41dc561c14aceeeb7bad569b9674831affde06d081
     special RequirementSet (2) 5fd173c2d54b33c8e2c278e3d18d623863efc1676d4bcca79bc2b0656fa535de
     special Resources (3) the hash of _CodeSignature/CodeResources
@@ -82,7 +91,9 @@ macho UpdateTest slice 0 code sha256=c2397e5677a4434f592fa9c103f8053f8effba1b840
   | 	<string>ABCDE12345</string>
   | </dict>
   | </plist>
-  cms certificates ["Apple Development: Test Person (FGHIJ67890)"]
+  cms certificate "Apple Development: Test Person (FGHIJ67890)" sha256=1cd6849414937bcdca25d84aebc639932a30f398b680a9faa9fb0a91deeccb3e
+  cms signed attributes 5 sha256=c06037499e232ce920ba6ba44351daf0e215fb77e0c21af14ce00f2d4e0399cb (4 times or cdhashes zeroed)
+  cms signer issuer="CN=Apple Development: Test Person (FGHIJ67890), OU=ABCDE12345, O=Test Team, C=GB" serial=Integer(b"\0\xc7\x8b\xfe<B\xa6`\xd0") signature=RsaSha256 unsigned_attributes=false
   cms signer digest=Sha256 content=1.2.840.113549.1.7.1 digest_is_a_cdhash=true signing_time=present verifies=true
 file _CodeSignature/CodeResources size=2444
   | <?xml version="1.0" encoding="UTF-8"?>

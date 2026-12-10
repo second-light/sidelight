@@ -5850,6 +5850,7 @@ version = "1.0.0"
 dependencies = [
  "anyhow",
  "apple-codesign",
+ "base64 0.22.1",
  "clap",
  "cryptographic-message-syntax",
  "dialoguer 0.12.0",
@@ -5863,6 +5864,7 @@ dependencies = [
  "plume_gestalt",
  "plume_store",
  "plume_utils",
+ "regex",
  "rustls",
  "sha1 0.10.6",
  "sha2 0.11.0",

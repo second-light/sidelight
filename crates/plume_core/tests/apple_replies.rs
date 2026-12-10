@@ -25,7 +25,7 @@ fn fixture(name: &str) -> PathBuf {
 }
 
 fn recording() -> bool {
-    std::env::var_os("SIDELIGHT_RECORD_REPLIES").is_some()
+    std::env::var("SIDELIGHT_RECORD_REPLIES").as_deref() == Ok("1")
 }
 
 /// A QH reply, read as `qh_send_request` and the request read it; its result code must be 0, as that checks.
@@ -79,9 +79,11 @@ fn printed(value: &impl std::fmt::Debug) -> String {
 fn check(name: &str, value: &impl std::fmt::Debug) {
     let path = fixture(&format!("{name}.txt"));
     let text = printed(value);
-    if recording() {
+    if recording() && std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
         std::fs::write(&path, &text).unwrap();
-        return;
+        panic!(
+            "recorded {name}.txt: read its difference, then run again without SIDELIGHT_RECORD_REPLIES"
+        );
     }
     let want = std::fs::read_to_string(&path)
         .unwrap()
@@ -416,7 +418,7 @@ fn sealed_token() -> Vec<u8> {
 #[test]
 fn token_reply() {
     let path = fixture("gsa-apptokens.plist");
-    if recording() {
+    if recording() && !path.exists() {
         let mut status = Dictionary::new();
         for (k, v) in [
             ("ec", Value::Integer(0.into())),
@@ -440,7 +442,7 @@ fn token_reply() {
         .unwrap();
     check_error(&res).unwrap();
     let et = res.get("et").and_then(Value::as_data).expect("et");
-    // Opened as get_app_token opens it.
+    // Opened as get_app_token does (that sits inside a network call).
     assert_eq!(&et[..3], b"XYZ");
     let cipher = AesGcm::<Aes256, U16>::new(
         &aes_gcm::Key::<AesGcm<Aes256, U16>>::try_from(SESSION_KEY.as_slice()).unwrap(),

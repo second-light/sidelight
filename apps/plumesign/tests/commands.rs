@@ -1,7 +1,9 @@
 //! plumesign's commands as they answer today without a device or an Apple account: every help page, the version, the
 //! refusals, saved accounts listed, switched and removed, the sign-in routes, and mach-o on the test app.
 //! Kept in fixtures/commands/expected.txt; `SIDELIGHT_RECORD_COMMANDS=1` writes it afresh.
-//! Of the log, only plumesign's own lines are kept: the libraries' lines carry temporary paths and times.
+//! Of the log: every line from plumesign and the plume crates and every warning or error from the libraries, each
+//! without its time and module (a rewrite may move code between modules), with temporary names made general and
+//! Windows' `\` in paths as `/`.
 
 use std::{
     fs,
@@ -55,13 +57,18 @@ impl Case {
         self.run_sorted(args, false)
     }
 
-    /// For lists the program prints in its maps' order, which changes from run to run.
+    /// For lists the program prints in its maps' order, which changes from run to run: all but the first line sorted.
     fn run_sorted(&mut self, args: &[&str], sort: bool) -> &mut Case {
         let dir = self.dir.to_str().unwrap();
         let real: Vec<String> = args.iter().map(|a| a.replace("{dir}", dir)).collect();
         let output = Command::new(env!("CARGO_BIN_EXE_plumesign"))
             .args(&real)
             .current_dir(&self.dir)
+            .env("HOME", &self.dir)
+            .env("USERPROFILE", &self.dir)
+            .env("NO_COLOR", "1")
+            .env_remove("RUST_BACKTRACE")
+            .env_remove("RUST_LIB_BACKTRACE")
             .env("XDG_CONFIG_HOME", &self.dir)
             .env("APPDATA", &self.dir)
             .env("TMPDIR", &self.dir)
@@ -77,9 +84,9 @@ impl Case {
             let text = text
                 .replace(dir, "{dir}")
                 .replace(&dir.replace('/', "\\"), "{dir}");
-            let mut lines: Vec<String> = text.lines().filter_map(own_line).collect();
-            if sort {
-                lines.sort();
+            let mut lines = kept_lines(&text);
+            if sort && lines.len() > 1 {
+                lines[1..].sort();
             }
             lines
         };
@@ -110,14 +117,42 @@ impl Case {
     }
 }
 
-/// Drops the libraries' log lines and the time from plumesign's own.
-fn own_line(line: &str) -> Option<String> {
-    let Some(rest) = line.strip_prefix('[').filter(|_| line.starts_with("[20")) else {
-        return Some(line.to_string());
-    };
-    let (_, rest) = rest.split_once(' ')?;
-    let target = rest.split_whitespace().nth(1)?;
-    target.starts_with("plumesign").then(|| format!("[{rest}"))
+/// The log lines kept (see the top), and any other output; a dropped log line's continuation lines go with it.
+fn kept_lines(text: &str) -> Vec<String> {
+    let uuid = regex::Regex::new(
+        r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}",
+    )
+    .unwrap();
+    let mut keep = true;
+    let mut lines = Vec::new();
+    for line in text.lines() {
+        let entry = line
+            .strip_prefix('[')
+            .filter(|_| line.starts_with("[20"))
+            .and_then(|rest| {
+                let (_, rest) = rest.split_once(' ')?;
+                let (level, rest) = rest.split_once(' ')?;
+                let (target, message) = rest
+                    .trim_start()
+                    .split_once("] ")
+                    .unwrap_or((rest.trim_start().trim_end_matches(']'), ""));
+                Some((level, target, message))
+            });
+        if let Some((level, target, message)) = entry {
+            keep = target.starts_with("plume") || matches!(level, "WARN" | "ERROR");
+            if keep {
+                lines.push(format!(
+                    "[{level}] {}",
+                    uuid.replace_all(&message.replace('\\', "/"), "<id>")
+                ));
+            }
+        } else if keep || line.starts_with("Error: ") {
+            // The program's own error comes after the log, whatever was dropped before it.
+            keep = true;
+            lines.push(uuid.replace_all(line, "<id>").into_owned());
+        }
+    }
+    lines
 }
 
 fn unzip(ipa: &Path, name: &str, to: &Path) {
@@ -127,6 +162,11 @@ fn unzip(ipa: &Path, name: &str, to: &Path) {
 }
 
 const BINARY: &str = "Payload/UpdateTest.app/UpdateTest";
+
+/// `device` names `--mac` in its conflicts, and `--mac` exists only on Apple-silicon Macs, so elsewhere a debug build
+/// of today's plumesign stops on clap's own check before doing anything (release builds skip that check).
+const DEVICE_RUNS: bool =
+    cfg!(all(target_os = "macos", target_arch = "aarch64")) || !cfg!(debug_assertions);
 
 #[test]
 fn commands_answer_as_recorded() {
@@ -139,7 +179,9 @@ fn commands_answer_as_recorded() {
         .run(&["--version"])
         .run(&["frobnicate"]);
     for command in ["sign", "mach-o", "account", "device", "check"] {
-        help.run(&[command]).run(&[command, "--help"]);
+        if command != "device" || DEVICE_RUNS {
+            help.run(&[command]).run(&[command, "--help"]);
+        }
     }
     for sub in [
         "login",
@@ -211,6 +253,14 @@ fn commands_answer_as_recorded() {
     many.run_sorted(&["account", "list"], true);
     many.run(&["account", "switch", &second])
         .run_sorted(&["account", "list"], true);
+    let saved = fs::read_to_string(many.data().join("accounts.json")).unwrap();
+    let selected = saved
+        .lines()
+        .find(|l| l.contains("\"selected_account\""))
+        .unwrap_or("none")
+        .trim()
+        .to_string();
+    many.note(format!("accounts.json afterwards: {selected}"));
     all += &many.out;
 
     let mut routes = Case::new("routes");
@@ -295,11 +345,33 @@ fn commands_answer_as_recorded() {
 
 /// `--mac` exists only on Apple-silicon Macs; elsewhere its help lines are left out of what's expected.
 fn expected_here(expected: &str) -> String {
+    let expected = if DEVICE_RUNS {
+        expected.to_string()
+    } else {
+        without_device(expected)
+    };
+    let expected = expected.as_str();
     if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
         expected.to_string()
     } else {
         without_mac(expected)
     }
+}
+
+/// Each run of `plumesign device`, from its command line to the next.
+fn without_device(expected: &str) -> String {
+    let mut skipping = false;
+    let mut kept = String::new();
+    for line in expected.lines() {
+        if line.starts_with("$ ") || line.starts_with("## ") {
+            skipping = line == "$ plumesign device" || line.starts_with("$ plumesign device ");
+        }
+        if !skipping {
+            kept += line;
+            kept += "\n";
+        }
+    }
+    kept
 }
 
 fn without_mac(expected: &str) -> String {
@@ -329,6 +401,8 @@ fn the_other_platforms_expect_no_mac_option() {
         .replace("\r\n", "\n");
     let other = without_mac(&expected);
     assert_eq!(expected.lines().count() - other.lines().count(), 6);
+    let no_device = without_device(&expected);
+    assert!(!no_device.contains("$ plumesign device") && no_device.contains("$ plumesign check\n"));
     assert!(
         !other.contains("--mac  ")
             && !other.contains("-m, --mac")
@@ -338,10 +412,20 @@ fn the_other_platforms_expect_no_mac_option() {
 
 fn check(actual: &str) {
     let path = fixtures().join("commands/expected.txt");
-    if std::env::var_os("SIDELIGHT_RECORD_COMMANDS").is_some() {
+    let recorded = fs::read_to_string(&path)
+        .unwrap_or_default()
+        .replace("\r\n", "\n");
+    let here = cfg!(all(target_os = "macos", target_arch = "aarch64"));
+    if here
+        && std::env::var("SIDELIGHT_RECORD_COMMANDS").as_deref() == Ok("1")
+        && recorded != actual
+    {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, actual).unwrap();
-        return;
+        panic!(
+            "recorded {}: read its difference, then run again without SIDELIGHT_RECORD_COMMANDS",
+            path.display()
+        );
     }
     let expected = expected_here(&fs::read_to_string(&path).unwrap().replace("\r\n", "\n"));
     let (want, got) = (

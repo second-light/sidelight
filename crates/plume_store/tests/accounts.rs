@@ -1,7 +1,7 @@
 //! Saved accounts (`accounts.json`), made-up data in today's format (`fixtures/`): read and written back the same.
 //! Accounts and devices are kept in hash maps, whose order changes from run to run, so a file with one of each comes
 //! back byte for byte and a file with several comes back with the same contents. `SIDELIGHT_RECORD_ACCOUNTS=1` writes
-//! the files again, for a deliberate change of format only.
+//! only missing files: users already have these.
 
 use std::path::{Path, PathBuf};
 
@@ -22,8 +22,8 @@ fn scratch(name: &str) -> PathBuf {
     path
 }
 
-fn recording() -> bool {
-    std::env::var_os("SIDELIGHT_RECORD_ACCOUNTS").is_some()
+fn recording(name: &str) -> bool {
+    std::env::var("SIDELIGHT_RECORD_ACCOUNTS").as_deref() == Ok("1") && !fixture(name).exists()
 }
 
 fn account(email: &str, team: &str) -> GsaAccount {
@@ -90,7 +90,7 @@ fn writes_one_account_as_recorded() {
     let path = scratch("one.json");
     build_one(&path);
     let written = std::fs::read(&path).unwrap();
-    if recording() {
+    if recording("accounts-one.json") {
         std::fs::write(fixture("accounts-one.json"), &written).unwrap();
     }
     assert_eq!(
@@ -186,7 +186,7 @@ fn reads_and_writes_back_one_account() {
 #[test]
 fn reads_and_writes_back_several() {
     let path = scratch("many.json");
-    if recording() {
+    if recording("accounts-many.json") {
         let mut store = build_one(&path);
         let other = "name@example.com".replace("name@", "name.two@");
         store
@@ -259,7 +259,7 @@ fn reads_an_impactor_file() {
     assert!(!d.apps[0].resign_owed);
     store.save_sync().unwrap();
     let written = std::fs::read(&path).unwrap();
-    if recording() {
+    if recording("accounts-impactor-saved.json") {
         std::fs::write(fixture("accounts-impactor-saved.json"), &written).unwrap();
     }
     assert_eq!(
@@ -280,7 +280,7 @@ fn no_file_yet() {
     );
     assert!(!path.exists());
     store.save_sync().unwrap();
-    if recording() {
+    if recording("accounts-empty.json") {
         std::fs::copy(&path, fixture("accounts-empty.json")).unwrap();
     }
     assert_eq!(

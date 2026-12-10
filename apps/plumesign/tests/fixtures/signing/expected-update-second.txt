@@ -1,0 +1,229 @@
+file Info.plist size=1265 sha256=eafc1b62e76202e1b7ed8a41dc561c14aceeeb7bad569b9674831affde06d081
+  | <?xml version="1.0" encoding="UTF-8"?>
+  | <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+  | <plist version="1.0">
+  | <dict>
+  | 	<key>CFBundleIdentifier</key>
+  | 	<string>io.github.second-light.UpdateTest</string>
+  | 	<key>CFBundleName</key>
+  | 	<string>UpdateTest</string>
+  | 	<key>CFBundleDisplayName</key>
+  | 	<string>UpdateTest</string>
+  | 	<key>CFBundleExecutable</key>
+  | 	<string>UpdateTest</string>
+  | 	<key>CFBundlePackageType</key>
+  | 	<string>APPL</string>
+  | 	<key>CFBundleVersion</key>
+  | 	<string>1</string>
+  | 	<key>CFBundleShortVersionString</key>
+  | 	<string>1.0</string>
+  | 	<key>CFBundleSupportedPlatforms</key>
+  | 	<array>
+  | 		<string>iPhoneOS</string>
+  | 	</array>
+  | 	<key>MinimumOSVersion</key>
+  | 	<string>15.0</string>
+  | 	<key>UIDeviceFamily</key>
+  | 	<array>
+  | 		<integer>1</integer>
+  | 		<integer>2</integer>
+  | 	</array>
+  | 	<key>UILaunchScreen</key>
+  | 	<dict/>
+  | 	<key>UIApplicationSceneManifest</key>
+  | 	<dict>
+  | 		<key>UIApplicationSupportsMultipleScenes</key>
+  | 		<false/>
+  | 		<key>UISceneConfigurations</key>
+  | 		<dict>
+  | 			<key>UIWindowSceneSessionRoleApplication</key>
+  | 			<array>
+  | 				<dict>
+  | 					<key>UISceneConfigurationName</key>
+  | 					<string>Default</string>
+  | 					<key>UISceneDelegateClassName</key>
+  | 					<string>Scene</string>
+  | 				</dict>
+  | 			</array>
+  | 		</dict>
+  | 	</dict>
+  | 	<key>UIRequiredDeviceCapabilities</key>
+  | 	<array>
+  | 		<string>arm64</string>
+  | 	</array>
+  | </dict>
+  | </plist>
+file UpdateTest size=78128
+macho UpdateTest slice 0 code sha256=c2397e5677a4434f592fa9c103f8053f8effba1b840680ee83a22a02cfcf51ab
+  cd CodeDirectory (0) type=sha256 version=0x20400 flags=CodeSignatureFlags(0x0) ident=io.github.second-light.UpdateTest team=- pages=18 pages_sha256=11c9a6f8d9090d2f2c3653b6d4f79a1f51ab1a101ef32263d5544b290a166f98 page_size=4096 code_limit=70960 exec_seg=Some(0)/Some(32768)/Some(ExecutableSegmentFlags(MAIN_BINARY | ALLOW_UNSIGNED)) runtime=None platform=0
+    sha256 with the seal's slot zeroed=0f191636e1aa251a3b2e1ac59d87590eb6b240678b94090b27d606c356bb6415
+    special Info (1) eafc1b62e76202e1b7ed8a41dc561c14aceeeb7bad569b9674831affde06d081
+    special RequirementSet (2) 5fd173c2d54b33c8e2c278e3d18d623863efc1676d4bcca79bc2b0656fa535de
+    special Resources (3) the hash of _CodeSignature/CodeResources
+    special Application (4) 0000000000000000000000000000000000000000000000000000000000000000
+    special Entitlements (5) 0b5f1e287c47d3f66e8040064a0783f884d4aa6775b46919e589cf261c518ed6
+    special Rep Specific (6) 0000000000000000000000000000000000000000000000000000000000000000
+    special DER Entitlements (7) 8802e77f1cd735d122845c9052486af4e9c82789f3089f568b5e428050f761ad
+  requirements sha256=5fd173c2d54b33c8e2c278e3d18d623863efc1676d4bcca79bc2b0656fa535de
+  entitlements sha256=0b5f1e287c47d3f66e8040064a0783f884d4aa6775b46919e589cf261c518ed6
+  entitlements-der sha256=8802e77f1cd735d122845c9052486af4e9c82789f3089f568b5e428050f761ad
+  | <?xml version="1.0" encoding="UTF-8"?>
+  | <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+  | <plist version="1.0">
+  | <dict>
+  | 	<key>application-identifier</key>
+  | 	<string>ABCDE12345.*</string>
+  | 	<key>keychain-access-groups</key>
+  | 	<array>
+  | 		<string>ABCDE12345.*</string>
+  | 	</array>
+  | 	<key>get-task-allow</key>
+  | 	<true/>
+  | 	<key>com.apple.developer.team-identifier</key>
+  | 	<string>ABCDE12345</string>
+  | </dict>
+  | </plist>
+  cms certificate "Apple Development: Test Person (FGHIJ67890)" sha256=1cd6849414937bcdca25d84aebc639932a30f398b680a9faa9fb0a91deeccb3e
+  cms signed attributes 5 sha256=c06037499e232ce920ba6ba44351daf0e215fb77e0c21af14ce00f2d4e0399cb (4 times or cdhashes zeroed)
+  cms signer issuer="CN=Apple Development: Test Person (FGHIJ67890), OU=ABCDE12345, O=Test Team, C=GB" serial=Integer(b"\0\xc7\x8b\xfe<B\xa6`\xd0") signature=RsaSha256 unsigned_attributes=false
+  cms signer digest=Sha256 content=1.2.840.113549.1.7.1 digest_is_a_cdhash=true signing_time=present verifies=true
+file _CodeSignature/CodeResources size=2444
+  | <?xml version="1.0" encoding="UTF-8"?>
+  | <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+  | <plist version="1.0">
+  | <dict>
+  | 	<key>files</key>
+  | 	<dict>
+  | 		<key>Info.plist</key>
+  | 		<data>
+  | 		ibsaYf71JYwIFjnkAiDk95xgDVk=
+  | 		</data>
+  | 		<key>embedded.mobileprovision</key>
+  | 		<data>
+  | 		cyrwy0b19scdyMTbeyxnTzOazQg=
+  | 		</data>
+  | 		<key>note.txt</key>
+  | 		<data>
+  | 		NS94KaI4SwAcwSsMJhPHVkVKH2o=
+  | 		</data>
+  | 		<key>same.bin</key>
+  | 		<data>
+  | 		AwMv471/Ow36eMucWxhLXqcQpVw=
+  | 		</data>
+  | 	</dict>
+  | 	<key>files2</key>
+  | 	<dict>
+  | 		<key>embedded.mobileprovision</key>
+  | 		<dict>
+  | 			<key>hash2</key>
+  | 			<data>
+  | 			y234T40gE5KrvLT8vr/q7cJ2iWhGS3W9pBK9ZLus8Wg=
+  | 			</data>
+  | 		</dict>
+  | 		<key>note.txt</key>
+  | 		<dict>
+  | 			<key>hash2</key>
+  | 			<data>
+  | 			FjZ6rLZ6SgF8jairlWgsyzkIY3gPcRTdoKDgxVZEx8Q=
+  | 			</data>
+  | 		</dict>
+  | 		<key>same.bin</key>
+  | 		<dict>
+  | 			<key>hash2</key>
+  | 			<data>
+  | 			mwWNDMbR/8eZWFEvwwqRzxKvlxO8JYq6r2P1lc5xNEE=
+  | 			</data>
+  | 		</dict>
+  | 	</dict>
+  | 	<key>rules</key>
+  | 	<dict>
+  | 		<key>^.*</key>
+  | 		<true/>
+  | 		<key>^.*\.lproj/</key>
+  | 		<dict>
+  | 			<key>optional</key>
+  | 			<true/>
+  | 			<key>weight</key>
+  | 			<real>1000</real>
+  | 		</dict>
+  | 		<key>^.*\.lproj/locversion.plist$</key>
+  | 		<dict>
+  | 			<key>omit</key>
+  | 			<true/>
+  | 			<key>weight</key>
+  | 			<real>1100</real>
+  | 		</dict>
+  | 		<key>^Base\.lproj/</key>
+  | 		<dict>
+  | 			<key>weight</key>
+  | 			<real>1010</real>
+  | 		</dict>
+  | 		<key>^version.plist$</key>
+  | 		<true/>
+  | 	</dict>
+  | 	<key>rules2</key>
+  | 	<dict>
+  | 		<key>.*\.dSYM($|/)</key>
+  | 		<dict>
+  | 			<key>weight</key>
+  | 			<real>11</real>
+  | 		</dict>
+  | 		<key>^(.*/)?\.DS_Store$</key>
+  | 		<dict>
+  | 			<key>omit</key>
+  | 			<true/>
+  | 			<key>weight</key>
+  | 			<real>2000</real>
+  | 		</dict>
+  | 		<key>^.*</key>
+  | 		<true/>
+  | 		<key>^.*\.lproj/</key>
+  | 		<dict>
+  | 			<key>optional</key>
+  | 			<true/>
+  | 			<key>weight</key>
+  | 			<real>1000</real>
+  | 		</dict>
+  | 		<key>^.*\.lproj/locversion.plist$</key>
+  | 		<dict>
+  | 			<key>omit</key>
+  | 			<true/>
+  | 			<key>weight</key>
+  | 			<real>1100</real>
+  | 		</dict>
+  | 		<key>^Base\.lproj/</key>
+  | 		<dict>
+  | 			<key>weight</key>
+  | 			<real>1010</real>
+  | 		</dict>
+  | 		<key>^Info\.plist$</key>
+  | 		<dict>
+  | 			<key>omit</key>
+  | 			<true/>
+  | 			<key>weight</key>
+  | 			<real>20</real>
+  | 		</dict>
+  | 		<key>^PkgInfo$</key>
+  | 		<dict>
+  | 			<key>omit</key>
+  | 			<true/>
+  | 			<key>weight</key>
+  | 			<real>20</real>
+  | 		</dict>
+  | 		<key>^embedded\.provisionprofile$</key>
+  | 		<dict>
+  | 			<key>weight</key>
+  | 			<real>20</real>
+  | 		</dict>
+  | 		<key>^version\.plist$</key>
+  | 		<dict>
+  | 			<key>weight</key>
+  | 			<real>20</real>
+  | 		</dict>
+  | 	</dict>
+  | </dict>
+  | </plist>
+file embedded.mobileprovision size=4331 sha256=cb6df84f8d201392abbcb4fcbebfeaedc2768968464b75bda412bd64bbacf168
+  the fixture's profile: true
+file note.txt size=6 sha256=16367aacb67a4a017c8da8ab95682ccb390863780f7114dda0a0e0c55644c7c4
+file same.bin size=1048576 sha256=9b058d0cc6d1ffc79958512fc30a91cf12af9713bc258abaaf63f595ce713441

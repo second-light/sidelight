@@ -1,3 +1,10 @@
+entry Payload/UpdateTest.app/ folder mode=Some("40755") Stored
+entry Payload/UpdateTest.app/Info.plist file mode=Some("100644") Deflated
+entry Payload/UpdateTest.app/UpdateTest file mode=Some("100644") Deflated
+entry Payload/UpdateTest.app/_CodeSignature/ folder mode=Some("40755") Stored
+entry Payload/UpdateTest.app/_CodeSignature/CodeResources file mode=Some("100644") Deflated
+entry Payload/UpdateTest.app/note.txt file mode=Some("100644") Deflated
+entry Payload/UpdateTest.app/same.bin file mode=Some("100644") Deflated
 file Info.plist size=1265 sha256=eafc1b62e76202e1b7ed8a41dc561c14aceeeb7bad569b9674831affde06d081
   | <?xml version="1.0" encoding="UTF-8"?>
   | <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -56,6 +63,7 @@ file Info.plist size=1265 sha256=eafc1b62e76202e1b7ed8a41dc561c14aceeeb7bad569b9
 file UpdateTest size=77104
 macho UpdateTest slice 0 code sha256=45f550b32d990d56dee6aa80cbf7520cade6fa5456a49534cae5691e906efc63
   cd CodeDirectory (0) type=sha256 version=0x20400 flags=CodeSignatureFlags(ADHOC) ident=io.github.second-light.UpdateTest team=- pages=18 pages_sha256=ddc3de54bb785e77619116649cbfea170f4b84d94ce494593d97181fa22dc173 page_size=4096 code_limit=70960 exec_seg=Some(0)/Some(32768)/Some(ExecutableSegmentFlags(MAIN_BINARY)) runtime=None platform=0
+    sha256 with the seal's slot zeroed=e21dfa2d4f2edcc70c20ce85dad71a27dfe5550d511778d2db93b50187c4ec0e
     special Info (1) eafc1b62e76202e1b7ed8a41dc561c14aceeeb7bad569b9674831affde06d081
     special RequirementSet (2) 987920904eab650e75788c054aa0b0524e6a80bfc71aa32df8d237a61743f986
     special Resources (3) the hash of _CodeSignature/CodeResources

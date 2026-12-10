@@ -1,8 +1,9 @@
 //! The signing reference: plumesign signs the test app (`fixtures/signing`, all made up: a self-signed certificate
 //! and a profile it signed) and every part of the result that must never change is compared with what was recorded
 //! in `fixtures/signing/expected-*.txt`: the file list, every file's contents, each program's code directories
-//! (with their hash of every page), entitlements, requirements, the embedded profile and the CMS signature, all but
-//! its signing time. Recording (`SIDELIGHT_RECORD_SIGNING=1`) is for a deliberate change of behaviour only.
+//! (with their hash of every page), entitlements, requirements, the embedded profile, the CMS signature (all but its
+//! signing time) and the archive's entries. Recording (`SIDELIGHT_RECORD_SIGNING=1`) is for a deliberate change of
+//! behaviour only. Not reached: a certificate Apple issued (its team ID and chain), which only real installs cover.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -10,6 +11,7 @@ use std::process::Command;
 
 use apple_codesign::cryptography::DigestType;
 use apple_codesign::{Blob, CodeSigningSlot, MachFile};
+use base64::Engine as _;
 use cryptographic_message_syntax::SignedData;
 use sha1::{Digest as _, Sha1};
 use sha2::{Digest, Sha256};
@@ -51,6 +53,25 @@ fn plumesign(dir: &Path, args: &[&std::ffi::OsStr]) {
     );
 }
 
+/// The archive's entries by name: folder or file, Unix mode and compression (not their order, which follows the disk).
+fn archive(ipa: &Path) -> Vec<String> {
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(ipa).unwrap()).unwrap();
+    let mut entries: Vec<String> = (0..zip.len())
+        .map(|i| {
+            let e = zip.by_index(i).unwrap();
+            let kind = if e.is_dir() { "folder" } else { "file" };
+            format!(
+                "entry {} {kind} mode={:?} {:?}",
+                e.name(),
+                e.unix_mode().map(|m| format!("{m:o}")),
+                e.compression()
+            )
+        })
+        .collect();
+    entries.sort();
+    entries
+}
+
 fn unzip(ipa: &Path, to: &Path) -> PathBuf {
     let mut zip = zip::ZipArchive::new(std::fs::File::open(ipa).unwrap()).unwrap();
     zip.extract(to).unwrap();
@@ -78,6 +99,23 @@ fn files(app: &Path) -> BTreeMap<String, PathBuf> {
         }
     }
     found
+}
+
+fn blank(data: &[u8], values: &[Vec<u8>]) -> (Vec<u8>, usize) {
+    let (mut out, mut count) = (data.to_vec(), 0);
+    for v in values.iter().filter(|v| !v.is_empty()) {
+        let mut i = 0;
+        while i + v.len() <= out.len() {
+            if out[i..i + v.len()] == v[..] {
+                out[i..i + v.len()].fill(0);
+                count += 1;
+                i += v.len();
+            } else {
+                i += 1;
+            }
+        }
+    }
+    (out, count)
 }
 
 fn is_macho(data: &[u8]) -> bool {
@@ -166,10 +204,8 @@ impl App {
         plist_lines(&value, out);
     }
 
-    /// One signed program: each code directory in full (its fields, the hash of every page, the special slots, the
-    /// seal's slot checked against the seals), the entitlements, the requirements and the CMS signature without its
-    /// signing time. A code directory's own hash is not kept: through the seal it can hold nested programs' signing
-    /// times; the CMS's message digest is checked against it instead.
+    /// One signed program: its code directories, entitlements, requirements and CMS signature. The seal's slot and
+    /// cdhashes are left out where they can carry nested programs' signing times.
     fn macho_lines(&self, name: &str, data: &[u8], out: &mut Vec<String>) {
         let file = MachFile::parse(data).expect("a Mach-O file");
         for (i, macho) in file.iter_macho().enumerate() {
@@ -188,7 +224,11 @@ impl App {
             cds.extend(sig.alternate_code_directories().unwrap());
             let mut cdhashes = Vec::new();
             for (slot, cd) in cds {
-                cdhashes.push(cd.digest_with(DigestType::Sha256).unwrap());
+                for kind in [cd.digest_type, DigestType::Sha256] {
+                    let hash = cd.digest_with(kind).unwrap();
+                    cdhashes.push(hash[..20.min(hash.len())].to_vec());
+                    cdhashes.insert(0, hash);
+                }
                 let pages: Vec<u8> = cd
                     .code_digests
                     .iter()
@@ -210,6 +250,18 @@ impl App {
                     cd.exec_seg_flags,
                     cd.runtime,
                     cd.platform,
+                ));
+                let seal = cd
+                    .special_digests
+                    .get(&CodeSigningSlot::ResourceDir)
+                    .map(|d| d.data.to_vec());
+                let (bytes, _) = blank(
+                    &cd.to_blob_bytes().unwrap(),
+                    &seal.into_iter().collect::<Vec<_>>(),
+                );
+                out.push(format!(
+                    "    sha256 with the seal's slot zeroed={}",
+                    sha256(&bytes)
                 ));
                 for (special, digest) in &cd.special_digests {
                     let value = hex::encode(&digest.data);
@@ -243,13 +295,35 @@ impl App {
                 Some([]) => out.push("  cms empty".into()),
                 Some(der) => {
                     let signed = SignedData::parse_ber(der).expect("CMS signed data");
-                    let certs: Vec<_> = signed
-                        .certificates()
-                        .map(|c| c.subject_common_name().unwrap_or_default())
-                        .collect();
-                    out.push(format!("  cms certificates {certs:?}"));
+                    for c in signed.certificates() {
+                        let name = c.subject_common_name().unwrap_or_default();
+                        out.push(format!(
+                            "  cms certificate {name:?} sha256={}",
+                            sha256(c.constructed_data())
+                        ));
+                    }
                     for signer in signed.signers() {
                         let attrs = signer.signed_attributes().expect("signed attributes");
+                        let mut hide = cdhashes.clone();
+                        let b64 = base64::engine::general_purpose::STANDARD;
+                        hide.extend(cdhashes.iter().map(|h| b64.encode(h).into_bytes()));
+                        if let Some(t) = attrs.signing_time() {
+                            hide.push(t.format("%y%m%d%H%M%SZ").to_string().into_bytes());
+                        }
+                        let (bytes, n) = blank(signer.signed_attributes_data().unwrap(), &hide);
+                        out.push(format!(
+                            "  cms signed attributes {} sha256={} ({n} times or cdhashes zeroed)",
+                            attrs.attributes().len(),
+                            sha256(&bytes)
+                        ));
+                        let (issuer, serial) = signer.certificate_issuer_and_serial().unwrap();
+                        out.push(format!(
+                            "  cms signer issuer={:?} serial={:?} signature={:?} unsigned_attributes={}",
+                            issuer.user_friendly_str().unwrap_or_default(),
+                            serial,
+                            signer.signature_algorithm(),
+                            signer.unsigned_attributes().is_some(),
+                        ));
                         out.push(format!(
                             "  cms signer digest={:?} content={} digest_is_a_cdhash={} signing_time={} verifies={}",
                             signer.digest_algorithm(),
@@ -294,9 +368,8 @@ fn describe(dir: &Path) -> Vec<String> {
     out
 }
 
-/// Each file's contents, a program by its code directories' hashes (its pages and all it seals, without the signing
-/// time): what decides whether an update sends it. Only for apps without nested programs, whose own signing times
-/// would reach the seal.
+/// Each file's contents, a program by its code directory's hash (its pages and all it seals, without the signing
+/// time). Only for apps without nested programs, whose own signing times would reach the seal.
 fn content_ids(dir: &Path) -> BTreeMap<String, String> {
     let app = App::read(dir);
     let mut ids = BTreeMap::new();
@@ -327,15 +400,17 @@ fn content_ids(dir: &Path) -> BTreeMap<String, String> {
 fn check(lines: &[String], expected: &str) {
     let path = fixtures().join(expected);
     let text = lines.join("\n") + "\n";
-    if std::env::var_os("SIDELIGHT_RECORD_SIGNING").is_some() {
-        std::fs::write(&path, &text).unwrap();
-        return;
-    }
     let want = std::fs::read_to_string(&path)
-        .unwrap()
+        .unwrap_or_default()
         .replace("\r\n", "\n");
     if want == text {
         return;
+    }
+    if std::env::var("SIDELIGHT_RECORD_SIGNING").as_deref() == Ok("1") {
+        std::fs::write(&path, &text).unwrap();
+        panic!(
+            "recorded {expected}: read its difference, then run again without SIDELIGHT_RECORD_SIGNING"
+        );
     }
     let (want, got): (Vec<_>, Vec<_>) = (want.lines().collect(), text.lines().collect());
     let mut report = String::new();
@@ -354,7 +429,7 @@ fn check(lines: &[String], expected: &str) {
     panic!("signing differs from {expected}:\n{report}");
 }
 
-fn sign(case: &str, extra: &[&str]) -> PathBuf {
+fn sign_ipa(case: &str, extra: &[&str]) -> (PathBuf, PathBuf) {
     let dir = work(case);
     let fx = fixtures();
     let out = dir.join("signed.ipa");
@@ -372,18 +447,26 @@ fn sign(case: &str, extra: &[&str]) -> PathBuf {
     args.extend(["--output".into(), out.clone().into_os_string()]);
     let args: Vec<_> = args.iter().map(|a| a.as_os_str()).collect();
     plumesign(&dir, &args);
-    unzip(&out, &dir.join("unzipped"))
+    let app = unzip(&out, &dir.join("unzipped"));
+    (out, app)
+}
+
+fn sign(case: &str, extra: &[&str]) -> Vec<String> {
+    let (ipa, app) = sign_ipa(case, extra);
+    [archive(&ipa), describe(&app)].concat()
 }
 
 #[test]
 fn signs_with_a_certificate_and_profile() {
-    let app = sign("pem", &["--pem", "PEM", "--provision", "PROFILE"]);
-    check(&describe(&app), "expected-pem.txt");
+    check(
+        &sign("pem", &["--pem", "PEM", "--provision", "PROFILE"]),
+        "expected-pem.txt",
+    );
 }
 
 #[test]
 fn signs_with_a_tweak() {
-    let app = sign(
+    let lines = sign(
         "tweak",
         &[
             "--pem",
@@ -394,24 +477,19 @@ fn signs_with_a_tweak() {
             "TWEAK",
         ],
     );
-    check(&describe(&app), "expected-tweak.txt");
+    check(&lines, "expected-tweak.txt");
 }
 
 #[test]
 fn signs_ad_hoc() {
-    let app = sign("adhoc", &[]);
-    check(&describe(&app), "expected-adhoc.txt");
+    check(&sign("adhoc", &[]), "expected-adhoc.txt");
 }
 
-/// An update sends only the files that differ from the version on the device: a new note must change only the note,
-/// the seal over the app's files and the program (whose signature holds the seal's hash), signed in place as a
-/// folder this time.
+/// A second version, signed in place as a folder: a new note changes only the note, the seal and the program.
 #[test]
 fn a_new_version_changes_only_what_it_must() {
-    let first = content_ids(&sign(
-        "update-first",
-        &["--pem", "PEM", "--provision", "PROFILE"],
-    ));
+    let (_, first) = sign_ipa("update-first", &["--pem", "PEM", "--provision", "PROFILE"]);
+    let first = content_ids(&first);
 
     let dir = work("update-second");
     let app = unzip(&fixtures().join("UpdateTest.ipa"), &dir.join("unzipped"));
@@ -429,6 +507,7 @@ fn a_new_version_changes_only_what_it_must() {
             fx.join("profile.mobileprovision").as_os_str(),
         ],
     );
+    check(&describe(&app), "expected-update-second.txt");
     let second = content_ids(&app);
 
     let mut out = Vec::new();

@@ -1,7 +1,24 @@
+entry Payload/UpdateTest.app/ folder mode=Some("40755") Stored
+entry Payload/UpdateTest.app/Frameworks/ folder mode=Some("40755") Stored
+entry Payload/UpdateTest.app/Frameworks/CydiaSubstrate.framework/ folder mode=Some("40755") Stored
+entry Payload/UpdateTest.app/Frameworks/CydiaSubstrate.framework/.DS_Store file mode=Some("100644") Deflated
+entry Payload/UpdateTest.app/Frameworks/CydiaSubstrate.framework/CydiaSubstrate file mode=Some("100644") Deflated
+entry Payload/UpdateTest.app/Frameworks/CydiaSubstrate.framework/Info.plist file mode=Some("100644") Deflated
+entry Payload/UpdateTest.app/Frameworks/CydiaSubstrate.framework/_CodeSignature/ folder mode=Some("40755") Stored
+entry Payload/UpdateTest.app/Frameworks/CydiaSubstrate.framework/_CodeSignature/CodeResources file mode=Some("100644") Deflated
+entry Payload/UpdateTest.app/Frameworks/Tweak.dylib file mode=Some("100644") Deflated
+entry Payload/UpdateTest.app/Info.plist file mode=Some("100644") Deflated
+entry Payload/UpdateTest.app/UpdateTest file mode=Some("100644") Deflated
+entry Payload/UpdateTest.app/_CodeSignature/ folder mode=Some("40755") Stored
+entry Payload/UpdateTest.app/_CodeSignature/CodeResources file mode=Some("100644") Deflated
+entry Payload/UpdateTest.app/embedded.mobileprovision file mode=Some("100644") Deflated
+entry Payload/UpdateTest.app/note.txt file mode=Some("100644") Deflated
+entry Payload/UpdateTest.app/same.bin file mode=Some("100644") Deflated
 file Frameworks/CydiaSubstrate.framework/.DS_Store size=6148 sha256=d65165279105ca6773180500688df4bdc69a2c7b771752f0a46ef120b7fd8ec3
 file Frameworks/CydiaSubstrate.framework/CydiaSubstrate size=807392
 macho Frameworks/CydiaSubstrate.framework/CydiaSubstrate slice 0 code sha256=849206fdaa18fc114c98ee5effdeb31223f5a052129c613773e0ccfaa6bc1571
   cd CodeDirectory (0) type=sha256 version=0x20400 flags=CodeSignatureFlags(0x0) ident=com.saurik.CydiaSubstate team=- pages=92 pages_sha256=e73a8437236d54d05794082294742afcd4ce028d2a1e7c156d4477c0c8a51d25 page_size=4096 code_limit=374672 exec_seg=Some(0)/Some(163840)/Some(ExecutableSegmentFlags(0x0)) runtime=None platform=0
+    sha256 with the seal's slot zeroed=281154dd89273f0c9e8c8494b57c2a7538c35bdefaa85ca109fb44dcc1fb0395
     special Info (1) ceba0f41456a74cfab22a57bc6e5ed64fd3495ee6761d9e804cfa5c7721fcc58
     special RequirementSet (2) f95d3918ce52cce6e721fd9fac87c2c2ee364db5687b8217896711c954f51e49
     special Resources (3) the hash of Frameworks/CydiaSubstrate.framework/_CodeSignature/CodeResources
@@ -15,10 +32,13 @@ macho Frameworks/CydiaSubstrate.framework/CydiaSubstrate slice 0 code sha256=849
   | <plist version="1.0">
   | <dict/>
   | </plist>
-  cms certificates ["Apple Development: Test Person (FGHIJ67890)"]
+  cms certificate "Apple Development: Test Person (FGHIJ67890)" sha256=1cd6849414937bcdca25d84aebc639932a30f398b680a9faa9fb0a91deeccb3e
+  cms signed attributes 5 sha256=c06037499e232ce920ba6ba44351daf0e215fb77e0c21af14ce00f2d4e0399cb (4 times or cdhashes zeroed)
+  cms signer issuer="CN=Apple Development: Test Person (FGHIJ67890), OU=ABCDE12345, O=Test Team, C=GB" serial=Integer(b"\0\xc7\x8b\xfe<B\xa6`\xd0") signature=RsaSha256 unsigned_attributes=false
   cms signer digest=Sha256 content=1.2.840.113549.1.7.1 digest_is_a_cdhash=true signing_time=present verifies=true
 macho Frameworks/CydiaSubstrate.framework/CydiaSubstrate slice 1 code sha256=256b2d4beb1256e10939a7de49723f76b29e490618bdc9360108854d236a8165
   cd CodeDirectory (0) type=sha256 version=0x20400 flags=CodeSignatureFlags(0x0) ident=com.saurik.CydiaSubstate team=- pages=95 pages_sha256=def8bb73764e8a24b4095982bf1a24179bc62898b846c4bf7401147118177713 page_size=4096 code_limit=388576 exec_seg=Some(0)/Some(163840)/Some(ExecutableSegmentFlags(0x0)) runtime=None platform=0
+    sha256 with the seal's slot zeroed=748581ce6f2182edf2720b54eedb53b0c159ce0dd24967e461c54c113a995882
     special Info (1) ceba0f41456a74cfab22a57bc6e5ed64fd3495ee6761d9e804cfa5c7721fcc58
     special RequirementSet (2) f95d3918ce52cce6e721fd9fac87c2c2ee364db5687b8217896711c954f51e49
     special Resources (3) the hash of Frameworks/CydiaSubstrate.framework/_CodeSignature/CodeResources
@@ -32,7 +52,9 @@ macho Frameworks/CydiaSubstrate.framework/CydiaSubstrate slice 1 code sha256=256
   | <plist version="1.0">
   | <dict/>
   | </plist>
-  cms certificates ["Apple Development: Test Person (FGHIJ67890)"]
+  cms certificate "Apple Development: Test Person (FGHIJ67890)" sha256=1cd6849414937bcdca25d84aebc639932a30f398b680a9faa9fb0a91deeccb3e
+  cms signed attributes 5 sha256=c06037499e232ce920ba6ba44351daf0e215fb77e0c21af14ce00f2d4e0399cb (4 times or cdhashes zeroed)
+  cms signer issuer="CN=Apple Development: Test Person (FGHIJ67890), OU=ABCDE12345, O=Test Team, C=GB" serial=Integer(b"\0\xc7\x8b\xfe<B\xa6`\xd0") signature=RsaSha256 unsigned_attributes=false
   cms signer digest=Sha256 content=1.2.840.113549.1.7.1 digest_is_a_cdhash=true signing_time=present verifies=true
 file Frameworks/CydiaSubstrate.framework/Info.plist size=425 sha256=ceba0f41456a74cfab22a57bc6e5ed64fd3495ee6761d9e804cfa5c7721fcc58
   | <?xml version="1.0" encoding="UTF-8"?>
@@ -168,6 +190,7 @@ file Frameworks/CydiaSubstrate.framework/_CodeSignature/CodeResources size=1871
 file Frameworks/Tweak.dylib size=39008
 macho Frameworks/Tweak.dylib slice 0 code sha256=fa88d72d84f448c2eec0914b6b9655d20d1464aedc449523f9873c15969496be
   cd CodeDirectory (0) type=sha256 version=0x20400 flags=CodeSignatureFlags(0x0) ident=Tweak team=- pages=9 pages_sha256=d7aad2977c4549971fbcba289814684ab10fbfde76d3039ce6276a5ebe197824 page_size=4096 code_limit=32864 exec_seg=Some(0)/Some(32768)/Some(ExecutableSegmentFlags(0x0)) runtime=None platform=0
+    sha256 with the seal's slot zeroed=2039f0e23883bad97c499a38f7a47cf0f92d517f46188de3e046b374312bcdf3
     special Info (1) 0000000000000000000000000000000000000000000000000000000000000000
     special RequirementSet (2) d95dbc0d2856d05147a7657cae9087de00d0ba4e7bbf4a5ea9639febc282ac12
     special Resources (3) 0000000000000000000000000000000000000000000000000000000000000000
@@ -181,7 +204,9 @@ macho Frameworks/Tweak.dylib slice 0 code sha256=fa88d72d84f448c2eec0914b6b9655d
   | <plist version="1.0">
   | <dict/>
   | </plist>
-  cms certificates ["Apple Development: Test Person (FGHIJ67890)"]
+  cms certificate "Apple Development: Test Person (FGHIJ67890)" sha256=1cd6849414937bcdca25d84aebc639932a30f398b680a9faa9fb0a91deeccb3e
+  cms signed attributes 5 sha256=c06037499e232ce920ba6ba44351daf0e215fb77e0c21af14ce00f2d4e0399cb (4 times or cdhashes zeroed)
+  cms signer issuer="CN=Apple Development: Test Person (FGHIJ67890), OU=ABCDE12345, O=Test Team, C=GB" serial=Integer(b"\0\xc7\x8b\xfe<B\xa6`\xd0") signature=RsaSha256 unsigned_attributes=false
   cms signer digest=Sha256 content=1.2.840.113549.1.7.1 digest_is_a_cdhash=true signing_time=present verifies=true
 file Info.plist size=1265 sha256=eafc1b62e76202e1b7ed8a41dc561c14aceeeb7bad569b9674831affde06d081
   | <?xml version="1.0" encoding="UTF-8"?>
@@ -241,6 +266,7 @@ file Info.plist size=1265 sha256=eafc1b62e76202e1b7ed8a41dc561c14aceeeb7bad569b9
 file UpdateTest size=78128
 macho UpdateTest slice 0 code sha256=2b163b134cdccbbbb6f1cafe7f9016ad5cd578eec82a2c092440fa5553cf190f
   cd CodeDirectory (0) type=sha256 version=0x20400 flags=CodeSignatureFlags(0x0) ident=io.github.second-light.UpdateTest team=- pages=18 pages_sha256=dac04492b850f62d4b2d862e859029e68681002d516231c79b7b1a0135e9635f page_size=4096 code_limit=70960 exec_seg=Some(0)/Some(32768)/Some(ExecutableSegmentFlags(MAIN_BINARY | ALLOW_UNSIGNED)) runtime=None platform=0
+    sha256 with the seal's slot zeroed=05c8710c70e1b563e252ff4a171a624c1c478b03e49d6148c7dfa97f3e0f669a
     special Info (1) eafc1b62e76202e1b7ed8a41dc561c14aceeeb7bad569b9674831affde06d081
     special RequirementSet (2) 5fd173c2d54b33c8e2c278e3d18d623863efc1676d4bcca79bc2b0656fa535de
     special Resources (3) the hash of _CodeSignature/CodeResources
@@ -267,7 +293,9 @@ macho UpdateTest slice 0 code sha256=2b163b134cdccbbbb6f1cafe7f9016ad5cd578eec82
   | 	<string>ABCDE12345</string>
   | </dict>
   | </plist>
-  cms certificates ["Apple Development: Test Person (FGHIJ67890)"]
+  cms certificate "Apple Development: Test Person (FGHIJ67890)" sha256=1cd6849414937bcdca25d84aebc639932a30f398b680a9faa9fb0a91deeccb3e
+  cms signed attributes 5 sha256=c06037499e232ce920ba6ba44351daf0e215fb77e0c21af14ce00f2d4e0399cb (4 times or cdhashes zeroed)
+  cms signer issuer="CN=Apple Development: Test Person (FGHIJ67890), OU=ABCDE12345, O=Test Team, C=GB" serial=Integer(b"\0\xc7\x8b\xfe<B\xa6`\xd0") signature=RsaSha256 unsigned_attributes=false
   cms signer digest=Sha256 content=1.2.840.113549.1.7.1 digest_is_a_cdhash=true signing_time=present verifies=true
 file _CodeSignature/CodeResources size=3661
   | <?xml version="1.0" encoding="UTF-8"?>
