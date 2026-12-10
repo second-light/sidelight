@@ -1,7 +1,7 @@
 //! `accounts.json` as a whole. Every change is written straight back to the file it came from. The async calls are
 //! for code on a tokio runtime, the `_sync` ones for everywhere else.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 
 use sidelight_core::Error;
@@ -33,6 +33,9 @@ pub struct AccountStore {
     /// Settings' "Give apps the newer pairing file".
     #[serde(default)]
     newer_pairing_files: bool,
+    /// Apple IDs whose apps Auto Refresh leaves alone: Apple stopped them signing apps (written only when there are some).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    signing_blocked: BTreeSet<String>,
     /// Where it was read from and is saved to; none for one that is never saved.
     #[serde(skip)]
     path: Option<PathBuf>,
@@ -52,6 +55,7 @@ impl Default for AccountStore {
             remote_refresh: false,
             remind_on_phone: switched_on(),
             newer_pairing_files: false,
+            signing_blocked: BTreeSet::new(),
             path: None,
         }
     }
@@ -164,6 +168,7 @@ impl AccountStore {
 
     fn forget(&mut self, email: &str) {
         self.accounts.remove(email);
+        self.signing_blocked.remove(email);
         if self.selected_account.as_deref() == Some(email) {
             self.selected_account = None;
         }
@@ -228,6 +233,23 @@ impl AccountStore {
             }
         }
         self.save_sync()
+    }
+
+    /// Apple has stopped this Apple ID signing apps that devices accept: Auto Refresh leaves its apps alone.
+    pub fn signing_blocked(&self, email: &str) -> bool {
+        self.signing_blocked.contains(email)
+    }
+
+    /// Notes whether the Apple ID's signing is blocked; `true` when that changed (only then is the file written).
+    pub fn set_signing_blocked_sync(&mut self, email: &str, blocked: bool) -> Result<bool, Error> {
+        let changed = match blocked {
+            true => self.signing_blocked.insert(email.to_string()),
+            false => self.signing_blocked.remove(email),
+        };
+        if changed {
+            self.save_sync()?;
+        }
+        Ok(changed)
     }
 
     /// Nothing happens (and nothing is written) for a phone not in the list.
@@ -350,6 +372,32 @@ mod tests {
         assert!(loaded.newer_pairing_files());
         assert_eq!(loaded.get_refresh_device("U1").unwrap().remote, link);
         assert!(loaded.get_refresh_device("unknown").is_none());
+    }
+
+    #[test]
+    fn a_blocked_apple_id_is_kept_until_cleared_and_forgotten_with_its_account() {
+        let path = scratch("signing_blocked");
+        let mut store: AccountStore = serde_json::from_str(OLD_FILE).unwrap();
+        store.path = Some(path.clone());
+        store.save_sync().unwrap();
+        let untouched = std::fs::read_to_string(&path).unwrap();
+        assert!(!untouched.contains("signing_blocked"), "written only when there are some");
+        assert!(!store.set_signing_blocked_sync("name@example.com", false).unwrap());
+
+        assert!(store.set_signing_blocked_sync("name@example.com", true).unwrap());
+        assert!(!store.set_signing_blocked_sync("name@example.com", true).unwrap());
+        let loaded = AccountStore::load_sync(&Some(path.clone())).unwrap();
+        assert!(loaded.signing_blocked("name@example.com"));
+        assert!(!loaded.signing_blocked("someone else"));
+
+        let mut cleared = loaded.clone();
+        assert!(cleared.set_signing_blocked_sync("name@example.com", false).unwrap());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), untouched);
+
+        let mut removed = loaded;
+        removed.accounts_remove_sync("name@example.com").unwrap();
+        std::fs::remove_file(&path).ok();
+        assert!(!removed.signing_blocked("name@example.com"));
     }
 
     #[test]

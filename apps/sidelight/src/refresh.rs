@@ -145,8 +145,19 @@ impl Refresher {
         let mut reached: HashMap<String, Option<(Device, bool)>> = HashMap::new();
         let mut holding = Vec::new();
 
+        // Apple IDs Apple stopped signing apps in this pass, so their other apps aren't tried.
+        let mut stopped = HashSet::new();
         for (udid, phone) in store.refreshes() {
+            if store.signing_blocked(&phone.account) || stopped.contains(&phone.account) {
+                log::debug!(
+                    "Auto Refresh is stopped for {udid}'s apps: Apple blocks their Apple ID's signing"
+                );
+                continue;
+            }
             for app in &phone.apps {
+                if stopped.contains(&phone.account) {
+                    break;
+                }
                 if app.scheduled_refresh > now {
                     // Refreshed, here or from the menu: a later failure starts afresh.
                     self.retry_at.lock().unwrap().remove(&app.path);
@@ -216,6 +227,15 @@ impl Refresher {
                 match result {
                     Ok(()) => {
                         self.retry_at.lock().unwrap().remove(&app.path);
+                    }
+                    Err(e) if sidelight_utils::signing_blocked(&e) => {
+                        stopped.insert(phone.account.clone());
+                        // Should the stop not have been saved, not asked again every pass
+                        self.retry_at
+                            .lock()
+                            .unwrap()
+                            .insert(app.path.clone(), (Instant::now() + RETRY_MAX, RETRY_MAX));
+                        self.notice(&app.path, &signing_blocked_notice(&phone.account));
                     }
                     Err(e) if e == FULL_INSTALL => {
                         self.local_only.lock().unwrap().insert(app.path.clone());
@@ -296,7 +316,8 @@ impl Refresher {
         let remote_on = store.as_ref().is_some_and(|s| s.remote_refresh());
         let local_only = self.local_only.lock().unwrap().clone();
         let due = store.as_ref().is_some_and(|s| {
-            s.refreshes().values().filter(|d| !d.is_mac).any(|d| {
+            let renewable = |d: &&RefreshDevice| !d.is_mac && !s.signing_blocked(&d.account);
+            s.refreshes().values().filter(renewable).any(|d| {
                 let paired = crate::remote::setup::pairing_path(&d.udid).exists();
                 d.apps
                     .iter()
@@ -355,7 +376,23 @@ impl Refresher {
     }
 
     /// Renews one app on `device`, found already; `remote` is Some(direct) when it was reached through Tailscale.
+    /// Apple's block on the Apple ID's signing stops Auto Refresh for all its apps.
     pub async fn refresh_app(
+        &self,
+        store: &AccountStore,
+        phone: &RefreshDevice,
+        app: &RefreshApp,
+        device: &Device,
+        remote: Option<bool>,
+    ) -> Result<(), String> {
+        let renewed = self.renew(store, phone, app, device, remote).await;
+        if let Err(e) = &renewed {
+            note_signing(&self.store_path, &phone.account, Err(e));
+        }
+        renewed
+    }
+
+    async fn renew(
         &self,
         store: &AccountStore,
         phone: &RefreshDevice,
@@ -557,7 +594,12 @@ impl Refresher {
         register(&mut signer, &bundle, session, team).await?;
         for profile in &signer.provisioning_files {
             if let Err(e) = device.install_profile(profile).await {
-                return Ok(Some(format!("Failed to install profile: {}", e)));
+                let reason = format!("Failed to install profile: {}", e);
+                // Signing again can't help: the device refuses all the Apple ID signs.
+                if sidelight_utils::signing_blocked(&reason) {
+                    return Err(reason);
+                }
+                return Ok(Some(reason));
             }
         }
         Ok(None)
@@ -760,6 +802,39 @@ pub(crate) fn reminder_step(remote_on: bool, remind_on: bool, is_mac: bool) -> R
     }
 }
 
+/// Notes how a sign-and-install with `account`'s Apple ID ended: Apple's block (`signing_blocked`) stops Auto Refresh
+/// for its apps; an install from the window that went through (`Ok`) starts it again. Other errors change nothing.
+/// `true` when this stopped it.
+pub(crate) fn note_signing(store_path: &Path, account: &str, outcome: Result<(), &String>) -> bool {
+    let blocked = match outcome {
+        Ok(()) => false,
+        Err(e) if sidelight_utils::signing_blocked(e) => true,
+        Err(_) => return false,
+    };
+    let noted = AccountStore::load_sync(&Some(store_path.to_path_buf()))
+        .and_then(|mut store| store.set_signing_blocked_sync(account, blocked));
+    match noted {
+        Ok(changed) => {
+            if changed {
+                log::warn!(
+                    "Auto Refresh {} for an Apple ID",
+                    if blocked { "stopped" } else { "started again" }
+                );
+            }
+            changed && blocked
+        }
+        Err(e) => {
+            log::error!("Couldn't note whether Apple blocks an Apple ID's signing: {e}");
+            false
+        }
+    }
+}
+
+/// The notice when Apple's block stops Auto Refresh for an Apple ID.
+pub(crate) fn signing_blocked_notice(account: &str) -> String {
+    t!("notice_signing_blocked", account = account).to_string()
+}
+
 /// An app keeps the computer awake while it's due and hasn't run out, its phone is paired, and
 /// it isn't waiting for the cable or the same Wi-Fi.
 pub(crate) fn keeps_awake(
@@ -815,6 +890,37 @@ mod tests {
         assert_eq!(reminder_step(false, true, false), ReminderStep::MoveOnly);
         assert_eq!(reminder_step(true, false, false), ReminderStep::Nothing);
         assert_eq!(reminder_step(true, true, true), ReminderStep::Nothing);
+    }
+
+    #[test]
+    fn apples_block_stops_auto_refresh_until_an_install_goes_through() {
+        let path =
+            std::env::temp_dir().join(format!("sidelight_blocked_{}.json", std::process::id()));
+        let email = "name@example.com";
+        let blocked = |path: &Path| {
+            AccountStore::load_sync(&Some(path.into()))
+                .unwrap()
+                .signing_blocked(email)
+        };
+        let refused = "Failed to install app: Idevice error: 0xe8008024 (The provisioning profile is banned.)".to_string();
+        let expired = "Failed to create session: Developer API error 1100".to_string();
+
+        assert!(
+            note_signing(&path, email, Err(&refused)),
+            "a refresh meeting the block stops it"
+        );
+        assert!(blocked(&path));
+        assert!(!note_signing(&path, email, Err(&refused)), "stopped once");
+        assert!(!note_signing(&path, email, Err(&expired)));
+        assert!(blocked(&path), "other failures change nothing");
+        assert!(
+            !note_signing(&path, email, Ok(())),
+            "an install that goes through starts it again"
+        );
+        assert!(!blocked(&path));
+        assert!(!note_signing(&path, email, Err(&expired)));
+        assert!(!blocked(&path));
+        std::fs::remove_file(&path).ok();
     }
 
     #[test]

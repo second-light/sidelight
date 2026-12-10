@@ -22,12 +22,19 @@ const NOT_TRUSTED: [&str; 3] = [
 
 pub fn plain_error(raw: &str) -> PlainError {
     let title = t!("progress_failed").to_string();
+    let plain = |key: &str| PlainError {
+        title: title.clone(),
+        body: t!(key).to_string(),
+        apps: Vec::new(),
+    };
     if NOT_TRUSTED.iter().any(|words| raw.contains(words)) {
-        return PlainError {
-            title,
-            body: t!("progress_not_trusted").to_string(),
-            apps: Vec::new(),
-        };
+        return plain("progress_not_trusted");
+    }
+    if sidelight_utils::signing_blocked(raw) {
+        return plain("progress_signing_blocked");
+    }
+    if raw.contains(&format!("error {}:", sidelight_core::ACCOUNT_LOCKED)) {
+        return plain("login_locked");
     }
     let Some(at) = raw.find(THREE_APPS) else {
         return PlainError {
@@ -74,6 +81,7 @@ pub fn said(words: &Said) -> String {
 pub fn sign_in_error(e: &sidelight_core::Error) -> String {
     use sidelight_core::Error;
     match e {
+        e if e.account_locked() => t!("login_locked").to_string(),
         Error::TwoFactor(words) => said(words),
         Error::SignInExpired => t!("login_expired").to_string(),
         Error::SignInRefused(why) => t!("login_refused", why = why).to_string(),
@@ -170,6 +178,36 @@ mod tests {
         ] {
             assert_eq!(sign_in_error(&e), e.to_string());
         }
+    }
+
+    #[test]
+    fn plain_error_signing_blocked() {
+        let raw = "Install error: Idevice error: Operation failed: Failed to verify code signature of \
+            /private/var/installd/Library/Caches/temp.Ab12/extracted/Payload/App.app : 0xe8008024 (The provisioning \
+            profile is banned.)";
+        let e = plain_error(raw);
+        assert_eq!(e.body, t!("progress_signing_blocked"));
+        assert!(!e.body.contains("0xe8008024") && !e.body.to_lowercase().contains("revok"));
+        let identity = "Error: Failed to install app: 0xe8008018 (The identity used to sign the executable is no \
+            longer valid.)";
+        assert_eq!(plain_error(identity).body, e.body);
+    }
+
+    #[test]
+    fn a_locked_apple_id_says_how_to_unlock_it() {
+        use sidelight_core::Error;
+        let locked = Error::AuthSrpWithMessage(
+            -20209,
+            "This Apple Account has been locked for security reasons.".into(),
+        );
+        let words = sign_in_error(&locked);
+        assert!(words.contains("iforgot.apple.com"), "{words}");
+        assert_eq!(plain_error(&format!("Error: {locked}")).body, words);
+        let other = Error::AuthSrpWithMessage(
+            -20970,
+            "Your account information was entered incorrectly.".into(),
+        );
+        assert_eq!(sign_in_error(&other), other.to_string());
     }
 
     #[test]

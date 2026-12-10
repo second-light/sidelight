@@ -67,6 +67,16 @@ impl ServiceError {
 
 /// Reads Apple's answer to a request for a text to phone `id`. Apple often answers 412 with the
 /// open challenge even though it sent the text (iloader issues 319, 818, 1109).
+/// Apple's lock on the Apple ID (-20209) in a refused texted-code request: it ends the sign-in like the other steps.
+fn locked_in(status: u16, text: &str) -> Option<Error> {
+    if (200..300).contains(&status) {
+        return None;
+    }
+    let answer: CodeAnswer = serde_json::from_str(text).ok()?;
+    let error = answer.service_errors.into_iter().next()?;
+    (error.code == crate::ACCOUNT_LOCKED.to_string()).then(|| Error::AuthSrpWithMessage(crate::ACCOUNT_LOCKED, error.message))
+}
+
 fn sms_answer(status: u16, text: &str, body: VerifyBody) -> SmsSent {
     if (200..300).contains(&status) {
         return SmsSent::Yes(body);
@@ -150,7 +160,11 @@ impl Account {
         let res =
             self.client.put("https://gsa.apple.com/auth/verify/phone").headers(headers).json(&body).send().await?;
         let status = res.status().as_u16();
-        Ok(sms_answer(status, &res.text().await.unwrap_or_default(), body))
+        let text = res.text().await.unwrap_or_default();
+        if let Some(lock) = locked_in(status, &text) {
+            return Err(lock);
+        }
+        Ok(sms_answer(status, &text, body))
     }
 
     /// The account's trusted phone numbers (Apple answers 201 here as a matter of course).
@@ -179,10 +193,7 @@ impl Account {
         if !(200..300).contains(&status) && !reply.contains_key("Status") && !reply.contains_key("ec") {
             return Err(Error::TwoFactor(Said::NotAccepted(status)));
         }
-        check_error(&reply).map_err(|e| match e {
-            Error::AuthSrpWithMessage(_, message) => Error::TwoFactor(Said::Apple(message)),
-            e => e,
-        })?;
+        check_error(&reply).map_err(code_refused)?;
         Ok(LoginState::NeedsLogin)
     }
 
@@ -198,7 +209,11 @@ impl Account {
             return Err(e);
         }
         if !(200..300).contains(&status) {
-            let answer: CodeAnswer = serde_json::from_str(&res.text().await.unwrap_or_default()).unwrap_or_default();
+            let text = res.text().await.unwrap_or_default();
+            if let Some(lock) = locked_in(status, &text) {
+                return Err(lock);
+            }
+            let answer: CodeAnswer = serde_json::from_str(&text).unwrap_or_default();
             let said = answer.service_errors.first().map_or(Said::NotAccepted(status), ServiceError::said);
             return Err(Error::TwoFactor(said));
         }
@@ -227,9 +242,31 @@ impl Account {
     }
 }
 
+/// A code Apple refused, in its own words, so another can be typed; a locked Apple ID ends the sign-in instead.
+fn code_refused(e: Error) -> Error {
+    match e {
+        Error::AuthSrpWithMessage(ec, message) if ec != crate::ACCOUNT_LOCKED => Error::TwoFactor(Said::Apple(message)),
+        e => e,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_lock_at_the_code_step_is_not_a_refused_code() {
+        let wrong = code_refused(Error::AuthSrpWithMessage(-21669, "Incorrect verification code.".into()));
+        assert!(matches!(wrong, Error::TwoFactor(Said::Apple(_))));
+        let locked = code_refused(Error::AuthSrpWithMessage(-20209, "This Apple Account has been locked.".into()));
+        assert!(locked.account_locked());
+        // The same lock answered to a texted-code request ends the sign-in too
+        let answer = r#"{"serviceErrors":[{"code":"-20209","title":"","message":"This Apple Account has been locked."}]}"#;
+        assert!(locked_in(423, answer).is_some_and(|e| e.account_locked()));
+        assert!(locked_in(200, answer).is_none());
+        assert!(locked_in(400, &answer.replace("-20209", "-21669")).is_none());
+        assert!(locked_in(400, "<html>").is_none());
+    }
 
     fn body(id: u32) -> VerifyBody {
         VerifyBody::sms(id)

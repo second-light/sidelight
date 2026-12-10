@@ -48,6 +48,8 @@ pub struct ProgressScreen {
     pub icon: Option<image::Handle>,
     pub device: Option<Device>,
     pub failure: Option<PlainError>,
+    /// Signed here with an Apple ID: only then can a refused signature be Apple's block on that Apple ID.
+    pub apple_id_signed: bool,
     names: HashMap<String, String>,
 }
 
@@ -58,9 +60,11 @@ impl ProgressScreen {
         app: String,
         icon: Option<image::Handle>,
         device: Option<Device>,
+        apple_id_signed: bool,
     ) -> Self {
         Self {
             installing: true,
+            apple_id_signed,
             steps: Some(steps),
             app,
             icon,
@@ -108,7 +112,10 @@ impl ProgressScreen {
 
     /// The failed state; when the words name apps, asks the device what it calls them.
     fn fail(&mut self, raw: &str) -> Task<Message> {
-        let failure = plain_error(raw);
+        let mut failure = plain_error(raw);
+        if !self.apple_id_signed && sidelight_utils::signing_blocked(raw) {
+            failure.body = raw.to_string(); // the app's own signature, not an Apple ID's
+        }
         self.progress = -1;
         self.end();
         let ask = self.device.clone().filter(|_| !failure.apps.is_empty());

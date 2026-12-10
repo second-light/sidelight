@@ -59,6 +59,17 @@ In 2.7.3 a refused profile ended the refresh. idevice's `MisagentClient::install
 
 `Device::install_profile()` (`crates/sidelight_utils/src/device.rs`) now sends misagent's `Install` message itself and reads the signed status, so a refusal reads "the device refused the new profile (misagent <code>, 0x<code>)". `update_provisioning_profiles()` returns that reason instead of failing, and `refresh_app()` then signs the kept copy again and sends the changed files. If that fails too, both reasons are shown. Errors from Apple's servers or the network while fetching profiles don't fall back: they fail the refresh and are retried later.
 
+### Apple's block on an Apple ID's signing
+
+When an install or refresh fails with iOS's `0xe8008024` ("The provisioning profile is banned") or `0xe8008018` ("The identity used to sign the executable is no longer valid"), Apple has stopped that Apple ID's team signing apps devices accept ([troubleshooting.md](troubleshooting.md), "Apple has stopped this Apple ID from signing apps"). `sidelight_utils::signing_blocked()` recognises both, as codes (hex, signed or unsigned) or words. Then:
+
+- `refresh_app()` notes the Apple ID in `accounts.json`'s `signing_blocked` (`note_signing()`), and the pass leaves every app of that Apple ID alone from then on: no retries, no running-out notices, and they no longer keep the computer awake. One notice says Auto Refresh has stopped and why; Settings shows "Auto Refresh stopped" under the Apple ID, and the tray menu beside each of its apps.
+- A refused profile with these codes isn't followed by signing the app again, and an install that sends only what changed doesn't fall back to sending the whole app: either would be refused the same way.
+- An install from the window to an iPhone or iPad, with that Apple ID, that goes through takes it off the list, and Auto Refresh starts again (an install to this Mac, an export or an app installed as it came doesn't count). One that fails the same way puts it on the list. Refresh Now in the tray still tries when asked.
+- An install with another Apple ID to a phone kept under a blocked one moves that phone to the new Apple ID (`keep_for_auto_refresh()` in `install.rs`), so all its apps are renewed with it from then on.
+- Only an app Sidelight signed with an Apple ID gets these words: an app installed as it came, whose own signature iOS refuses with `0xe8008018`, shows iOS's words as they are (the progress screen's `apple_id_signed`; in sidelight-cli, only `sign --apple-id`).
+- Settings changed from the window are read from the file again first (`as_saved()`), so an older copy never undoes a stop Auto Refresh has just saved.
+
 ### Never a different version
 
 Before signing an app again over a copy on the phone, `refresh_app()` compares the version on the phone (`Device::installed_version()`: `CFBundleVersion` and `CFBundleShortVersionString`, from installation_proxy) with the kept copy's (`sidelight_utils::app_version()`). If they differ, for example because a newer version was installed by hand since, nothing is installed and the refresh fails with "the device has 1.0 (build 7), but the copy kept for refreshing is 0.9 (build 7). Install it again with Auto Refresh ticked". Installing the new version with Auto Refresh ticked replaces the kept copy.
@@ -104,6 +115,7 @@ In 2.7.3 the entry named whichever copy of Impactor ticked the box. Moved, repla
 Sidelight's data folder is `Sidelight` in `~/.config` on macOS and Linux (or in `$XDG_CONFIG_HOME` when it is set) and in `%APPDATA%` on Windows.
 
 - `accounts.json`: under `refreshes`, one `RefreshDevice` per phone (UDID, name, Apple ID, `is_mac`, its apps and, for refresh from anywhere, `remote`), each app a `RefreshApp` (`path`, `name`, `bundle_id`, `scheduled_refresh`, `resign_owed`). The new fields are optional, so files written by 2.7.3 load, and 2.7.3 can still read files written by this version.
+- `accounts.json`'s `signing_blocked`: the Apple IDs Auto Refresh leaves alone after Apple's block, written only when there is one; removing the Apple ID removes it too.
 - `refresh_store/<name>-<uuid>.app`: the kept signed copy of each app. Installing the same app again with Auto Refresh replaces its entry and removes the old copy, only after the new list is saved and only inside `refresh_store`.
 - `updates/<udid>/<bundle id>.txt`: what the last install sent, so the next re-sign sends only what changed.
 
@@ -123,10 +135,11 @@ A finished refresh reads `accounts.json` again and changes only its own app's sc
 
 `cargo test -p sidelight -p sidelight_store -p sidelight_utils` runs, among others:
 
-- `refresh.rs`: `new_profiles_only_when_the_installed_copy_has_todays_certificate` (`renewal()`), `an_app_waiting_for_home_is_not_tried_through_tailscale` (`route()`), `reminders_are_made_only_with_the_switch_on`, `kept_awake_only_for_an_app_that_can_still_be_renewed_from_here`.
+- `refresh.rs`: `new_profiles_only_when_the_installed_copy_has_todays_certificate` (`renewal()`), `an_app_waiting_for_home_is_not_tried_through_tailscale` (`route()`), `reminders_are_made_only_with_the_switch_on`, `kept_awake_only_for_an_app_that_can_still_be_renewed_from_here`, `apples_block_stops_auto_refresh_until_an_install_goes_through` (`note_signing()`).
 - `startup.rs`: `entry_paths_survive_quoting` (paths with spaces, quotes, backticks and dollar signs, for Windows and Linux, and an entry written without quotes), `desktop_entry_escapes`.
-- `sidelight_store/src/store.rs`: `old_file_loads` (a 2.7.3 file), `older_reader_reads_new_file` (2.7.3's types reading a new file), `new_file_round_trips`, `a_new_certificate_marks_every_app_of_its_account`.
+- `sidelight_store/src/store.rs`: `old_file_loads` (a 2.7.3 file), `older_reader_reads_new_file` (2.7.3's types reading a new file), `new_file_round_trips`, `a_new_certificate_marks_every_app_of_its_account`, `a_blocked_apple_id_is_kept_until_cleared_and_forgotten_with_its_account`.
 - `sidelight_utils/src/update.rs`: `only_what_changed_counts_towards_the_limit`.
+- `sidelight_utils/src/blocked.rs`: `both_refusals_are_recognised_however_they_are_written`, `other_refusals_are_not`.
 
 ### On a real device
 
@@ -147,7 +160,8 @@ In a build made with `SIDELIGHT_TEST_SWITCHES` set at compile time (`SIDELIGHT_T
 
 ## Code map
 
-- `apps/sidelight/src/refresh.rs`: the checker (`Refresher`), `refresh_app()`, `renewal()`, `route()`, retries, notices, `runs_out()`, `time_left()`.
+- `apps/sidelight/src/refresh.rs`: the checker (`Refresher`), `refresh_app()`, `renewal()`, `route()`, retries, notices, `runs_out()`, `time_left()`, `note_signing()` (Apple's block).
+- `crates/sidelight_utils/src/blocked.rs`: `signing_blocked()`, iOS's words for Apple's block.
 - `apps/sidelight/src/tray.rs`: the Auto-Refresh Apps menu.
 - `apps/sidelight/src/startup.rs`: Launch on Startup.
 - `apps/sidelight/src/screen/mod.rs`: the checker's list of phones (`DeviceConnected`, `DeviceDisconnected`), Refresh Now, Forget App.

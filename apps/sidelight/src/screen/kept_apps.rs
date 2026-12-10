@@ -8,7 +8,7 @@ use sidelight_utils::Device;
 
 use super::{CONNECTED, Message, Sidelight, saved_settings};
 use crate::background::{Threads, run};
-use crate::refresh::{ConnectedDevices, Refresher, app_name};
+use crate::refresh::{ConnectedDevices, Refresher, app_name, signing_blocked_notice};
 use crate::tray::Tray;
 
 /// How long Refresh Now waits for the device to come in reach.
@@ -58,13 +58,17 @@ impl Sidelight {
                     .await;
                 if let Err(e) = refreshed {
                     log::error!("Refresh Now: {:?} on {udid} failed: {e}", kept.path);
-                    let (name, phone) = (app_name(kept), &phone.name);
-                    let text = t!(
-                        "notice_refresh_failed",
-                        app = name,
-                        phone = phone,
-                        error = e
-                    );
+                    let (name, phone_name) = (app_name(kept), &phone.name);
+                    let text = match sidelight_utils::signing_blocked(&e) {
+                        true => signing_blocked_notice(&phone.account),
+                        false => t!(
+                            "notice_refresh_failed",
+                            app = name,
+                            phone = phone_name,
+                            error = e
+                        )
+                        .to_string(),
+                    };
                     crate::remote::notice(&text);
                 }
             });
@@ -74,7 +78,7 @@ impl Sidelight {
 
     /// No longer refreshes the app at folder `app` on device `udid`: its kept copy and any reminder go.
     pub(super) fn forget(&mut self, udid: &str, app: &str) -> Task<Message> {
-        let Some(store) = &mut self.store else {
+        let Some(store) = super::as_saved(&mut self.store) else {
             return Task::done(Message::UpdateTray);
         };
         let Some(mut phone) = store.get_refresh_device(udid).cloned() else {

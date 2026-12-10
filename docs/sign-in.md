@@ -105,6 +105,7 @@ phone numbers, and `error`, the reason the code is asked for again. The app show
 | What happens | What Sidelight does |
 |---|---|
 | Apple refuses a code, the code is mistyped or late, or the connection drops | asks again with Apple's reason, up to eight times; the ninth refusal ends the sign-in |
+| Apple answers -20209 (the Apple ID is locked) | ends at once, without asking again or trying another route: "Apple has locked this Apple ID after too many sign-in attempts. ..." (`Error::account_locked`, `code_refused` in `two_factor_auth.rs`); the same at the password step |
 | Apple can't push the code to the account's devices | shows the code box with "Use Send via SMS instead." if Apple lists phone numbers; ends the sign-in if it lists none |
 | A code check answers HTTP 401 or 403 | ends: "The sign-in has expired. Sign in again for a new code." (`Error::SignInExpired`) |
 | Apple accepts a code but asks for a new one | asks again: "Apple accepted the code but asked for a new one. Type the next code it sends." |

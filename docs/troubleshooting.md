@@ -4,6 +4,15 @@ Problems that can come up with this version of Sidelight, grouped by area. Each 
 (the exact message where there is one), the cause, what to do, and whether this version already deals with it. The
 feature documents linked from each entry explain the fixes in depth.
 
+## Apple ID and Apple's limits
+Sidelight signs apps with your Apple ID, the same way Xcode does. Apple decides what that Apple ID may do. In 2026
+Apple has stopped some free Apple IDs from signing apps ("The provisioning profile is banned"), with every sideloading
+tool and with Xcode itself, without explaining why. Sidelight keeps its requests to Apple to a minimum, but it can't
+prevent this, and nobody outside Apple can undo it. If you'd rather not risk your main Apple ID, use a separate Apple
+ID just for sideloading. Too many failed sign-ins in a short time make Apple lock an account; if that happens, stop
+trying and unlock it at iforgot.apple.com. The two messages are below: "Apple has locked this Apple ID" (signing in)
+and "Apple has stopped this Apple ID from signing apps" (installing).
+
 ## Getting more detail
 - Sidelight writes its log to standard error, at the level set by `RUST_LOG`. Quit Sidelight from the menu bar or tray
   first (only one copy runs at a time), then start it from a terminal:
@@ -165,9 +174,13 @@ These all came from the sign-in in 2.7.3 and are fixed here ([sign-in.md](sign-i
   Apple's side, or every anisette server down at once.
 - What to do: try again later, and check for a newer Sidelight ([apple-changes.md](apple-changes.md)).
 
-### "Authentication SRP error -20209 ... This Apple Account has been locked for security reasons"
+### "Apple has locked this Apple ID after too many sign-in attempts." (Apple's -20209)
 - Cause: Apple locks an account after too many sign-in attempts in a short time (for example, a dozen within an hour).
-- What to do: stop trying. Unlock the account through Apple at iforgot.apple.com, then sign in once.
+  The lock covers the whole Apple ID (iCloud and purchases too) until it is unlocked. Sidelight ends the sign-in at
+  Apple's answer, without trying another route; sidelight-cli shows the same words above Apple's own ("This Apple
+  Account has been locked for security reasons").
+- What to do: stop trying for now. Unlock the account through Apple at iforgot.apple.com (it needs a trusted phone or
+  number), then sign in once.
 
 ## Installing
 
@@ -185,6 +198,21 @@ These all came from the sign-in in 2.7.3 and are fixed here ([sign-in.md](sign-i
 - This version: after a new certificate, Auto Refresh signs every app of that Apple ID again in full, rather than
   sending only new profiles to apps still signed with the old certificate (which reported "Successfully refreshed"
   while the app still wouldn't open) ([auto-refresh.md](auto-refresh.md)). Refreshes wait while the question is open.
+
+### "Apple has stopped this Apple ID from signing apps for this device." (0xe8008024 or 0xe8008018)
+- What iOS says: "The provisioning profile is banned" (`0xe8008024`) or "The identity used to sign the executable is
+  no longer valid" (`0xe8008018`), when installing or refreshing. Apps already on the device may also say they are no
+  longer available.
+- Cause: Apple has stopped the Apple ID's team signing apps that devices accept. It follows the Apple ID, not the app,
+  the certificate, the computer or the sideloading tool: it has hit Xcode too. Apple hasn't said why, and no way to
+  lift it is known. Reports so far are all of free Apple IDs. The Apple ID itself still works for everything else.
+- What Sidelight does: says so in place of the code, and stops Auto Refresh for every app of that Apple ID (Settings
+  shows "Auto Refresh stopped" under it, and the tray menu beside each app), so Apple isn't asked again every few
+  hours for profiles the device will refuse. An install from the window with that Apple ID that goes through starts
+  Auto Refresh again; an install with a different Apple ID moves that phone's apps to the new one. "Refresh Now" in the tray menu still tries when asked. An install that sends only what changed
+  doesn't fall back to sending the whole app after this refusal.
+- What to do: to keep sideloading, sign in with a different Apple ID and install again. Revoking certificates, making
+  a new one or a new App ID doesn't help.
 
 ### Limits of a free Apple ID
 Apple doesn't publish these numbers; they are what sideloading tools consistently report:

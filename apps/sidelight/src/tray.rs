@@ -89,7 +89,11 @@ fn menu(store: &AccountStore) -> (Menu, HashMap<MenuId, TrayAction>) {
                     udid: udid.clone(),
                     app_path,
                 };
-                let entry = Submenu::new(app_line(udid, app), true);
+                let mut line = app_line(udid, app);
+                if store.signing_blocked(&phone.account) {
+                    line = format!("{line} · {}", t!("tray_signing_blocked"));
+                }
+                let entry = Submenu::new(line, true);
                 let _ = entry.append_items(&[
                     &item(t!("tray_refresh_now").into(), refresh),
                     &item(t!("tray_forget").into(), forget),

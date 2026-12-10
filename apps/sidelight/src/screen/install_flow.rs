@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, mpsc};
 
 use iced::Task;
 use rust_i18n::t;
-use sidelight_utils::SignerMode;
+use sidelight_utils::{SignerInstallMode, SignerMode};
 
 use super::{Message, Screen, Sidelight, package, progress};
 use crate::background::{Threads, run};
@@ -44,6 +44,11 @@ impl Sidelight {
             progress::Message::Back => Task::done(Message::Back),
             // The app may now be kept for Auto Refresh.
             progress::Message::Finished => Task::done(Message::UpdateTray),
+            // A failure may have stopped Auto Refresh for the Apple ID (Settings and the tray say so).
+            message @ progress::Message::Step(_, -1) => Task::batch([
+                page.update(message).map(Message::Progress),
+                Task::done(Message::UpdateTray),
+            ]),
             message => page.update(message).map(Message::Progress),
         };
         if self.main_window.is_none() && self.let_go_of_package() {
@@ -73,7 +78,9 @@ impl Sidelight {
 
         let (steps, step_by_step) = mpsc::channel();
         let shown = Arc::new(Mutex::new(step_by_step));
-        let progress = progress::ProgressScreen::started(shown, name, icon, device.clone());
+        let apple_id_signed = options.mode == SignerMode::Pem && account.is_some();
+        let progress =
+            progress::ProgressScreen::started(shown, name, icon, device.clone(), apple_id_signed);
         if let Screen::Install(page) =
             std::mem::replace(&mut self.screen, Screen::Progress(progress))
         {
@@ -90,7 +97,20 @@ impl Sidelight {
                 store.as_mut(),
                 &steps,
             );
-            let last = match installed.await {
+            let installed = installed.await;
+            // Apple's block on the Apple ID's signing stops Auto Refresh for it; an install that goes through starts it.
+            let to_device = options.install_mode == SignerInstallMode::Install
+                && device.as_ref().is_some_and(|d| !d.is_mac);
+            if let Some(account) = account.filter(|_| to_device && options.mode == SignerMode::Pem)
+            {
+                let saved = crate::defaults::get_data_path().join("accounts.json");
+                crate::refresh::note_signing(
+                    &saved,
+                    account.email(),
+                    installed.as_ref().map(|_| ()),
+                );
+            }
+            let last = match installed {
                 Ok(()) => (t!("progress_complete").to_string(), 100),
                 Err(e) => (format!("Error: {e}"), -1),
             };

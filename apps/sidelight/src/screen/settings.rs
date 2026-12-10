@@ -303,18 +303,23 @@ impl SettingsScreen {
                 body = body.push(line(look));
             }
             let on = chosen == Some(email);
-            let pick = button(
-                row![
-                    radio(look, on),
-                    words(email.as_str(), appearance::TEXT, look.text)
-                ]
-                .spacing(10)
-                .align_y(Center),
-            )
-            .width(Fill)
-            .padding(0)
-            .style(move |_, status| style::bare(look, status))
-            .on_press(Message::SelectAccount(index));
+            // Why Auto Refresh leaves this Apple ID's apps alone, under its email.
+            let blocked = store.signing_blocked(email);
+            let why = blocked.then(|| {
+                words(
+                    t!("settings_signing_blocked"),
+                    appearance::TEXT_HELP,
+                    look.amber_text,
+                )
+            });
+            let name = column![words(email.as_str(), appearance::TEXT, look.text)]
+                .push(why)
+                .spacing(2);
+            let pick = button(row![radio(look, on), name].spacing(10).align_y(Center))
+                .width(Fill)
+                .padding(0)
+                .style(move |_, status| style::bare(look, status))
+                .on_press(Message::SelectAccount(index));
             let mut row = row![pick].spacing(10).align_y(Center);
             if on && let Some(teams) = self.teams.get(email.as_str()).filter(|t| t.len() > 1) {
                 row = row.push(self.team_picker(look, email, account.team_id(), teams));
@@ -329,7 +334,8 @@ impl SettingsScreen {
                 MENU_GAP_NEAR,
                 Message::Menu(None),
             ));
-            body = body.push(container(row).padding([0, 12]).center_y(42));
+            let row = container(row).padding([if blocked { 8 } else { 0 }, 12]);
+            body = body.push(if blocked { row } else { row.center_y(42) });
         }
         let add = small(
             look,

@@ -41,12 +41,33 @@ enum Command {
 }
 
 pub async fn run(cli: Cli) -> Result<()> {
-    match cli.command {
+    // Only an app signed here with an Apple ID can meet Apple's block on that Apple ID.
+    let apple_id_signed = matches!(&cli.command, Command::Sign(args) if args.apple_id);
+    let ran = match cli.command {
         Command::Sign(args) => sign::execute(args).await,
         Command::MachO(args) => macho::execute(args).await,
         Command::Account(args) => account::execute(args).await,
         Command::Device(args) => device::execute(args).await,
         Command::Check(args) => check::execute(args).await,
+    };
+    ran.map_err(|e| plain(e, apple_id_signed))
+}
+
+/// Apple's block on an Apple ID's signing, and its lock on an Apple ID, said plainly above Apple's own words.
+fn plain(e: anyhow::Error, apple_id_signed: bool) -> anyhow::Error {
+    let words = format!("{e:#}");
+    if apple_id_signed && sidelight_utils::signing_blocked(&words) {
+        e.context(
+            "Apple has stopped this Apple ID from signing apps for this device. This isn't caused by the app or by \
+             Sidelight, and making a new certificate won't help. To keep sideloading, sign in with a different Apple ID.",
+        )
+    } else if words.contains(&format!("error {}:", sidelight_core::ACCOUNT_LOCKED)) {
+        e.context(
+            "Apple has locked this Apple ID after too many sign-in attempts. Stop trying for now, unlock it at \
+             iforgot.apple.com, then sign in once.",
+        )
+    } else {
+        e
     }
 }
 
@@ -103,5 +124,19 @@ mod tests {
     #[test]
     fn every_command_is_well_formed() {
         super::Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn apples_block_and_lock_are_said_plainly() {
+        let refused = || anyhow::anyhow!("Failed to install app: 0xe8008024 (The provisioning profile is banned.)");
+        let blocked = super::plain(refused(), true);
+        assert!(blocked.to_string().starts_with("Apple has stopped this Apple ID"));
+        assert!(format!("{blocked:#}").contains("0xe8008024"), "Apple's own words are kept");
+        // An app installed as it came (its own signature) isn't about an Apple ID
+        assert!(super::plain(refused(), false).to_string().starts_with("Failed to install app"));
+        let locked = super::plain(sidelight_core::Error::AuthSrpWithMessage(-20209, "Locked.".into()).into(), false);
+        assert!(locked.to_string().contains("iforgot.apple.com"));
+        let other = super::plain(anyhow::anyhow!("Developer API error 1100"), true);
+        assert_eq!(other.to_string(), "Developer API error 1100");
     }
 }

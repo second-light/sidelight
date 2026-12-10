@@ -2,7 +2,8 @@
 //! (its numbered screens) with made-up data, so it can be photographed beside it. `SIDELIGHT_PREVIEW_BOARD` = the number,
 //! `SIDELIGHT_PREVIEW_MODE` = `dark` or `light`, `SIDELIGHT_PREVIEW_LONG` = 1 for 40-character names,
 //! `_THREE` = 1 for board 13's 3-app limit, `_PHONES` = how many trusted phones board 19 has, `_TRUST` the Trust line.
-//! Also `_WIFI` (Settings' Wi-Fi row), `_MENU` (board 14's open menu), `_SAID` (boards 18 and 19's longest messages).
+//! Also `_WIFI` (Settings' Wi-Fi row), `_MENU` (board 14's open menu), `_SAID` (18 and 19's longest messages, or
+//! `locked`), `_BLOCKED` (13 failed by Apple's block).
 use iced::Task;
 use iced::theme::Mode;
 use idevice::usbmuxd::{Connection, UsbmuxdDevice};
@@ -76,6 +77,9 @@ fn long() -> bool {
 
 const EXPIRED: &str = "Error: Developer API error 1100: Your session has expired. Please log in.";
 const NOT_TRUSTED: &str = "Idevice error: unexpected response from device: missing PairRecordData in pair record response";
+const BLOCKED: &str = "Install error: Idevice error: Operation failed: Failed to verify code signature of \
+    /private/var/installd/Library/Caches/temp.Ab12/extracted/Payload/App.app : 0xe8008024 (The provisioning profile is \
+    banned.)";
 
 /// Apple's own words for its limit of 3 apps from a free Apple ID (as a tester met them), with made-up apps.
 pub const THREE_APPS: &str = "This device has reached the maximum number of installed apps using a free developer \
@@ -151,6 +155,7 @@ impl Sidelight {
             screen.app = "Pixel Arcade".into();
             screen.icon = icon.clone();
             screen.device = device.clone();
+            screen.apple_id_signed = true;
             Screen::Progress(screen)
         };
         match board {
@@ -235,6 +240,8 @@ impl Sidelight {
                         THREE_APPS
                     } else if super::trust::preview().is_some() {
                         NOT_TRUSTED
+                    } else if std::env::var_os("SIDELIGHT_PREVIEW_BLOCKED").is_some() {
+                        BLOCKED
                     } else {
                         EXPIRED
                     }
@@ -299,7 +306,13 @@ impl Sidelight {
                 let login = move |m: Login| Task::done(Message::SignIn(id, m));
                 let said = std::env::var_os("SIDELIGHT_PREVIEW_SAID").is_some();
                 let fill = if board == 18 {
-                    let refused = sidelight_core::Error::SignInRefused("HTTP 503".into());
+                    let refused = match std::env::var("SIDELIGHT_PREVIEW_SAID").as_deref() {
+                        Ok("locked") => sidelight_core::Error::AuthSrpWithMessage(
+                            sidelight_core::ACCOUNT_LOCKED,
+                            "This Apple Account has been locked for security reasons.".into(),
+                        ),
+                        _ => sidelight_core::Error::SignInRefused("HTTP 503".into()),
+                    };
                     let failed = match said {
                         true => login(Login::Failed(super::plain_error::sign_in_error(&refused))),
                         false => Task::none(),

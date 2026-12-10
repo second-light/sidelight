@@ -17,7 +17,7 @@ impl Sidelight {
         match message {
             Asked::ShowLogin => self.open_login(),
             Asked::SelectAccount(place) => {
-                if let Some(store) = &mut self.store
+                if let Some(store) = super::as_saved(&mut self.store)
                     && let Some(email) = email_at(store, place)
                 {
                     let _ = store.account_select_sync(&email);
@@ -25,7 +25,7 @@ impl Sidelight {
                 page(screen.fetch_teams(self.store.as_ref()))
             }
             Asked::RemoveAccount(place) => {
-                if let Some(store) = &mut self.store
+                if let Some(store) = super::as_saved(&mut self.store)
                     && let Some(email) = email_at(store, place)
                 {
                     let _ = store.accounts_remove_sync(&email);
@@ -76,7 +76,7 @@ impl Sidelight {
                 )
             }
             Asked::SelectTeam(ref email, ref team) => {
-                if let Some(store) = &mut self.store {
+                if let Some(store) = super::as_saved(&mut self.store) {
                     match store.update_account_team_sync(email, team.clone()) {
                         Ok(()) => self.store = Some(saved_settings()),
                         Err(e) => log::error!("Team not saved: {e:?}"),
@@ -90,7 +90,7 @@ impl Sidelight {
                     .clone()
                     .or_else(|| current_locale::current_locale().ok());
                 rust_i18n::set_locale(shown.as_deref().unwrap_or("en"));
-                if let Some(store) = &mut self.store
+                if let Some(store) = super::as_saved(&mut self.store)
                     && let Err(e) = store.set_locale_sync(chosen.clone())
                 {
                     log::error!("Language not saved: {e}");

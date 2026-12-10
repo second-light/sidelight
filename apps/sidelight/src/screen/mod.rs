@@ -52,6 +52,17 @@ pub fn connected_devices() -> Option<ConnectedDevices> {
 }
 
 /// The settings file as saved, or empty settings if it can't be read.
+/// The window's settings read again from the file before it changes them: Auto Refresh may have written it since
+/// (Apple's block on an Apple ID, a new schedule), and saving an older copy would undo that.
+fn as_saved(store: &mut Option<AccountStore>) -> Option<&mut AccountStore> {
+    if let Some(store) = store
+        && let Ok(saved) = AccountStore::load_sync(&store.path())
+    {
+        *store = saved;
+    }
+    store.as_mut()
+}
+
 fn saved_settings() -> AccountStore {
     let file = defaults::get_data_path().join("accounts.json");
     AccountStore::load_sync(&Some(file)).unwrap_or_default()

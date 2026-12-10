@@ -290,6 +290,11 @@ impl LoginWindow {
             ),
         ]
         .spacing(12);
+        // Apple's limits, said once before the first sign-in step (docs/troubleshooting.md, "Apple ID and Apple's limits").
+        let limits = help(t!("login_apple_limits"), look.dim)
+            .width(Fill)
+            .align_x(Center);
+        body = body.push(limits);
         if let Some(error) = Self::error(look, &self.error) {
             body = body.push(error);
         }

@@ -176,6 +176,8 @@ pub(crate) async fn install<F: Progress<S>, S: Future<Output = ()> + Send>(
         match send_changes(link, app, &bundle_id, &files, &old, max_send, progress.clone()).await {
             Ok(()) => sent = true,
             Err(e @ Error::NeedsFullInstall(_)) => return Err(e), // the whole app is bigger still
+            // Apple's block refuses the whole app too: one refusal is enough
+            Err(e) if crate::signing_blocked(&e.to_string()) => return Err(e),
             Err(e) => log::warn!("Update not possible ({e}); installing the whole app"),
         }
     }

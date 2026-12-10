@@ -22,7 +22,7 @@ pub struct SignArgs {
     pem_files: Option<Vec<PathBuf>>,
     /// Use Apple ID credentials for signing
     #[arg(long = "apple-id")]
-    apple_id: bool,
+    pub(crate) apple_id: bool,
     /// Provisioning profile files to embed
     #[arg(long = "provision", value_name = "PROVISION")]
     provisioning_files: Option<PathBuf>,

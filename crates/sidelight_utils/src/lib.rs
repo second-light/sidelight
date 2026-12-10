@@ -1,5 +1,6 @@
 //! The signing tools: reading an app, changing and signing it, and putting it on a phone, an iPad or this Mac.
 
+mod blocked;
 mod bundle;
 mod cgbi;
 mod device;
@@ -17,6 +18,7 @@ mod tweak;
 mod update;
 mod wifi;
 
+pub use blocked::signing_blocked;
 pub use bundle::{Bundle, BundleType};
 pub use device::{Device, get_device_for_id, install_app_mac};
 pub use device_watch::{DeviceEvent, choice_after_leaving, choose_again, follow_devices, on_cable};

@@ -246,6 +246,10 @@ async fn keep_for_auto_refresh(
             is_mac: device.is_mac,
             remote: Default::default(),
         });
+    // Apple's block on the phone's Apple ID: its apps can only be renewed with the one that just installed here.
+    if phone.account != *account.email() && store.signing_blocked(&phone.account) {
+        phone.account = account.email().clone();
+    }
     let earlier = match phone
         .apps
         .iter_mut()

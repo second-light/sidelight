@@ -15,7 +15,9 @@ before, and keeps a record of it. Each later install of the same app to the same
 When an update isn't possible, Sidelight installs the whole app instead, without asking. That happens when this
 computer has no record of the app on that device, when the app has been installed again since (by another computer or
 another tool), or when the device refuses the patch. In the last two cases the log says
-`Update not possible (...); installing the whole app`.
+`Update not possible (...); installing the whole app`. The one exception is Apple's block on an Apple ID's signing
+(0xe8008024 or 0xe8008018, `signing_blocked` in `crates/sidelight_utils/src/blocked.rs`): the whole app would be refused
+just the same, so the install ends there.
 
 It has no effect in Export mode or for installs to the Mac.
 
@@ -136,7 +138,7 @@ Approaches that didn't work:
 ### Falling back
 
 If the update fails for any reason (the marks differ, an upload fails, installd refuses the delta), Sidelight logs it
-and does a full install. A sparse package that installd refused is removed from `PublicStaging`, and each update clears
+and does a full install, except on Apple's block on signing, above. A sparse package that installd refused is removed from `PublicStaging`, and each update clears
 any old one before it starts. The record is deleted before the full install, so a full install that fails leaves no
 stale record. After a successful install by either route a new record is written. If the device can't be asked for
 its marks at that point, the install still counts as done and the next update sends everything.

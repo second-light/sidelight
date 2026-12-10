@@ -97,6 +97,16 @@ pub enum Error {
     SerdeJson(#[from] serde_json::Error),
 }
 
+/// Apple's answer for an Apple ID locked after too many sign-in attempts; only iforgot.apple.com unlocks it.
+pub const ACCOUNT_LOCKED: i64 = -20209;
+
+impl Error {
+    /// Apple has locked the Apple ID: more attempts only keep it locked.
+    pub fn account_locked(&self) -> bool {
+        matches!(self, Error::AuthSrpWithMessage(ACCOUNT_LOCKED, _))
+    }
+}
+
 /// The web client for Apple's services: Apple's own root certificate added to those trusted, header names in the
 /// capitals Apple's servers expect, each connection logged, and never a wait for ever (Apple's answers take seconds).
 pub fn client() -> Result<reqwest::Client, Error> {

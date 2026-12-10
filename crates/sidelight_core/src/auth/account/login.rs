@@ -110,7 +110,7 @@ impl Account {
                         }
                     },
                     TwoFactorAction::SendSms(id) => {
-                        account.text_code(id, &mut phones, &mut notice, LoginState::Needs2FAVerification).await
+                        account.text_code(id, &mut phones, &mut notice, LoginState::Needs2FAVerification).await?
                     }
                 },
                 LoginState::NeedsSMS2FA => {
@@ -121,7 +121,7 @@ impl Account {
                     }
                     let id = phones.first().map_or(1, |p| p.id);
                     let retry = LoginState::NeedsSMS2FAVerification(VerifyBody::sms(id));
-                    account.text_code(id, &mut phones, &mut notice, retry).await
+                    account.text_code(id, &mut phones, &mut notice, retry).await?
                 }
                 LoginState::NeedsSMS2FAVerification(body) => match ask(TwoFactorMethod::Sms, &mut notice)? {
                     TwoFactorAction::SubmitCode(typed) => match account.verify_sms_2fa(typed, body.clone()).await {
@@ -136,7 +136,7 @@ impl Account {
                     },
                     TwoFactorAction::SendSms(id) => {
                         let retry = LoginState::NeedsSMS2FAVerification(body);
-                        account.text_code(id, &mut phones, &mut notice, retry).await
+                        account.text_code(id, &mut phones, &mut notice, retry).await?
                     }
                 },
                 LoginState::NeedsLogin => {
@@ -177,16 +177,16 @@ impl Account {
     }
 
     /// Asks Apple to text a code to phone `id`. If it doesn't, `retry` is asked for again with Apple's reason (and its
-    /// list of numbers, if it gave one).
+    /// list of numbers, if it gave one). Apple's lock on the Apple ID ends the sign-in.
     async fn text_code(
         &self,
         id: u32,
         phones: &mut Vec<TrustedPhoneNumber>,
         notice: &mut Option<Said>,
         retry: LoginState,
-    ) -> LoginState {
+    ) -> Result<LoginState, Error> {
         let (why, state) = match self.send_sms_2fa_to_devices(id).await {
-            Ok(SmsSent::Yes(body)) => return LoginState::NeedsSMS2FAVerification(body),
+            Ok(SmsSent::Yes(body)) => return Ok(LoginState::NeedsSMS2FAVerification(body)),
             Ok(SmsSent::UseLastCode(body, why)) => (why, LoginState::NeedsSMS2FAVerification(body)),
             Ok(SmsSent::No(why, numbers)) => {
                 if !numbers.is_empty() {
@@ -194,10 +194,11 @@ impl Account {
                 }
                 (why, retry)
             }
+            Err(e) if e.account_locked() => return Err(e),
             Err(e) => (Said::of(&e), retry),
         };
         *notice = Some(why);
-        state
+        Ok(state)
     }
 
     /// The password step, its outcome added to the result log.
