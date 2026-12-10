@@ -19,7 +19,7 @@ first looks for a copy of the app already on the device:
   that the app will keep its files but not what it kept in the keychain. Continue installs anyway; Cancel stops with
   "Installation cancelled". To keep the data, install with the Apple ID used before.
 
-plumesign (`sign --apple-id --register-and-install`) and Auto Refresh can't ask, so in that last case they log a
+sidelight-cli (`sign --apple-id --register-and-install`) and Auto Refresh can't ask, so in that last case they log a
 warning and go on.
 
 ## How it works
@@ -35,8 +35,8 @@ warning and go on.
 
 ### What 2.7.3 signs with
 
-`merge_entitlements` (`crates/plume_core/src/utils/mod.rs`, called through `MobileProvision::merge_entitlements` in
-`crates/plume_core/src/utils/provision.rs`) builds the list:
+`merge_entitlements` (`crates/sidelight_core/src/utils/mod.rs`, called through `MobileProvision::merge_entitlements` in
+`crates/sidelight_core/src/utils/provision.rs`) builds the list:
 
 - If the app's binary lists keychain groups: those groups, with their team ID swapped for the signing team's.
 - If the binary has entitlements but no groups: the profile's `TEAM.*`, with `*` replaced by the bundle ID.
@@ -48,10 +48,10 @@ signature doesn't list. They aren't deleted, only hidden: signing the app with t
 
 ### The fix
 
-1. `Device::installed_keychain` (`crates/plume_utils/src/device.rs`) asks `installation_proxy` for the installed copy's
+1. `Device::installed_keychain` (`crates/sidelight_utils/src/device.rs`) asks `installation_proxy` for the installed copy's
    `Entitlements` and reads `com.apple.developer.team-identifier` and `keychain-access-groups`. This works over the
    cable and over Wi-Fi.
-2. `Signer::keep_installed_keychain` (`crates/plume_utils/src/signer.rs`) compares that team with the signing team:
+2. `Signer::keep_installed_keychain` (`crates/sidelight_utils/src/signer.rs`) compares that team with the signing team:
    - same team, or none reported: it keeps the groups for signing;
    - another team: it returns that team, and the caller shows the dialog or logs the warning;
    - no copy installed, or no way to reach the device: nothing changes. A failed read logs
@@ -71,9 +71,9 @@ title of its own.
 
 ### Where it runs
 
-- Sidelight's window: `run_installation` in `apps/plumeimpactor/src/install.rs`, for Apple ID signing.
-- plumesign: `apps/plumesign/src/commands/sign.rs`, with `--apple-id` and a device.
-- Auto Refresh: `sign_again` in `apps/plumeimpactor/src/refresh.rs`, when a refresh signs the app again.
+- Sidelight's window: `run_installation` in `apps/sidelight/src/install.rs`, for Apple ID signing.
+- sidelight-cli: `apps/sidelight-cli/src/commands/sign.rs`, with `--apple-id` and a device.
+- Auto Refresh: `sign_again` in `apps/sidelight/src/refresh.rs`, when a refresh signs the app again.
 
 ## Limits and known issues
 
@@ -91,7 +91,7 @@ title of its own.
 ## How it was tested
 
 A small test app reads a keychain item with a fixed label at launch, makes one if there is none, and writes the result
-to a file in its Documents folder. Each copy was signed with plumesign to a file and installed with Apple's `devicectl`
+to a file in its Documents folder. Each copy was signed with sidelight-cli to a file and installed with Apple's `devicectl`
 on an iPad Air (iOS 27.2.1). `TEAM` stands for the signing team's ID; A and B are the two items.
 
 | Step | Signed by | Groups in the signature | Result |
@@ -108,10 +108,10 @@ groups were read back from `installation_proxy` both on the cable and over Wi-Fi
 
 ## Code map
 
-- `crates/plume_utils/src/device.rs`: `Device::installed_keychain`.
-- `crates/plume_utils/src/signer.rs`: `Signer::keep_installed_keychain`, its use in `sign_single_bundle`.
-- `crates/plume_core/src/utils/provision.rs`: `MobileProvision::keep_keychain_groups`.
-- `crates/plume_core/src/utils/mod.rs`: `merge_entitlements` (unchanged from 2.7.3).
-- `apps/plumeimpactor/src/install.rs`: the check and the dialog in `run_installation`.
-- `apps/plumeimpactor/src/certificate_reset.rs`: the confirmation window, now with a title per question.
-- `apps/plumesign/src/commands/sign.rs`, `apps/plumeimpactor/src/refresh.rs`: the warning-only callers.
+- `crates/sidelight_utils/src/device.rs`: `Device::installed_keychain`.
+- `crates/sidelight_utils/src/signer.rs`: `Signer::keep_installed_keychain`, its use in `sign_single_bundle`.
+- `crates/sidelight_core/src/utils/provision.rs`: `MobileProvision::keep_keychain_groups`.
+- `crates/sidelight_core/src/utils/mod.rs`: `merge_entitlements` (unchanged from 2.7.3).
+- `apps/sidelight/src/install.rs`: the check and the dialog in `run_installation`.
+- `apps/sidelight/src/certificate_reset.rs`: the confirmation window, now with a title per question.
+- `apps/sidelight-cli/src/commands/sign.rs`, `apps/sidelight/src/refresh.rs`: the warning-only callers.

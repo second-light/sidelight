@@ -13,7 +13,7 @@ The first release of Sidelight, built on Impactor 2.7.3.
   After that, only the files that changed are sent, so a large app's transfer and install take seconds instead of
   minutes (unpacking and signing take as long as before). If the copy on the device doesn't match (installed another
   way, or from another computer), the whole app is sent instead, automatically. Nothing needs switching on. In
-  plumesign: `--update`. ([fast-update.md](docs/fast-update.md))
+  sidelight-cli: `--update`. ([fast-update.md](docs/fast-update.md))
 - **Refresh from anywhere.** Auto Refresh can now renew apps on a phone that is away from home, over the internet,
   through Apple's RemotePairing tunnel carried by Tailscale. The phone needs the free Tailscale app and any Wi-Fi
   connection. Set it up once in Settings: switch on, scan the QR code, tap Trust on the phone.
@@ -28,19 +28,21 @@ The first release of Sidelight, built on Impactor 2.7.3.
 - **The computer stays awake** while an app is due for renewal and refresh from anywhere is on, on mains power.
 - **Sign-in routes.** Sidelight keeps a list of anisette servers and Mac identities. When Apple refuses one route, the
   sign-in moves on to the next and remembers the one that worked. ([apple-changes.md](docs/apple-changes.md))
-- **plumesign `check` commands** for spotting changes on Apple's side early: the first sign-in step route by route,
+- **sidelight-cli `check` commands** for spotting changes on Apple's side early: the first sign-in step route by route,
   the routes in a data folder, and a test profile on a device. ([apple-changes.md](docs/apple-changes.md))
 - Everything Sidelight says is translated into all 15 of its languages: its screens and Settings, Auto Refresh's
   notifications and tray menu, the sign-in's messages, and its own error messages. Technical details after an error
   (from Apple, the device, or the code underneath) stay as they came, so they can be looked up and reported; log lines
-  and plumesign stay in English.
+  and sidelight-cli stay in English.
 
 ### Changed
 - **A new name, Sidelight, starting again at version 1.0.0,** with its own app ID (`io.github.second-light.Sidelight`)
   and data folder (`Sidelight`). On its first launch Sidelight moves Impactor's data folder (`PlumeImpactor`: sign-ins,
   apps kept for refreshing, paired phones, the Tailscale node) to its own, and takes over Impactor's Launch on Startup
   entry and, on macOS, its Reminders list, so nothing has to be set up again. Quit Impactor first: while it runs,
-  Sidelight says so and closes. Impactor itself then starts afresh, with nothing set up.
+  Sidelight says so and closes. Impactor itself then starts afresh, with nothing set up. The programs are now
+  `sidelight` (was `plumeimpactor`: the Linux install and the bare Mac download) and `sidelight-cli` (was
+  `plumesign`); a Launch on Startup entry that still names the old program is pointed at the new one when it starts.
 - **A new look and its own icon.** Sidelight is dark blue when the computer is in dark mode and light in light mode,
   set in the Inter typeface. Its icon replaces Impactor's on every system, in the menu bar and in the tray. The
   install screen shows the app's icon and name, Auto Refresh and the Apple ID that signs it, with every other option
@@ -98,7 +100,7 @@ The first release of Sidelight, built on Impactor 2.7.3.
 - **Two C runtimes on Windows.** One part of the anisette code named Windows' newer C runtime, so each program took
   some memory functions from it and the rest from the older runtime everything else is built for. Memory handed back
   to the wrong runtime corrupts the heap and can crash the program. Everything now uses the one runtime.
-- **plumesign:**
+- **sidelight-cli:**
   - `sign --register-and-install` with `--pem` or ad hoc now honours `--update` and `--mac`; with `--mac` it used
     to fail after signing ("Device is not connected via USB").
   - `account certificates --type` and `account devices --platform` filter the list; they were accepted and ignored.

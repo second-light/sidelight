@@ -26,11 +26,11 @@ giving how many files and bytes were sent out of the app's total
 ### Command line
 
 ```sh
-plumesign sign --package App.ipa --apple-id --register-and-install --update
+sidelight-cli sign --package App.ipa --apple-id --register-and-install --update
 ```
 
-`--update` needs `--register-and-install`, and works with `--apple-id`, `--pem` and ad hoc signing alike. plumesign and
-the app keep their records in the same data folder, so either can update an app the other installed. plumesign logs at
+`--update` needs `--register-and-install`, and works with `--apple-id`, `--pem` and ad hoc signing alike. sidelight-cli and
+the app keep their records in the same data folder, so either can update an app the other installed. sidelight-cli logs at
 debug level by default, which includes each update's commands file.
 
 `--udid` takes usbmuxd's number for the device, not its UDID (unchanged from 2.7.3). Leave it out to choose the device
@@ -38,8 +38,8 @@ from a list.
 
 ## How it works
 
-The code is in `crates/plume_utils/src/update.rs`, reached through `Device::install_app_update` in
-`crates/plume_utils/src/device.rs`.
+The code is in `crates/sidelight_utils/src/update.rs`, reached through `Device::install_app_update` in
+`crates/sidelight_utils/src/device.rs`.
 
 ### The record
 
@@ -154,7 +154,7 @@ Each refresh that re-signs the app reinstalls it through the same path, so while
 still matches it sends only the files the new signature changed.
 
 A refresh through Tailscale also passes a size limit (`max_send`, from `send_limit` in
-`apps/plumeimpactor/src/remote/reach.rs`): 100 MB through Tailscale's relays, 1 GB over a direct connection. Only what
+`apps/sidelight/src/remote/reach.rs`): 100 MB through Tailscale's relays, 1 GB over a direct connection. Only what
 would actually be sent counts: the changed files and `Info.plist`, or the whole app when there is no usable record
 (`changes_size`). Above the limit nothing is sent (`NeedsFullInstall`) and the refresh waits for the cable or the same
 Wi-Fi. See [auto-refresh.md](auto-refresh.md) and [refresh-from-anywhere.md](refresh-from-anywhere.md).
@@ -179,7 +179,7 @@ Wi-Fi. See [auto-refresh.md](auto-refresh.md) and [refresh-from-anywhere.md](ref
   reinstalled the app, and after a damaged record.
 - Through Sidelight's window, with a small test app of 9 files: the first install sent all 9, the second only the 4
   that re-signing changes.
-- With updates always on (8 December 2026), a 6-file test app (`plumesign --update`) on an iPhone, on macOS and on
+- With updates always on (8 December 2026), a 6-file test app (`sidelight-cli --update`) on an iPhone, on macOS and on
   Windows: not on the phone, a full install by the fall-back; then a new build over it sent 5 of 6 files (107 KB of
   1.16 MB). The app opened both times and kept its data.
 - A 7.1 GB game (813 files, unpacked size) on the same iPad Air over the cable, with one file added between the two
@@ -196,10 +196,10 @@ an app that was already signed.
 
 ## Code map
 
-- `crates/plume_utils/src/update.rs`: the record, the scan, the commands file, the sparse package, the streamed full
+- `crates/sidelight_utils/src/update.rs`: the record, the scan, the commands file, the sparse package, the streamed full
   install, the unit test.
-- `crates/plume_utils/src/device.rs`: `Device::install_app_update`.
-- `apps/plumeimpactor/src/install.rs`: `run_installation` installs every app through the update path.
-- `apps/plumeimpactor/src/defaults.rs`: `get_update_records_path`.
-- `apps/plumeimpactor/src/refresh.rs`: refreshes that re-sign and reinstall.
-- `apps/plumesign/src/commands/sign.rs`: `--update`.
+- `crates/sidelight_utils/src/device.rs`: `Device::install_app_update`.
+- `apps/sidelight/src/install.rs`: `run_installation` installs every app through the update path.
+- `apps/sidelight/src/defaults.rs`: `get_update_records_path`.
+- `apps/sidelight/src/refresh.rs`: refreshes that re-sign and reinstall.
+- `apps/sidelight-cli/src/commands/sign.rs`: `--update`.

@@ -65,9 +65,9 @@ installed, and only on a 64-bit Intel or AMD PC (see "When Set up is offered" be
 ### Apple's device service
 On Windows the service listens on `127.0.0.1:27015`; on macOS and Linux it is the Unix socket `/var/run/usbmuxd`.
 Setting `USBMUXD_SOCKET_ADDRESS` points Sidelight somewhere else (an `address:port`, or on macOS and Linux a socket
-path), which tools that stand in for Apple's service, such as netmuxd, rely on. Every connection Sidelight and plumesign
+path), which tools that stand in for Apple's service, such as netmuxd, rely on. Every connection Sidelight and sidelight-cli
 make to the service now reads it; in 2.7.3 several used the default address regardless: the device listener,
-the phone's name, Trust Device (now the Trust watch), Install Pairing, `get_device_for_id` and plumesign's `device` command.
+the phone's name, Trust Device (now the Trust watch), Install Pairing, `get_device_for_id` and sidelight-cli's `device` command.
 
 On Windows the service comes in two forms:
 - Apple Mobile Device Support, which iTunes from Apple's website installs: a Windows service named "Apple Mobile
@@ -95,11 +95,11 @@ consequences:
 - a service that accepted the connection but never answered left the listener waiting for ever.
 
 Every other use of the service (installs, the Trust watch, the profile and installation calls in
-`crates/plume_utils/src/device.rs`, plumesign's `device` command) connects for one job and lets go, so the next job
+`crates/sidelight_utils/src/device.rs`, sidelight-cli's `device` command) connects for one job and lets go, so the next job
 connects afresh. Auto Refresh and refresh from anywhere read the phones from the listener's list, so they were blind
 with it and are fixed with it.
 
-The new listener is `follow_devices(addr, retry, setup_limit, report)` in `crates/plume_utils/src/device_watch.rs`.
+The new listener is `follow_devices(addr, retry, setup_limit, report)` in `crates/sidelight_utils/src/device_watch.rs`.
 It reports `DeviceEvent`s through the `report` callback:
 
 ```rust
@@ -135,7 +135,7 @@ Each phone attaching becomes a `Device` through `Device::new`, which asks the ph
 phone after it. `name_of` now gives up after 10 seconds and the phone is listed without a name.
 
 #### Choosing again
-`Sidelight::chosen` in `apps/plumeimpactor/src/screen/mod.rs` keeps the UDID of the phone last
+`Sidelight::chosen` in `apps/sidelight/src/screen/mod.rs` keeps the UDID of the phone last
 chosen in the list (or the first phone listed). Two functions in `device_watch.rs` decide what is selected:
 - `choose_again(chosen, current, new)`: a phone that has just appeared becomes the selection when it is the chosen
   phone and something else is selected, or when it is the chosen phone's cable entry while its Wi-Fi entry is
@@ -149,17 +149,17 @@ chosen in the list (or the first phone listed). Two functions in `device_watch.r
 #### Logging
 One warning when the service stops answering, "Apple's device service isn't answering (*reason*); trying
 again every 2 s", and one line when it answers again, "Apple's device service is answering again". Each phone attaching
-or leaving is logged at debug level (`RUST_LOG=plume_utils=debug`) by its service number and connection type only.
+or leaving is logged at debug level (`RUST_LOG=sidelight_utils=debug`) by its service number and connection type only.
 
 ### When Set up is offered
 The line's state lives in `Sidelight::device_service`, an `Option<Setup>`, and the rules that change it are plain
-functions in `apps/plumeimpactor/src/screen/device_service.rs`, each with unit tests.
+functions in `apps/sidelight/src/screen/device_service.rs`, each with unit tests.
 
 `after_service(line, answering, can_set_up)` runs on each `Service` report. The offer (`Setup::Missing`) appears when the
 service doesn't answer and `can_set_up()` is true:
 - the PC runs Windows;
 - Apple Mobile Device Support isn't installed: `installed()` in
-  `crates/plume_utils/src/device_service_setup/on_windows.rs` looks for the registry key
+  `crates/sidelight_utils/src/device_service_setup/on_windows.rs` looks for the registry key
   `HKLM\SYSTEM\CurrentControlSet\Services\Apple Mobile Device Service`. The Store iTunes' device process registers
   none, so a PC with only the Store iTunes, closed, is offered Set up. With Apple Mobile Device Support installed but
   stopped, setting it up again wouldn't help, so there is no offer;
@@ -204,7 +204,7 @@ the box, makes the pairing and saves the record through the service ([trust.md](
 installs, it pairs first time.
 
 ### Finding the installer
-`find_installer` in `crates/plume_utils/src/device_service_setup.rs` reads Apple's catalogue of its Windows software,
+`find_installer` in `crates/sidelight_utils/src/device_service_setup.rs` reads Apple's catalogue of its Windows software,
 `https://swscan.apple.com/content/catalogs/others/index-windows-1.sucatalog`, the list Apple Software Update reads. It is
 about 270 KB; anything over 16 MB is refused as not the catalogue.
 
@@ -264,7 +264,7 @@ Windows Installer's own verbose log is kept only when installing fails: it is co
 `%TEMP%\Sidelight device service install.log`, written over each time, and its path goes into Sidelight's log.
 
 Set up runs on a thread of its own (`set_up` in `screen/device_service.rs`, calling
-`plume_utils::device_service_setup::set_up`). Each step comes back as `Message::DeviceServiceStep`, and the outcome as
+`sidelight_utils::device_service_setup::set_up`). Each step comes back as `Message::DeviceServiceStep`, and the outcome as
 `Message::DeviceServiceSetUp`, with any error turned into the plain words above by `failure_words`.
 
 ### After Set up
@@ -308,7 +308,7 @@ are shorter. The strings are the `devsvc_*` keys in `locales/*.toml`.
 ## How it was tested
 
 ### Unit tests
-- `cargo test -p plume_utils device_watch`: ten tests against a pretend device service on `127.0.0.1` that can be
+- `cargo test -p sidelight_utils device_watch`: ten tests against a pretend device service on `127.0.0.1` that can be
   stopped and started again with new numbers and a second phone, started only after the listener, hung on its first
   connection, or refusing `Listen`. They cover a restarted service followed again, a missing service reported once and
   its return once, a service started later, a hung service tried again, a service refusing `Listen` showing no phones,
@@ -317,16 +317,16 @@ are shorter. The strings are the `devsvc_*` keys in `locales/*.toml`.
   for a restarted service, a service started later and a hung service were run against the 2.7.3 listener moved over
   unchanged, and failed with exactly the faults seen on Windows: a phone still believed to be there, a listener that
   had given up, and one waiting for ever.
-- `cargo test -p plume_utils device_service_setup`: the installer picked from a trimmed copy of Apple's real catalogue
-  (`crates/plume_utils/src/testdata/windows-catalogue.plist`), look-alike hosts and unlikely sizes ignored, a catalogue
+- `cargo test -p sidelight_utils device_service_setup`: the installer picked from a trimmed copy of Apple's real catalogue
+  (`crates/sidelight_utils/src/testdata/windows-catalogue.plist`), look-alike hosts and unlikely sizes ignored, a catalogue
   without the installer or not a catalogue at all, x64 only, progress once per megabyte, and downloads from a pretend
   web server: the right size, too short or too long with and without a stated length, cut short, not found, unable to
   save, plain http refused.
 - On Windows only, in `on_windows.rs`: an unsigned file and a Microsoft-signed one (Edge) refused, a held download
   unchangeable but readable, msiexec taken from System32, and the x64 check. One more test, ignored by default because
   it downloads 40 MB from Apple, checks that Apple's real installer passes and a copy with one byte changed doesn't:
-  `cargo test -p plume_utils apples_own_installer -- --ignored`.
-- `cargo test -p plumeimpactor device_service`: every rule for the line's state, plain words for every failure, and
+  `cargo test -p sidelight_utils apples_own_installer -- --ignored`.
+- `cargo test -p sidelight device_service`: every rule for the line's state, plain words for every failure, and
   every translation's width.
 
 ### On macOS
@@ -364,19 +364,19 @@ In a build made with `SIDELIGHT_TEST_SWITCHES` set at compile time, the environm
 state whatever the device service does. Release builds ignore the variable.
 
 ## Code map
-- `crates/plume_utils/src/device_watch.rs`: `follow_devices`, `DeviceEvent`, `choose_again`, `choice_after_leaving`,
+- `crates/sidelight_utils/src/device_watch.rs`: `follow_devices`, `DeviceEvent`, `choose_again`, `choice_after_leaving`,
   `on_cable`, and the pretend-service tests.
-- `apps/plumeimpactor/src/subscriptions.rs`: `devices`, which runs `follow_devices` for the app.
-- `crates/plume_utils/src/device.rs`: `Device::new` and `name_of` (the 10-second limit on a phone's name),
-  and `crates/plume_utils/src/trust.rs`: `Device::pair` ([trust.md](trust.md)).
-- `crates/plume_utils/src/device_service_setup.rs`: `set_up`, `find_installer`, `newest_installer`, `download`,
+- `apps/sidelight/src/subscriptions.rs`: `devices`, which runs `follow_devices` for the app.
+- `crates/sidelight_utils/src/device.rs`: `Device::new` and `name_of` (the 10-second limit on a phone's name),
+  and `crates/sidelight_utils/src/trust.rs`: `Device::pair` ([trust.md](trust.md)).
+- `crates/sidelight_utils/src/device_service_setup.rs`: `set_up`, `find_installer`, `newest_installer`, `download`,
   `web_client`, `by_megabyte`, `Step`, `SetupError`.
-- `crates/plume_utils/src/device_service_setup/on_windows.rs`: `installed`, `supported`, `hold`, `signed_by_apple`,
+- `crates/sidelight_utils/src/device_service_setup/on_windows.rs`: `installed`, `supported`, `hold`, `signed_by_apple`,
   `install`, `msiexec`.
-- `apps/plumeimpactor/src/screen/device_service.rs`: the line (`Setup`, `view`), its rules (`after_service`,
+- `apps/sidelight/src/screen/device_service.rs`: the line (`Setup`, `view`), its rules (`after_service`,
   `after_phone`, `after_setup`, `after_wait`), `failure_words`, `can_set_up`, `set_up`, `preview`.
-- `apps/plumeimpactor/src/screen/mod.rs`: `Sidelight::chosen`, `Sidelight::device_service`, `service_silent_since`, and
+- `apps/sidelight/src/screen/mod.rs`: `Sidelight::chosen`, `Sidelight::device_service`, `service_silent_since`, and
   the messages `DeviceConnected`, `DeviceDisconnected`, `DeviceServiceAnswering`, `SetUpDeviceService`,
   `DeviceServiceStep`, `DeviceServiceSetUp`, `DeviceServiceWaited`.
-- `crates/plume_utils/src/stage.rs`: the work folder the download goes into.
+- `crates/sidelight_utils/src/stage.rs`: the work folder the download goes into.
 - `locales/*.toml`: the `devsvc_*` strings.

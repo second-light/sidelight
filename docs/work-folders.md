@@ -20,7 +20,7 @@ removal that fails is logged as a warning, `Couldn't remove the work folder <pat
 
 | Folder | Made by | Holds | Left behind in 2.7.3 by |
 |---|---|---|---|
-| `plume_stage_<id>` | `Package::new`, for the chosen app file | `stage.ipa`, `Payload/`, sometimes `resigned.ipa` | any error; `plumesign device --install`; quitting during or after an install. It was removed only after a finished `plumesign sign`, or when the app went back to its start screen. |
+| `plume_stage_<id>` | `Package::new`, for the chosen app file | `stage.ipa`, `Payload/`, sometimes `resigned.ipa` | any error; `sidelight-cli device --install`; quitting during or after an install. It was removed only after a finished `plumesign sign` (2.7.3's name for sidelight-cli), or when the app went back to its start screen. |
 | `plume_tweak_<id>` | `Tweak::new` | the unpacked tweak | every install with a tweak or ElleKit (ElleKit's own tweak never reached the clean-up at the end of `apply`), and any tweak error |
 | `plume_ellekit_<id>` | `Tweak::install_ellekit` | `ellekit.deb` | any error inside it |
 | `plume_mac_stage_<id>` | `install_app_mac`, for an iOS app installed on an Apple silicon Mac | the wrapped app, until it moves to `/Applications/iOS` | every install to the Mac, as it was never removed; a failed copy left the whole app |
@@ -33,7 +33,7 @@ was running removed the install's folder from under it.
 
 ### One type: `Stage`
 
-All five kinds use `Stage` (`crates/plume_utils/src/stage.rs`). `Stage::new(kind)` makes `plume_<kind>_<id>` in the
+All five kinds use `Stage` (`crates/sidelight_utils/src/stage.rs`). `Stage::new(kind)` makes `plume_<kind>_<id>` in the
 temp folder, where `<id>` is an upper-case UUID, and dropping the `Stage` removes the folder. Every way out of the work
 drops it: a finish, an error returned with `?`, a cancelled task.
 
@@ -42,7 +42,7 @@ is dropped. A running install holds a clone, so going back to the start screen d
 folder from under it; the folder goes when the install ends.
 
 `Package::remove_package_stage`, the app's `cleanup_package_stage` and the `PLUME_DELETE_AFTER_FINISHED` variable
-(which kept the folder when set) are gone. `plumesign device --install` keeps its package until the install ends, as
+(which kept the folder when set) are gone. `sidelight-cli device --install` keeps its package until the install ends, as
 dropping it straight after unpacking would now remove the app before it was sent.
 
 ### The lock
@@ -59,7 +59,7 @@ than a day after it last changed.
 ### The sweep
 
 `remove_left_stages` runs in the Sidelight app on a thread of its own, at start-up and every hour after
-(`apps/plumeimpactor/src/main.rs`). It looks at each entry in the temp folder whose name starts with `plume_`:
+(`apps/sidelight/src/main.rs`). It looks at each entry in the temp folder whose name starts with `plume_`:
 
 - A plain file or a link named like a work folder (a symbolic link, or a junction on Windows) is skipped and never
   followed.
@@ -84,7 +84,7 @@ several users share `/tmp`; the macOS and Windows temp folders belong to each us
 
 ### In the app window
 
-In `apps/plumeimpactor/src/screen/mod.rs`:
+In `apps/sidelight/src/screen/mod.rs`:
 
 - Closing the window to the menu bar or the system tray goes back to the start screen unless an install is running or
   waiting for a sign-in (`let_go_of_package`). So do an install that ends while the window is closed, a sign-in that
@@ -109,7 +109,7 @@ over each time, so it outlives the folder. See [windows-device-service.md](windo
 
 - The macOS Quit command (Command-Q) and logging out end Sidelight without the "Quit Sidelight" step. The lock is let go
   as the program ends, so the next sweep removes what is left.
-- Only the Sidelight app sweeps. A `plumesign` run removes its own folders as it ends; one that is killed leaves its
+- Only the Sidelight app sweeps. A `sidelight-cli` run removes its own folders as it ends; one that is killed leaves its
   folder until the app next starts or sweeps.
 - A folder without a lock file waits a day before the sweep removes it. That covers folders from earlier versions and
   folders on file systems without locks.
@@ -122,7 +122,7 @@ over each time, so it outlives the folder. See [windows-device-service.md](windo
 Every run below had `TMPDIR` (or `TMP` and `TEMP` on Windows) pointing at its own empty folder, and the app ran with a
 made-up home or `APPDATA` folder, so no real settings, accounts or temp files were touched.
 
-`plumesign sign`, built from 2.7.3 and from this version, on macOS and on Windows 11, with a tiny test app, a tiny
+`sign` (plumesign in 2.7.3, sidelight-cli now), built from 2.7.3 and from this version, on macOS and on Windows 11, with a tiny test app, a tiny
 tweak, a broken app file (no `Info.plist`) and a bad tweak (a `.txt` file):
 
 | Run | 2.7.3 leaves | This version leaves |
@@ -145,7 +145,7 @@ The app on macOS:
   Sidelight stayed in the menu bar.
 - Reopening the window showed the start screen. Opening the test app again and then choosing "Quit Sidelight" removed
   the folder.
-- The lock: `plumesign` signing a 500 MB test app while the app started in the same temp folder. The work folder was
+- The lock: `sidelight-cli` signing a 500 MB test app while the app started in the same temp folder. The work folder was
   kept, signing finished with a 500 MB signed app, and nothing was left afterwards.
 
 On Windows 11 the start-up sweep and the lock test gave the same results, with a junction (`mklink /J`) in place of the
@@ -158,17 +158,17 @@ and `set_ups_download_folder_left_by_a_quit_goes_too`. They sweep the real temp 
 with `TMPDIR` set to an empty folder:
 
 ```sh
-TMPDIR=/path/to/empty/folder/ cargo test --release -p plume_utils --lib stage
+TMPDIR=/path/to/empty/folder/ cargo test --release -p sidelight_utils --lib stage
 ```
 
 ## Code map
 
-- `crates/plume_utils/src/stage.rs`: `Stage`, the lock, `remove_left_stages`, `remove`, the unit tests.
-- `crates/plume_utils/src/package.rs`: `Package`, holding `Arc<Stage>`.
-- `crates/plume_utils/src/tweak.rs`: `Tweak::new`, `Tweak::install_ellekit`.
-- `crates/plume_utils/src/device.rs`: `install_app_mac`.
-- `crates/plume_utils/src/device_service_setup.rs`: `set_up` (Windows).
-- `apps/plumeimpactor/src/main.rs`: the sweep's thread.
-- `apps/plumeimpactor/src/screen/mod.rs`: `let_go_of_package`, `navigate_to_screen`, Quit, the sign-in window's close.
-- `apps/plumesign/src/commands/device.rs`: the package kept until `device --install` ends.
-- `apps/plumesign/src/commands/sign.rs`: the hand removal taken out; the package lives until the command ends.
+- `crates/sidelight_utils/src/stage.rs`: `Stage`, the lock, `remove_left_stages`, `remove`, the unit tests.
+- `crates/sidelight_utils/src/package.rs`: `Package`, holding `Arc<Stage>`.
+- `crates/sidelight_utils/src/tweak.rs`: `Tweak::new`, `Tweak::install_ellekit`.
+- `crates/sidelight_utils/src/device.rs`: `install_app_mac`.
+- `crates/sidelight_utils/src/device_service_setup.rs`: `set_up` (Windows).
+- `apps/sidelight/src/main.rs`: the sweep's thread.
+- `apps/sidelight/src/screen/mod.rs`: `let_go_of_package`, `navigate_to_screen`, Quit, the sign-in window's close.
+- `apps/sidelight-cli/src/commands/device.rs`: the package kept until `device --install` ends.
+- `apps/sidelight-cli/src/commands/sign.rs`: the hand removal taken out; the package lives until the command ends.

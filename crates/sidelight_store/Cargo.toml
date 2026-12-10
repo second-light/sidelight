@@ -1,0 +1,15 @@
+[package]
+name = "sidelight_store"
+description = "Data storage layer for Plume Sidelight tools."
+edition.workspace = true
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+tokio = { workspace = true, features = ["fs"] }
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sidelight_core = { path = "../sidelight_core", features = ["tweaks"] }

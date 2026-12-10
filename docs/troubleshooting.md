@@ -19,7 +19,7 @@ feature documents linked from each entry explain the fixes in depth.
   "C:\Program Files\Sidelight\Sidelight.exe" 2> "%USERPROFILE%\Desktop\sidelight.log"
   ```
 
-  `RUST_LOG=plume_utils=debug` adds each phone attaching to and leaving Apple's device service.
+  `RUST_LOG=sidelight_utils=debug` adds each phone attaching to and leaving Apple's device service.
 - Sidelight's data folder is `%APPDATA%\Sidelight` on Windows, and `~/.config/Sidelight` on macOS and Linux
   (`$XDG_CONFIG_HOME/Sidelight` when that is set). Before version 1.0 the app was called Impactor and kept its data in
   `PlumeImpactor` in the same place; Sidelight moves that folder to its own on its first launch, unless it already has
@@ -226,10 +226,10 @@ Apple doesn't publish these numbers; they are what sideloading tools consistentl
   (installed another way or from another computer, or reinstalled). Sidelight then falls back to a full install by
   itself and remembers it for next time ([fast-update.md](fast-update.md)).
 
-### plumesign: "Device ID ... not found" with `--udid`
+### sidelight-cli: "Device ID ... not found" with `--udid`
 - Cause: `--udid` takes the device service's number for the phone, not its UDID, as in 2.7.3. With no phone
   connected, the hint says to give that number with `--udid` (2.7.3's hint named `--device-udid`, which doesn't exist).
-- What to do: leave `--udid` out and choose the phone from the list plumesign shows.
+- What to do: leave `--udid` out and choose the phone from the list sidelight-cli shows.
 
 ## Opening the app on the phone
 
@@ -361,7 +361,7 @@ Wi-Fi, never on mobile data alone. Another phone's Personal Hotspot counts as Wi
 ## Known gaps
 
 ### Not fixed yet
-- plumesign's `--udid` takes the device service's number, not a UDID (see above).
+- sidelight-cli's `--udid` takes the device service's number, not a UDID (see above).
 - Old profiles are never removed from the phone: each renewal adds one and removes none. A phone refreshed weekly
   gathers about 50 a year for each app. No failure from it has been seen.
 - A remote pairing the phone refuses once is moved to the Bin (the Recycle Bin on Windows), so even a passing

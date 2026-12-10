@@ -1,0 +1,986 @@
+//! Sidelight's windows: the main window and its pages (the main page, Settings, the install page and its
+//! progress), the sign-in windows and the tray. Each page draws itself and does what is its own; what reaches
+//! further (devices, saved settings, Apple, installs, the apps kept for Auto Refresh) is done here and in
+//! install_flow.rs, kept_apps.rs and settings_actions.rs.
+use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::sync::OnceLock;
+
+use iced::Length::Fill;
+use iced::event::{self, Event, Status};
+use iced::keyboard::{self, Key, key};
+use iced::widget::operation::{focus_next, focus_previous};
+use iced::widget::{column, container, row, stack, text};
+use iced::{Element, Subscription, Task, window};
+use rust_i18n::t;
+use sidelight_store::AccountStore;
+use sidelight_utils::{Device, SignerOptions, on_cable};
+
+use crate::certificate_reset::ConfirmationRequest;
+use crate::refresh::ConnectedDevices;
+use crate::tray::{Tray, TrayAction};
+use crate::{appearance, defaults, subscriptions};
+use windows::login_window;
+
+mod device_service;
+pub(crate) mod general;
+mod install_flow;
+mod kept_apps;
+mod package;
+mod parts;
+mod plain_error;
+mod preview;
+mod progress;
+pub(crate) mod remote;
+pub(crate) mod settings;
+mod settings_actions;
+mod top_bar;
+mod trust;
+mod utilities;
+mod wifi;
+mod windows;
+
+/// Auto Refresh's list of the devices in reach, which the window keeps up to date as they come and go.
+static CONNECTED: OnceLock<ConnectedDevices> = OnceLock::new();
+
+/// Gives the window Auto Refresh's list, once, at start-up.
+pub fn share_connected(devices: ConnectedDevices) {
+    let _ = CONNECTED.set(devices);
+}
+
+pub fn connected_devices() -> Option<ConnectedDevices> {
+    CONNECTED.get().cloned()
+}
+
+/// The settings file as saved, or empty settings if it can't be read.
+fn saved_settings() -> AccountStore {
+    let file = defaults::get_data_path().join("accounts.json");
+    AccountStore::load_sync(&Some(file)).unwrap_or_default()
+}
+
+/// A "poll now" every `secs` seconds for Settings' refresh-from-anywhere section, until the
+/// subscription ends (its thread stops at the next tick).
+fn poll_ticks(secs: &u64) -> futures::channel::mpsc::UnboundedReceiver<Message> {
+    let (tx, rx) = futures::channel::mpsc::unbounded();
+    let every = std::time::Duration::from_secs(*secs);
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(every);
+            if tx
+                .unbounded_send(Message::Settings(settings::Message::PollRemote))
+                .is_err()
+            {
+                break;
+            }
+        }
+    });
+    rx
+}
+
+/// A test build's remote control (`SIDELIGHT_TEST_COMMANDS=<file>`): each new line of the file,
+/// `settings`, `on`, `off`, `check` or `sign-out`, does what that button does in Settings; `end`
+/// scrolls Settings to its end.
+fn test_commands(path: &String) -> futures::channel::mpsc::UnboundedReceiver<Message> {
+    let (tx, rx) = futures::channel::mpsc::unbounded();
+    let path = path.clone();
+    std::thread::spawn(move || {
+        // Lines already there are from an earlier run: only new ones are done.
+        let mut done = std::fs::read_to_string(&path)
+            .map(|t| t.lines().count())
+            .unwrap_or(0);
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            for line in text.lines().skip(done) {
+                done += 1;
+                let message = match line.trim() {
+                    "settings" => Message::OpenSettings,
+                    "on" => Message::Settings(settings::Message::ToggleRemote(true)),
+                    "off" => Message::Settings(settings::Message::ToggleRemote(false)),
+                    "check" => Message::Settings(settings::Message::CheckNow),
+                    "sign-out" => Message::Settings(settings::Message::SignOutTailscale),
+                    "end" => Message::TestScrollEnd,
+                    _ => continue,
+                };
+                log::info!("Test command: {}", line.trim());
+                if tx.unbounded_send(message).is_err() {
+                    return;
+                }
+            }
+        }
+    });
+    rx
+}
+
+#[derive(Debug, Clone)]
+pub enum Message {
+    /// The computer switched between light and dark (or said which it is at start-up).
+    ModeChanged(iced::theme::Mode),
+    /// A window opened: on Windows its title bar takes the window's colour.
+    WindowOpened(window::Id),
+    /// Test builds: put the app in a board's state (`preview.rs`).
+    PreviewBoard(u8),
+    /// The main page's "Set up" (or "Try again") for Apple's device service.
+    SetUpDeviceService,
+    /// Apple's device service stopped (false) or started (true) answering.
+    DeviceServiceAnswering(bool),
+    /// How setting it up is going, and how it ended (the reason in plain words); only Windows sets it up.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    DeviceServiceStep(sidelight_utils::device_service_setup::Step),
+    #[cfg_attr(not(windows), allow(dead_code))]
+    DeviceServiceSetUp(Result<(), String>),
+    /// Set up has waited for the service to start.
+    DeviceServiceWaited,
+    /// How a phone on the cable (by its number) stands with trusting this computer.
+    Trust(u32, sidelight_utils::trust::Seen),
+    /// How a phone's "find me over Wi-Fi" setting stands, by the number it had on the cable when checked.
+    Wifi(u32, wifi::Wifi),
+
+    // The pages
+    OpenSettings,
+    /// The top bar's or a page's Back.
+    Back,
+    TabPressed {
+        shift: bool,
+    },
+    Main(general::Message),
+    Settings(settings::Message),
+    Install(package::Message),
+    Progress(progress::Message),
+
+    // Devices
+    /// The device menu opened (true) or closed.
+    DeviceMenu(bool),
+    /// A window's pixels per point, when it opens or moves to another screen (only the main window's is kept).
+    Scaled(window::Id, f32),
+    /// A device chosen in the device menu, by its number.
+    DeviceChosen(u32),
+    DeviceConnected(Device),
+    DeviceDisconnected(u32),
+
+    // The tray, and the apps kept for Auto Refresh (each by its device's UDID and its folder)
+    TrayIcon,
+    TrayMenu(tray_icon::menu::MenuId),
+    /// Linux: GTK's own events, for the tray.
+    #[cfg(target_os = "linux")]
+    GtkTick,
+    /// Mac: a look at whether Sidelight came to the front (opened again from the Dock or Finder).
+    #[cfg(target_os = "macos")]
+    FrontTick,
+    RefreshNow {
+        udid: String,
+        app: String,
+    },
+    Forget {
+        udid: String,
+        app: String,
+    },
+    /// The tray's list of kept apps read again.
+    UpdateTray,
+
+    // Windows
+    /// Sidelight was started again while running.
+    StartedAgain,
+    ShowWindow,
+    HideWindow,
+    Quit,
+    SignIn(window::Id, login_window::Message),
+    /// A question from the work going on (certificate_reset.rs), and the answer to the first waiting.
+    Asked(ConfirmationRequest),
+    Answered(bool),
+
+    // A test build's preview of Settings (remote::preview)
+    PreviewShot(window::Screenshot),
+    /// A test command: Settings scrolled to its end.
+    TestScrollEnd,
+}
+
+pub struct Sidelight {
+    screen: Screen,
+    /// The page Settings was opened from, for its Back.
+    before_settings: Option<Box<Screen>>,
+    /// The install page, kept while its progress shows, for Back after a failure.
+    install_page: Option<package::PackageScreen>,
+    devices: Vec<Device>,
+    selected_device: Option<Device>,
+    /// The device menu is open.
+    device_menu: bool,
+    /// The main window's pixels per point, for what is drawn as a picture (the drop area).
+    scale: f32,
+    /// The phone last chosen, by its UDID, chosen again when it comes back under a new number.
+    chosen: Option<String>,
+    /// Shown on the main page while Apple's device service is missing or being set up.
+    device_service: Option<device_service::Setup>,
+    /// Phones on the cable (by number) that don't trust this computer yet, each with a line on the main page.
+    untrusted: BTreeMap<u32, sidelight_utils::trust::Seen>,
+    /// Phones (by UDID) whose Wi-Fi setting was checked once they trusted this computer, for Settings' Wi-Fi row.
+    wifi: BTreeMap<String, wifi::Wifi>,
+    /// Since when Apple's device service hasn't answered; `None` while it answers (the listener says when that changes).
+    service_silent_since: Option<std::time::Instant>,
+    tray: Option<Tray>,
+    /// None while Sidelight waits in the tray.
+    main_window: Option<window::Id>,
+    store: Option<AccountStore>,
+    login_windows: HashMap<window::Id, login_window::LoginWindow>,
+    /// An install waits for the sign-in window to finish.
+    install_after_sign_in: bool,
+    /// Questions waiting for an answer, the first shown over the window.
+    questions: VecDeque<ConfirmationRequest>,
+    /// The language chosen in Settings; None follows the computer's.
+    locale: Option<String>,
+    /// The computer's light or dark setting, which picks the look.
+    mode: iced::theme::Mode,
+}
+
+/// The main window's page.
+enum Screen {
+    Main(general::GeneralScreen),
+    Settings(settings::SettingsScreen),
+    Install(package::PackageScreen),
+    Progress(progress::ProgressScreen),
+}
+
+impl Sidelight {
+    pub fn new() -> (Self, Task<Message>) {
+        let store = saved_settings();
+        let tray = Tray::new(&store);
+        let locale = store.locale().map(str::to_string);
+        if let Some(chosen) = &locale {
+            rust_i18n::set_locale(chosen);
+        }
+        let (main_window, mut opening) = if crate::startup::starts_in_tray() {
+            (None, Task::none())
+        } else {
+            let (id, opened) = window::open(defaults::main_window());
+            (Some(id), Self::scale_of(id, opened))
+        };
+        let previewing = crate::remote::preview().is_some()
+            || device_service::preview().is_some()
+            || preview::board().is_some();
+        if let Some(id) = main_window.filter(|_| previewing) {
+            opening = Task::batch([opening, Self::preview_task(id)]);
+        }
+        crate::macos_app::show_in_dock(true);
+        crate::macos_app::note_front();
+
+        let app = Self {
+            screen: Screen::Main(Default::default()),
+            before_settings: None,
+            install_page: None,
+            devices: Vec::new(),
+            selected_device: None,
+            device_menu: false,
+            scale: 2.0,
+            chosen: None,
+            device_service: device_service::preview(),
+            untrusted: Default::default(),
+            wifi: Default::default(),
+            service_silent_since: None,
+            tray: Some(tray),
+            main_window,
+            store: Some(store),
+            login_windows: HashMap::new(),
+            install_after_sign_in: false,
+            questions: VecDeque::new(),
+            locale,
+            mode: preview::mode().unwrap_or(iced::theme::Mode::None),
+        };
+        let mode = iced::system::theme().map(Message::ModeChanged);
+        (app, Task::batch([opening, mode]))
+    }
+
+    pub fn look(&self) -> appearance::Look {
+        appearance::Look::for_mode(self.mode)
+    }
+
+    /// The new window's pixels per point, once it has opened.
+    fn scale_of(id: window::Id, opened: Task<window::Id>) -> Task<Message> {
+        opened
+            .then(window::scale_factor)
+            .map(move |scale| Message::Scaled(id, scale))
+    }
+
+    /// Changes the settings file as it is on disk (a refresh pass may have written it since this
+    /// screen read it) and gives the changed settings.
+    fn change_settings(
+        change: impl FnOnce(&mut AccountStore) -> Result<(), sidelight_core::Error>,
+    ) -> Result<AccountStore, String> {
+        let mut store = AccountStore::load_sync(&Some(crate::remote::store_path()))
+            .map_err(|e| e.to_string())?;
+        change(&mut store).map_err(|e| e.to_string())?;
+        Ok(store)
+    }
+
+    /// A test build's preview of Settings (`SIDELIGHT_PREVIEW_REMOTE`): opens Settings, scrolls to
+    /// the new section (not with `SIDELIGHT_PREVIEW_TOP`), saves the window to
+    /// `SIDELIGHT_PREVIEW_SHOT` (a PPM picture), and quits. With `SIDELIGHT_PREVIEW_IPA` (an app
+    /// file) it opens the install page for that app instead, to compare the two; with
+    /// `SIDELIGHT_PREVIEW_DEVICE_SERVICE` it stays on the main page.
+    fn preview_task(window: window::Id) -> Task<Message> {
+        let main_page = device_service::preview().is_some();
+        let board = preview::board();
+        let open = match std::env::var_os("SIDELIGHT_PREVIEW_IPA") {
+            _ if board.is_some() => Task::done(Message::PreviewBoard(board.unwrap_or_default())),
+            Some(ipa) => Task::done(Message::Main(general::Message::Dropped(vec![ipa.into()]))),
+            None if main_page => Task::none(),
+            None => Task::done(Message::OpenSettings),
+        };
+        // SIDELIGHT_PREVIEW_FRONT: in front, so macOS draws it (a window behind others gets no frames).
+        let front = if std::env::var_os("SIDELIGHT_PREVIEW_FRONT").is_some() {
+            window::gain_focus(window)
+        } else {
+            Task::none()
+        };
+        front
+            .chain(open)
+            .chain(preview::wait(2000))
+            .chain(match std::env::var_os("SIDELIGHT_PREVIEW_TOP") {
+                _ if board.is_some() => Task::none(),
+                None if !main_page => iced::widget::operation::snap_to_end(settings::SCROLL),
+                _ => Task::none(),
+            })
+            .chain(preview::wait_before_shot(1500))
+            .chain(match board {
+                Some(18 | 19) => Task::none(),
+                _ => window::screenshot(window).map(Message::PreviewShot),
+            })
+    }
+
+    /// The Apple ID sign-in window.
+    fn open_login(&mut self) -> Task<Message> {
+        let (window, opened) = login_window::LoginWindow::new();
+        let id = window.id();
+        self.login_windows.insert(id, window);
+        opened.map(move |message| Message::SignIn(id, message))
+    }
+
+    /// The main window brought back when Sidelight waits in the tray.
+    fn show_if_hidden(&self) -> Task<Message> {
+        match self.main_window {
+            None => Task::done(Message::ShowWindow),
+            Some(_) => Task::none(),
+        }
+    }
+
+    pub fn update(&mut self, message: Message) -> Task<Message> {
+        match message {
+            Message::ModeChanged(mode) => {
+                self.mode = preview::mode().unwrap_or(mode);
+                let windows = self
+                    .main_window
+                    .into_iter()
+                    .chain(self.login_windows.keys().copied());
+                Task::batch(
+                    windows
+                        .map(|id| colour_title_bar(id, self.look()))
+                        .collect::<Vec<_>>(),
+                )
+            }
+            Message::WindowOpened(id) => colour_title_bar(id, self.look()),
+            Message::PreviewBoard(board) => self.preview_board(board),
+            Message::Scaled(id, scale) => {
+                if self.main_window == Some(id) {
+                    self.scale = scale;
+                }
+                Task::none()
+            }
+            Message::DeviceMenu(open) => {
+                self.device_menu = open && !self.devices.is_empty();
+                Task::none()
+            }
+            Message::DeviceChosen(id) => {
+                self.device_menu = false;
+                let Some(device) = self.devices.iter().find(|d| d.device_id == id) else {
+                    return Task::none();
+                };
+                self.selected_device = Some(device.clone());
+                self.chosen = self.selected_device.as_ref().map(|d| d.udid.clone());
+                self.settings_device_changed()
+            }
+            Message::DeviceConnected(device) => self.connected(device),
+            Message::DeviceDisconnected(id) => self.disconnected(id),
+            Message::Trust(id, seen) => {
+                let Some(device) = self.devices.iter().find(|d| d.device_id == id).cloned() else {
+                    return Task::none();
+                };
+                if seen != sidelight_utils::trust::Seen::Trusted {
+                    self.untrusted.insert(id, seen);
+                    return Task::none();
+                }
+                self.untrusted.remove(&id);
+                self.wifi.insert(device.udid.clone(), wifi::Wifi::Checking);
+                let check = wifi::check(device.clone());
+                // Refresh from anywhere: an Auto Refresh phone plugged in by cable gets its pairing, which needs this one.
+                crate::remote::setup::pair_in_background(device);
+                let apps = match &self.screen {
+                    Screen::Settings(screen)
+                        if screen.device.device.as_ref().map(|d| d.device_id) == Some(id) =>
+                    {
+                        Task::done(Message::Settings(settings::Message::Device(
+                            utilities::Message::RefreshApps,
+                        )))
+                    }
+                    _ => Task::none(),
+                };
+                Task::batch([check, apps])
+            }
+            // An answer from a plug-in that has gone (unplugged, or plugged in again since) is left out.
+            Message::Wifi(id, state) => {
+                if let Some(device) = self.devices.iter().find(|d| d.device_id == id) {
+                    self.wifi.insert(device.udid.clone(), state);
+                }
+                Task::none()
+            }
+            Message::SetUpDeviceService => {
+                use device_service::Setup;
+                if !cfg!(windows)
+                    || !matches!(self.device_service, Some(Setup::Missing | Setup::Failed(_)))
+                {
+                    return Task::none();
+                }
+                // Installed meanwhile by other means, but not answering: nothing to download.
+                if !device_service::can_set_up() {
+                    self.device_service = Some(Setup::Restart);
+                    return Task::none();
+                }
+                self.device_service = Some(Setup::Downloading { done: 0, total: 0 });
+                #[cfg(windows)]
+                return device_service::set_up();
+                #[cfg(not(windows))]
+                Task::none()
+            }
+            Message::DeviceServiceAnswering(answering) => {
+                self.service_silent_since = if answering {
+                    None
+                } else {
+                    self.service_silent_since
+                        .or_else(|| Some(std::time::Instant::now()))
+                };
+                // A preview keeps the state it shows.
+                if device_service::preview().is_some() {
+                    return Task::none();
+                }
+                let line = self.device_service.take();
+                self.device_service =
+                    device_service::after_service(line, answering, device_service::can_set_up());
+                match self.device_service {
+                    Some(device_service::Setup::Ready) if !answering => {
+                        device_service::wait_for_service()
+                    }
+                    _ => Task::none(),
+                }
+            }
+            Message::DeviceServiceStep(step) => {
+                self.device_service = Some(step.into());
+                Task::none()
+            }
+            Message::DeviceServiceSetUp(result) => {
+                let phone = self
+                    .devices
+                    .iter()
+                    .any(|device| device.device_id != u32::MAX);
+                let answering = self.service_silent_since.is_none();
+                self.device_service = device_service::after_setup(result, answering, phone);
+                match self.device_service {
+                    Some(device_service::Setup::Ready) if !answering => {
+                        device_service::wait_for_service()
+                    }
+                    _ => Task::none(),
+                }
+            }
+            Message::DeviceServiceWaited => {
+                let line = self.device_service.take();
+                self.device_service = device_service::after_wait(
+                    line,
+                    self.service_silent_since.map(|since| since.elapsed()),
+                );
+                Task::none()
+            }
+            Message::OpenSettings => self.open_settings(),
+            Message::Back => {
+                self.back();
+                Task::none()
+            }
+            Message::TabPressed { shift: true } => focus_previous(),
+            Message::TabPressed { shift: false } => focus_next(),
+            Message::Main(message) => self.on_main(message),
+            Message::Settings(message) => self.on_settings(message),
+            Message::Install(message) => self.on_install(message),
+            Message::Progress(message) => self.on_progress(message),
+            Message::TrayIcon => Task::done(Message::ShowWindow),
+            Message::TrayMenu(id) => {
+                let action = self.tray.as_ref().and_then(|tray| tray.action(&id));
+                let Some(action) = action.cloned() else {
+                    return Task::none();
+                };
+                Task::done(match action {
+                    TrayAction::Show => Message::ShowWindow,
+                    TrayAction::Quit => Message::Quit,
+                    TrayAction::RefreshApp { udid, app_path } => Message::RefreshNow {
+                        udid,
+                        app: app_path,
+                    },
+                    TrayAction::ForgetApp { udid, app_path } => Message::Forget {
+                        udid,
+                        app: app_path,
+                    },
+                })
+            }
+            #[cfg(target_os = "linux")]
+            Message::GtkTick => {
+                while gtk::glib::MainContext::default().iteration(false) {}
+                Task::none()
+            }
+            #[cfg(target_os = "macos")]
+            Message::FrontTick
+                if self.main_window.is_none() && crate::macos_app::came_to_front() =>
+            {
+                Task::done(Message::StartedAgain)
+            }
+            #[cfg(target_os = "macos")]
+            Message::FrontTick => Task::none(),
+            Message::RefreshNow { udid, app } => self.refresh_now(udid, app),
+            Message::Forget { udid, app } => self.forget(&udid, &app),
+            Message::UpdateTray => {
+                self.update_tray();
+                Task::none()
+            }
+            Message::StartedAgain => self.show_if_hidden(),
+            Message::ShowWindow => {
+                crate::macos_app::show_in_dock(true);
+                match self.main_window {
+                    Some(id) => window::gain_focus(id),
+                    None => {
+                        let (id, opened) = window::open(defaults::main_window());
+                        self.main_window = Some(id);
+                        Self::scale_of(id, opened)
+                    }
+                }
+            }
+            Message::HideWindow => {
+                let Some(id) = self.main_window.take() else {
+                    return Task::none();
+                };
+                // Nobody is there to answer: each waiting question counts as no.
+                for question in self.questions.drain(..) {
+                    question.respond(false);
+                }
+                crate::macos_app::show_in_dock(false);
+                self.let_go_of_package();
+                window::close(id)
+            }
+            Message::Quit => {
+                self.tray = None;
+                // exit runs no drops: the chosen app's work folder is removed here first
+                self.install_page = None;
+                self.before_settings = None;
+                self.screen = Screen::Main(Default::default());
+                std::process::exit(0);
+            }
+            Message::SignIn(id, message) => self.sign_in(id, message),
+            Message::Asked(question) => {
+                self.questions.push_back(question);
+                self.show_if_hidden()
+            }
+            Message::Answered(yes) => {
+                if let Some(question) = self.questions.pop_front() {
+                    question.respond(yes);
+                }
+                Task::none()
+            }
+            Message::TestScrollEnd => iced::widget::operation::snap_to_end(settings::SCROLL),
+            Message::PreviewShot(shot) => {
+                if let Some(path) = std::env::var_os("SIDELIGHT_PREVIEW_SHOT") {
+                    let (w, h) = (shot.size.width, shot.size.height);
+                    let mut ppm = format!("P6\n{w} {h}\n255\n").into_bytes();
+                    for px in shot.rgba.chunks_exact(4) {
+                        ppm.extend_from_slice(&px[..3]);
+                    }
+                    if let Err(e) = std::fs::write(&path, ppm) {
+                        log::error!("Preview picture not saved: {e}");
+                    }
+                }
+                iced::exit()
+            }
+        }
+    }
+
+    /// A device came: listed (a phone on the cable is watched until it trusts this computer), chosen if it is the
+    /// first or the one last chosen, and handed to Auto Refresh.
+    fn connected(&mut self, device: Device) -> Task<Message> {
+        // u32::MAX is this Mac's own number.
+        let phone = device.device_id != u32::MAX;
+        if phone {
+            self.device_service = device_service::after_phone(self.device_service.take());
+        }
+        let mut watch = Task::none();
+        if !self.devices.iter().any(|d| d.device_id == device.device_id) {
+            self.devices.push(device.clone());
+            if on_cable(&device) && !device.is_mac {
+                watch = trust::watch(device.clone());
+            }
+            let first = self.selected_device.is_none() && phone;
+            if first
+                || sidelight_utils::choose_again(
+                    self.chosen.as_deref(),
+                    self.selected_device.as_ref(),
+                    &device,
+                )
+            {
+                self.chosen.get_or_insert_with(|| device.udid.clone());
+                self.selected_device = Some(device.clone());
+            }
+        }
+        // A device on the cable and on Wi-Fi is listed twice; the refresh uses the cable.
+        if let Some(connected) = CONNECTED.get()
+            && let Ok(mut connected) = connected.lock()
+        {
+            let cable_kept = connected
+                .get(&device.udid)
+                .is_some_and(|known| on_cable(known) && !on_cable(&device));
+            if !cable_kept {
+                connected.insert(device.udid.clone(), device);
+            }
+        }
+        Task::batch([watch, self.settings_device_changed()])
+    }
+
+    /// A device went: off the list, and another chosen in its place if it was the chosen one.
+    fn disconnected(&mut self, id: u32) -> Task<Message> {
+        let gone = self.devices.iter().position(|d| d.device_id == id);
+        let udid = gone.map(|place| self.devices.remove(place).udid);
+        self.untrusted.remove(&id);
+        self.wifi
+            .retain(|udid, _| self.devices.iter().any(|d| &d.udid == udid));
+        self.device_menu &= !self.devices.is_empty();
+        if self.selected_device.as_ref().map(|d| d.device_id) == Some(id) {
+            self.selected_device =
+                sidelight_utils::choice_after_leaving(&self.devices, udid.as_deref()).cloned();
+        }
+        // Unplugged but still on Wi-Fi: the refresh carries on over Wi-Fi.
+        if let (Some(udid), Some(connected)) = (udid, CONNECTED.get())
+            && let Ok(mut connected) = connected.lock()
+        {
+            let left = self.devices.iter().filter(|d| d.udid == udid);
+            match left.max_by_key(|d| on_cable(d)) {
+                Some(other) => connected.insert(udid, other.clone()),
+                None => connected.remove(&udid),
+            };
+        }
+        self.settings_device_changed()
+    }
+
+    /// Settings, over the page it was opened from (an install's progress isn't kept).
+    fn open_settings(&mut self) -> Task<Message> {
+        let page = settings::SettingsScreen::new(self.selected_device.clone());
+        let reading = Task::batch([
+            Task::done(Message::Settings(settings::Message::PollRemote)),
+            page.refresh_apps().map(Message::Settings),
+            page.fetch_teams(self.store.as_ref()).map(Message::Settings),
+        ]);
+        let left = std::mem::replace(&mut self.screen, Screen::Settings(page));
+        if !matches!(left, Screen::Progress(_)) {
+            self.before_settings = Some(Box::new(left));
+        }
+        reading
+    }
+
+    /// Back: from Settings to where it was opened, from an install's progress to its install page, else home.
+    fn back(&mut self) {
+        let before = match &self.screen {
+            Screen::Main(_) => return,
+            Screen::Install(_) => None,
+            Screen::Progress(_) => self.install_page.take().map(Screen::Install),
+            Screen::Settings(_) => self.before_settings.take().map(|page| *page),
+        };
+        match before {
+            Some(page) => self.screen = page,
+            None => self.go_home(),
+        }
+    }
+
+    fn on_main(&mut self, message: general::Message) -> Task<Message> {
+        let Screen::Main(page) = &mut self.screen else {
+            return Task::none();
+        };
+        let general::Message::Opened(app) = message else {
+            return page.update(message).map(Message::Main);
+        };
+        let mut options = SignerOptions::default();
+        app.load_into_signer_options(&mut options);
+        self.screen = Screen::Install(package::PackageScreen::new(Some(app), options));
+        if self.main_window.is_none() {
+            self.let_go_of_package(); // the window was closed while it was read
+        }
+        Task::none()
+    }
+
+    /// The sign-in window's own steps; at its end (signed in, or cancelled) it closes and the Apple IDs are read
+    /// again, and an install waiting for it goes ahead.
+    fn sign_in(&mut self, id: window::Id, message: login_window::Message) -> Task<Message> {
+        use login_window::Message::{Cancel, SignedIn};
+        let Some(window) = self.login_windows.get_mut(&id) else {
+            return Task::none();
+        };
+        let next = window.update(message.clone());
+        let signed_in = matches!(message, SignedIn(_));
+        if !signed_in && !matches!(message, Cancel) {
+            return next.map(move |message| Message::SignIn(id, message));
+        }
+        self.login_windows.remove(&id);
+        self.store = Some(saved_settings());
+        if let Screen::Settings(page) = &mut self.screen {
+            page.accounts_changed();
+        }
+        // A cancelled sign-in drops the install waiting for it too.
+        if std::mem::take(&mut self.install_after_sign_in) && signed_in {
+            let install = Message::Install(package::Message::RequestInstallation);
+            return Task::batch([window::close(id), Task::done(install)]);
+        }
+        if self.main_window.is_none() {
+            self.let_go_of_package(); // the main window was closed during the sign-in
+        }
+        window::close(id)
+    }
+
+    pub fn subscription(&self) -> Subscription<Message> {
+        // A board's preview shows its made-up devices only.
+        let devices = match preview::board() {
+            Some(_) => Subscription::none(),
+            None => subscriptions::devices(),
+        };
+        let dropped_files = match self.screen {
+            Screen::Main(_) => subscriptions::dropped_files(),
+            _ => Subscription::none(),
+        };
+        let install_steps = match &self.screen {
+            Screen::Progress(progress::ProgressScreen {
+                steps: Some(steps), ..
+            }) => subscriptions::install_progress(steps.clone())
+                .map(|(words, done)| Message::Progress(progress::Message::Step(words, done))),
+            _ => Subscription::none(),
+        };
+        let tab = event::listen_with(|event, status, _| match (event, status) {
+            (
+                Event::Keyboard(keyboard::Event::KeyPressed {
+                    key: Key::Named(key::Named::Tab),
+                    modifiers,
+                    ..
+                }),
+                Status::Ignored,
+            ) => Some(Message::TabPressed {
+                shift: modifiers.shift(),
+            }),
+            _ => None,
+        });
+        // Settings asks the helper every 2 s while a sign-in waits, else every 30 s.
+        let remote = match &self.screen {
+            Screen::Settings(screen) if self.store.as_ref().is_some_and(|s| s.remote_refresh()) => {
+                Subscription::run_with(
+                    remote::poll_every(screen.remote.status()).as_secs(),
+                    poll_ticks,
+                )
+            }
+            _ => Subscription::none(),
+        };
+        // Each frame while the install screen's two views swap.
+        let motion = match &self.screen {
+            Screen::Install(screen) if screen.moving() => {
+                window::frames().map(|now| Message::Install(package::Message::Frame(now)))
+            }
+            _ => Subscription::none(),
+        };
+        let windows = event::listen_with(|event, _status, id| match event {
+            Event::Window(window::Event::CloseRequested) => Some(Message::HideWindow),
+            Event::Window(window::Event::Rescaled(scale)) => Some(Message::Scaled(id, scale)),
+            // A sign-in window closed with its own button is a cancel (other windows are ignored).
+            Event::Window(window::Event::Closed) => {
+                Some(Message::SignIn(id, login_window::Message::Cancel))
+            }
+            _ => None,
+        });
+        let test_commands = match std::env::var("SIDELIGHT_TEST_COMMANDS") {
+            Ok(path) if option_env!("SIDELIGHT_TEST_SWITCHES").is_some() => {
+                Subscription::run_with(path, test_commands)
+            }
+            _ => Subscription::none(),
+        };
+        Subscription::batch([
+            test_commands,
+            devices,
+            subscriptions::tray(),
+            dropped_files,
+            install_steps,
+            subscriptions::tray_times(),
+            subscriptions::questions(),
+            subscriptions::later_starts(),
+            windows,
+            tab,
+            remote,
+            motion,
+            iced::system::theme_changes().map(Message::ModeChanged),
+            window::open_events().map(Message::WindowOpened),
+        ])
+    }
+
+    pub fn view(&self, window_id: window::Id) -> Element<'_, Message> {
+        if let Some(login_window) = self.login_windows.get(&window_id) {
+            return login_window
+                .view(self.look())
+                .map(move |message| Message::SignIn(window_id, message));
+        }
+        let mut page = vec![parts::gutter(self.view_top_bar())];
+        if let (Screen::Main(_), Some(setup)) = (&self.screen, &self.device_service) {
+            page.push(parts::gutter(device_service::view(self.look(), setup)));
+        }
+        if let Screen::Main(_) = &self.screen {
+            for (id, seen) in &self.untrusted {
+                if let Some(phone) = self.devices.iter().find(|d| d.device_id == *id) {
+                    page.push(parts::gutter(trust::view(self.look(), &phone.name, *seen)));
+                }
+            }
+        }
+        page.push(self.view_page());
+        let margins = iced::Padding::new(appearance::MARGIN)
+            .top(appearance::PAGE_TOP)
+            .right(appearance::MARGIN - appearance::GUTTER);
+        let base: Element<'_, Message> = container(column(page).spacing(appearance::GAP))
+            .padding(margins)
+            .into();
+        match self.questions.front() {
+            Some(question) => stack![base, self.view_question(question)].into(),
+            None => base,
+        }
+    }
+
+    fn view_page(&self) -> Element<'_, Message> {
+        let look = self.look();
+        let page = match &self.screen {
+            // Runs its list into the scroll handle's gutter itself.
+            Screen::Install(page) => {
+                let account = self.store.as_ref().and_then(|s| s.selected_account());
+                let email = account.map(|a| a.email().as_str());
+                let device = self.selected_device.is_some();
+                return page.view(look, device, email).map(Message::Install);
+            }
+            Screen::Main(page) => page.view(look, self.scale).map(Message::Main),
+            Screen::Settings(page) => {
+                return page
+                    .view(look, &self.store, &self.locale, &self.wifi)
+                    .map(Message::Settings);
+            }
+            Screen::Progress(page) => page.view(look).map(Message::Progress),
+        };
+        parts::gutter(page)
+    }
+
+    /// A question before going on (a certificate reset, an app from another Apple ID), over the page it came from.
+    fn view_question<'a>(&self, question: &'a ConfirmationRequest) -> Element<'a, Message> {
+        use appearance::{INTER_SEMIBOLD, Symbol, style, symbol};
+        let look = self.look();
+        let title = row![
+            symbol(Symbol::Alert, 16.0, look.amber_dot),
+            text(&question.title).size(14).font(INTER_SEMIBOLD),
+        ]
+        .spacing(9)
+        .align_y(iced::Center);
+        let words = text(&question.message)
+            .size(appearance::TEXT)
+            .line_height(1.45)
+            .color(look.dim);
+        let answers = parts::choices(
+            look,
+            (t!("cancel").into(), Message::Answered(false)),
+            (t!("continue").into(), Some(Message::Answered(true))),
+        );
+        let dialog = container(
+            column![
+                title,
+                container(words).padding(iced::padding::top(8).bottom(16).left(25)),
+                answers,
+            ]
+            .width(Fill),
+        )
+        .width(400)
+        .padding(iced::Padding::new(18.0).bottom(16.0))
+        .style(move |_| style::menu_box(look, 14.0));
+        // Over the whole window, title bar too, as board 10; opaque, so nothing behind it can be pressed meanwhile.
+        iced::widget::opaque(
+            container(dialog)
+                .center(Fill)
+                .style(move |_| style::scrim(look)),
+        )
+    }
+
+    /// Back to the start unless an install is running or waiting for a sign-in, so the chosen
+    /// app's work folder (12 GB for a big game) isn't kept while Sidelight waits in the menu bar.
+    fn let_go_of_package(&mut self) -> bool {
+        let installing = matches!(&self.screen, Screen::Progress(p) if p.installing);
+        if installing || self.install_after_sign_in {
+            return false;
+        }
+        self.go_home();
+        true
+    }
+
+    /// Settings shows the chosen device: when another is chosen, or it is unplugged, its name and apps instead.
+    fn settings_device_changed(&mut self) -> Task<Message> {
+        match &mut self.screen {
+            Screen::Settings(screen) => screen
+                .device_changed(self.selected_device.clone())
+                .map(Message::Settings),
+            _ => Task::none(),
+        }
+    }
+
+    /// The main page, letting go of the chosen app. Its work folder (12 GB for a big game) is removed on another
+    /// thread, so the window keeps responding, once any install using it ends.
+    fn go_home(&mut self) {
+        let start = Screen::Main(Default::default());
+        let old = (
+            self.install_page.take(),
+            self.before_settings.take(),
+            std::mem::replace(&mut self.screen, start),
+        );
+        std::thread::spawn(move || drop(old));
+    }
+}
+
+/// Windows' title bar in the window's own colour, its words in the text's, dark or light with the computer (board 5).
+fn colour_title_bar(id: window::Id, look: appearance::Look) -> Task<Message> {
+    #[cfg(windows)]
+    return window::run(id, move |w| {
+        use window::raw_window_handle::RawWindowHandle;
+        use windows_sys::Win32::Graphics::Dwm::{
+            DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE,
+            DwmSetWindowAttribute,
+        };
+        let Ok(handle) = w.window_handle() else {
+            return;
+        };
+        let RawWindowHandle::Win32(handle) = handle.as_raw() else {
+            return;
+        };
+        // A COLORREF: 0x00BBGGRR.
+        let colorref = |c: iced::Color| {
+            let [r, g, b, _] = c.into_rgba8();
+            u32::from(r) | u32::from(g) << 8 | u32::from(b) << 16
+        };
+        let set = |attribute, value: u32| unsafe {
+            DwmSetWindowAttribute(
+                handle.hwnd.get() as _,
+                attribute as u32,
+                (&raw const value).cast(),
+                4,
+            );
+        };
+        set(DWMWA_USE_IMMERSIVE_DARK_MODE, u32::from(look.dark));
+        set(DWMWA_CAPTION_COLOR, colorref(look.bg));
+        set(DWMWA_TEXT_COLOR, colorref(look.text));
+    })
+    .discard();
+    #[cfg(not(windows))]
+    {
+        let _ = (id, look);
+        Task::none()
+    }
+}

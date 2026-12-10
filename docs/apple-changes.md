@@ -6,7 +6,7 @@ changed. The original Impactor repository is archived and 2.7.3 was its last rel
 Most of 2026's sign-in breaks were fixed by asking a different anisette server or presenting a different computer to
 Apple, which a program can try by itself. So this version carries a short list of anisette servers and Mac identities
 and moves on when Apple turns one away, keeps a local log of what Apple answered, and gives maintainers
-`plumesign check` commands that show a break before users meet it. This page also lists everything Sidelight contacts.
+`sidelight-cli check` commands that show a break before users meet it. This page also lists everything Sidelight contacts.
 
 The sign-in itself, and the current-Mac identity, are described in [sign-in.md](sign-in.md).
 
@@ -30,7 +30,7 @@ through one route can try the next by itself, as long as a working one is alread
 ## Routes
 
 A route is an anisette server plus the Mac identity presented to Apple: the `X-MMe-Client-Info` line and the user
-agent that goes with it (`Route` and `Identity` in `crates/plume_core/src/routes.rs`). The built-in list:
+agent that goes with it (`Route` and `Identity` in `crates/sidelight_core/src/routes.rs`). The built-in list:
 
 - Servers, in order: `https://mac-ani.jkcoxson.com` (the default since 2.7.2), `https://ani.sidestore.zip`,
   `https://ani.stikstore.app`, `https://ani.npeg.us`, `https://ani.iloader.app`.
@@ -59,7 +59,7 @@ under.
 ### Keeping the route that worked
 
 `DeveloperSession::keep_route` makes the sign-in's route the active one, and only after the new account's app token and
-team list have loaded (`account_from_session` in `crates/plume_store/src/gsa_account.rs`, `accounts_add_from_session`
+team list have loaded (`account_from_session` in `crates/sidelight_store/src/gsa_account.rs`, `accounts_add_from_session`
 in `store.rs`). A fallback that gets through the first step but fails later never replaces a working route. From then
 on, refreshes and every developer-service call use the active route (`AnisetteData::new`).
 
@@ -109,7 +109,7 @@ when Reset Anisette Data runs while it exists, each time through a `.new` file t
 ```
 
 A maintainer can edit it to put a proven server first, add a server, or add an identity proven with
-`plumesign check sign-in` (below), without a new build. With `"active": null` sign-ins start from the first server
+`sidelight-cli check sign-in` (below), without a new build. With `"active": null` sign-ins start from the first server
 with the first identity. SideStore keeps a public list of anisette servers, `https://servers.sidestore.io/servers.json`,
 a good place to find candidates.
 
@@ -131,7 +131,7 @@ original route after a fallback.
 ## The result log
 
 Every sign-in step and developer-service call adds one JSON line to `results.log` in the data folder
-(`crates/plume_core/src/results.rs`):
+(`crates/sidelight_core/src/results.rs`):
 
 ```
 {"mac":"MacBookPro17,1 Mac OS X;27.2.1;26B131","outcome":"code needed","server":"mac-ani.jkcoxson.com","step":"password step","t":1796000000}
@@ -152,7 +152,7 @@ Every sign-in step and developer-service call adds one JSON line to `results.log
   (developer service), `http <status>`, `refused, HTTP 503`, `code refused`, `sign-in expired`, `stopped in Sidelight`
   (cancelled by the user), `anisette server failed`, `no connection`, or `error`.
 - `by`: present only when the environment variable `SIDELIGHT_RESULTS_BY` is set, so lines added by a maintainer's
-  checks (for example `SIDELIGHT_RESULTS_BY=check plumesign account devices`) can be told apart from the app's own.
+  checks (for example `SIDELIGHT_RESULTS_BY=check sidelight-cli account devices`) can be told apart from the app's own.
 
 It never holds an email, password, token, team or device ID, device name, or Apple's message text: outcomes are codes,
 and developer-service addresses are cut down to their endpoint's words, without IDs or the query. Past about 400 KB it
@@ -161,22 +161,22 @@ anywhere. It is there so the user, or anyone the user shows it to, can see exact
 
 ## Health checks for maintainers
 
-`plumesign`, the command-line tool, has a `check` command for spotting Apple's changes early
-(`apps/plumesign/src/commands/check.rs`). Build it with:
+`sidelight-cli`, the command-line tool, has a `check` command for spotting Apple's changes early
+(`apps/sidelight-cli/src/commands/check.rs`). Build it with:
 
 ```
-cargo build --release -p plumesign
+cargo build --release -p sidelight-cli
 ```
 
 Each check prints one tab-separated line per result, so it can be read by a script.
 
-### `plumesign check sign-in`
+### `sidelight-cli check sign-in`
 
 Runs Apple's first password step through each route with a made-up address and a random password: no account is
 needed, and Apple's answer shows whether it lets the computer in through that route.
 
 ```
-plumesign check sign-in --data /tmp/sidelight-check
+sidelight-cli check sign-in --data /tmp/sidelight-check
 ```
 
 `--data` must be a folder of its own, never Sidelight's data folder: the check sets up its own anisette identity there
@@ -195,7 +195,7 @@ To try a single route, such as a new identity before it goes into `sign-in-route
 `--mac` (the client info line and user agent joined by `||`):
 
 ```
-plumesign check sign-in --data /tmp/sidelight-check \
+sidelight-cli check sign-in --data /tmp/sidelight-check \
   --server https://mac-ani.jkcoxson.com \
   --mac '<MacBookPro17,1> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>||akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0'
 ```
@@ -204,23 +204,23 @@ plumesign check sign-in --data /tmp/sidelight-check \
 tried about a dozen times in an hour (-20209), even one that belongs to nobody. An `@example.com` address is no help
 either: Apple answers it with -1 ("Unexpected response from IDMS Server"), which says nothing about the route.
 
-### `plumesign check routes`
+### `sidelight-cli check routes`
 
 ```
-plumesign check routes --data ~/.config/Sidelight
+sidelight-cli check routes --data ~/.config/Sidelight
 ```
 
 Prints the routes as Sidelight would read them from a data folder, without changing anything: one `active` line, then a
 `server` line for each server and a `mac` line for each identity.
 
-### `plumesign check profile`
+### `sidelight-cli check profile`
 
 ```
-plumesign check profile --team <TEAM> --udid <UDID>
+sidelight-cli check profile --team <TEAM> --udid <UDID>
 ```
 
 Checks that Apple still issues a profile and the device still takes it, with the saved sign-in (the selected account
-in the data folder, which the app and `plumesign account login` share). It registers an App ID named "Sidelight Watch"
+in the data folder, which the app and `sidelight-cli account login` share). It registers an App ID named "Sidelight Watch"
 (`watch.impactor.<team>`) once per team and keeps it, asks Apple for that App ID's team provisioning profile, installs
 the profile on the device (by cable or Wi-Fi), and removes the device's older profiles for that App ID. No app, data
 or other profile on the device is touched. It prints `installed <expiry date> <n> old removed`, or
@@ -230,7 +230,7 @@ result log, so run it with `SIDELIGHT_RESULTS_BY` set.
 
 ### The account lists
 
-`plumesign account certificates`, `plumesign account devices` and `plumesign account app-ids` (`--team` picks a team)
+`sidelight-cli account certificates`, `sidelight-cli account devices` and `sidelight-cli account app-ids` (`--team` picks a team)
 make read-only developer-service calls of the kind a refresh makes, with the saved sign-in. They show a change in the
 developer service, or a sign-in that has run out (developer error 1100), before a refresh fails.
 
@@ -243,8 +243,8 @@ once, and into `routes.rs` for the next version.
 ## What Sidelight contacts
 
 In the code, the only web clients Sidelight uses are the anisette client (`3rdparty/omnisette`), Apple's sign-in and
-developer service (`plume_core::client`), the Tailscale helper's local address (`127.0.0.1` only) and Windows' Set up
-(`crates/plume_utils/src/device_service_setup.rs`). Devices are reached through `idevice`.
+developer service (`sidelight_core::client`), the Tailscale helper's local address (`127.0.0.1` only) and Windows' Set up
+(`crates/sidelight_utils/src/device_service_setup.rs`). Devices are reached through `idevice`.
 
 | Who | When | What it gets |
 |---|---|---|
@@ -274,35 +274,35 @@ route file stay in the data folder, and nothing is collected or sent anywhere el
 - Installs and refreshes on the device are not in the result log; it covers sign-in and developer-service calls.
 - The anisette client, inherited from omnisette, does not check TLS certificates on its requests to the anisette server
   and to Apple's provisioning addresses (`danger_accept_invalid_certs`, marked as a to-do in the code). Sign-in and
-  developer-service requests go through `plume_core::client`, which trusts Apple's root certificate
+  developer-service requests go through `sidelight_core::client`, which trusts Apple's root certificate
   (`apple_root.der`).
 
 ## How it was tested
 
-- Unit tests, `cargo test -p plume_core`, in `routes.rs`: `only_the_original_route_uses_the_data_folder`,
+- Unit tests, `cargo test -p sidelight_core`, in `routes.rs`: `only_the_original_route_uses_the_data_folder`,
   `reset_starts_again_from_the_original_route` (with the original server moved down the list first) and
   `candidates_start_with_the_active_route`.
-- `plumesign check sign-in` through every built-in route, run repeatedly in December 2026. Apple accepted the routes
+- `sidelight-cli check sign-in` through every built-in route, run repeatedly in December 2026. Apple accepted the routes
   through `mac-ani.jkcoxson.com`, `ani.stikstore.app` and `ani.iloader.app` at its first step; `ani.sidestore.zip`
   and `ani.npeg.us` answered but failed to give anisette data (`server failed`), which a sign-in passes over in the
   same way. A second Mac, `<Mac17,5> <Mac OS X;27.2.1;26B131>`, was also accepted through the first server.
-- `plumesign check profile` on an iPad: afterwards the device held exactly one test profile, and every other profile
+- `sidelight-cli check profile` on an iPad: afterwards the device held exactly one test profile, and every other profile
   on it was still in place.
 - The result log in real installs on macOS: the developer-service calls added only endpoint words, outcomes and times.
 
 ## Code map
 
-- `crates/plume_core/src/routes.rs`: `Route`, `Identity`, `Routes` (`load`, `active`, `candidates`, `remember`),
+- `crates/sidelight_core/src/routes.rs`: `Route`, `Identity`, `Routes` (`load`, `active`, `candidates`, `remember`),
   `apply`, `reset`, tests.
-- `crates/plume_core/src/results.rs`: `record`, `outcome`, `endpoint`.
-- `crates/plume_core/src/auth/anisette_data.rs`: `with_route`, `first_answering`, `current`.
-- `crates/plume_core/src/auth/account/login.rs`: moving on after `Error::SignInRefused`, the result-log lines for the
+- `crates/sidelight_core/src/results.rs`: `record`, `outcome`, `endpoint`.
+- `crates/sidelight_core/src/auth/anisette_data.rs`: `with_route`, `first_answering`, `current`.
+- `crates/sidelight_core/src/auth/account/login.rs`: moving on after `Error::SignInRefused`, the result-log lines for the
   password step and the whole sign-in.
-- `crates/plume_core/src/developer/session.rs`: `keep_route`, a result-log line for every developer-service call.
-- `crates/plume_store/src/gsa_account.rs`, `crates/plume_store/src/store.rs`: where a new sign-in keeps its route.
+- `crates/sidelight_core/src/developer/session.rs`: `keep_route`, a result-log line for every developer-service call.
+- `crates/sidelight_store/src/gsa_account.rs`, `crates/sidelight_store/src/store.rs`: where a new sign-in keeps its route.
 - `3rdparty/omnisette/src/lib.rs`, `3rdparty/omnisette/src/remote_anisette_v3.rs`: the server and identity a route
   sets (`set_anisette_url_v3`, `set_client_identity`).
-- `apps/plumeimpactor/src/screen/settings.rs`: Reset Anisette Data.
-- `apps/plumesign/src/commands/check.rs`: `check sign-in`, `check routes`, `check profile`.
-- What Sidelight contacts: `crates/plume_utils/src/device_service_setup.rs`, `apps/plumeimpactor/src/remote/tailnet.rs`,
-  `tools/sidelight-tailnet/main.go`, `apps/plumeimpactor/src/reminders.rs`, `apps/plumeimpactor/src/screen/general.rs`.
+- `apps/sidelight/src/screen/settings.rs`: Reset Anisette Data.
+- `apps/sidelight-cli/src/commands/check.rs`: `check sign-in`, `check routes`, `check profile`.
+- What Sidelight contacts: `crates/sidelight_utils/src/device_service_setup.rs`, `apps/sidelight/src/remote/tailnet.rs`,
+  `tools/sidelight-tailnet/main.go`, `apps/sidelight/src/reminders.rs`, `apps/sidelight/src/screen/general.rs`.

@@ -1,0 +1,119 @@
+//! The apps kept for Auto Refresh, from the tray's menu: Refresh Now, Forget, and the menu's list kept current.
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use iced::Task;
+use rust_i18n::t;
+use sidelight_utils::Device;
+
+use super::{CONNECTED, Message, Sidelight, saved_settings};
+use crate::background::{Threads, run};
+use crate::refresh::{ConnectedDevices, Refresher, app_name};
+use crate::tray::Tray;
+
+/// How long Refresh Now waits for the device to come in reach.
+const WAIT: Duration = Duration::from_secs(60);
+
+/// The device once it's in reach, looked for each second until `WAIT` has gone.
+async fn in_reach(connected: &ConnectedDevices, udid: &str) -> Option<Device> {
+    let since = Instant::now();
+    loop {
+        let found = connected.lock().ok().and_then(|c| c.get(udid).cloned());
+        if found.is_some() || since.elapsed() > WAIT {
+            return found;
+        }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+}
+
+fn remove_folder(folder: &Path) {
+    if !folder.exists() {
+        return;
+    }
+    match std::fs::remove_dir_all(folder) {
+        Ok(()) => log::info!("Deleted app at {folder:?}"),
+        Err(e) => log::error!("Failed to delete app at {folder:?}: {e}"),
+    }
+}
+
+impl Sidelight {
+    /// Renews the kept app at folder `app` on the device `udid` now, away from Auto Refresh's own passes.
+    pub(super) fn refresh_now(&self, udid: String, app: String) -> Task<Message> {
+        if let (Some(connected), Some(store)) = (CONNECTED.get().cloned(), self.store.clone()) {
+            let _ = run(Threads::One, move || async move {
+                let Some(phone) = store.get_refresh_device(&udid) else {
+                    return;
+                };
+                let Some(kept) = phone.apps.iter().find(|a| a.path.to_string_lossy() == app) else {
+                    return;
+                };
+                log::info!("Refresh Now: {:?} on {udid}, once it's in reach", kept.path);
+                let Some(device) = in_reach(&connected, &udid).await else {
+                    log::error!("Refresh Now: {udid} wasn't in reach within a minute");
+                    return;
+                };
+                let refresher = Refresher::new();
+                let refreshed = refresher
+                    .refresh_app(&store, phone, kept, &device, None)
+                    .await;
+                if let Err(e) = refreshed {
+                    log::error!("Refresh Now: {:?} on {udid} failed: {e}", kept.path);
+                    let (name, phone) = (app_name(kept), &phone.name);
+                    let text = t!(
+                        "notice_refresh_failed",
+                        app = name,
+                        phone = phone,
+                        error = e
+                    );
+                    crate::remote::notice(&text);
+                }
+            });
+        }
+        Task::done(Message::UpdateTray)
+    }
+
+    /// No longer refreshes the app at folder `app` on device `udid`: its kept copy and any reminder go.
+    pub(super) fn forget(&mut self, udid: &str, app: &str) -> Task<Message> {
+        let Some(store) = &mut self.store else {
+            return Task::done(Message::UpdateTray);
+        };
+        let Some(mut phone) = store.get_refresh_device(udid).cloned() else {
+            return Task::done(Message::UpdateTray);
+        };
+        let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut phone.apps)
+            .into_iter()
+            .partition(|kept| kept.path.to_string_lossy() == app);
+        for kept in gone {
+            let folder = kept.path.clone();
+            #[cfg(target_os = "macos")]
+            {
+                let name = phone.name.clone();
+                let _ = run(Threads::One, move || async move {
+                    crate::reminders::remove_reminders(&name, &[kept]).await
+                });
+            }
+            std::thread::spawn(move || remove_folder(&folder));
+        }
+        phone.apps = kept;
+        let saved = if phone.apps.is_empty() {
+            store.remove_refresh_device_sync(udid)
+        } else {
+            store.add_or_update_refresh_device_sync(phone)
+        };
+        if let Err(e) = saved {
+            log::error!("Forget not saved: {e}");
+        }
+        self.store = Some(saved_settings());
+        Task::done(Message::UpdateTray)
+    }
+
+    /// The settings read again, and the tray's list of kept apps with them.
+    pub(super) fn update_tray(&mut self) {
+        let store = saved_settings();
+        match &mut self.tray {
+            Some(tray) => tray.update(&store),
+            None => self.tray = Some(Tray::new(&store)),
+        }
+        self.store = Some(store);
+    }
+}

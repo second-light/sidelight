@@ -1,10 +1,10 @@
 [package]
 name = "decompress"
 edition.workspace = true
-version.workspace = true
-authors.workspace = true
-license.workspace = true
-repository.workspace = true
+version = "0.6.0"
+authors = ["Dotan Nahum <dotan@rng0.io>"]
+license = "Apache-2.0"
+repository = "https://github.com/rusty-ferris-club/decompress"
 
 [features]
 default = []

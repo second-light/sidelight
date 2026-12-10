@@ -6,8 +6,8 @@ on:
       - v*
   workflow_dispatch:
 env:
-  BINARY_NAME: plumeimpactor
-  BINARY_NAME_CLI: plumesign
+  BINARY_NAME: sidelight
+  BINARY_NAME_CLI: sidelight-cli
   BUNDLE_NAME: Sidelight
 
 jobs:
@@ -78,8 +78,8 @@ jobs:
         run: |
           cargo build --bins --workspace --release --target ${{ matrix.target }}
           mkdir -p dist
-          cp target/${{ matrix.target }}/release/plumeimpactor.exe dist/Sidelight-windows-${{ matrix.arch }}-portable.exe
-          cp target/${{ matrix.target }}/release/plumesign.exe dist/plumesign-windows-${{ matrix.arch }}.exe
+          cp target/${{ matrix.target }}/release/sidelight.exe dist/Sidelight-windows-${{ matrix.arch }}-portable.exe
+          cp target/${{ matrix.target }}/release/sidelight-cli.exe dist/sidelight-cli-windows-${{ matrix.arch }}.exe
 
       # The Tailscale helper for refresh from anywhere, with the leave-out list from its build.sh.
       - name: Build the Tailscale helper (Linux cross-compile)
@@ -99,8 +99,8 @@ jobs:
         run: |
           cargo build --bins --workspace --release --target ${{ matrix.target }}
           New-Item -ItemType Directory -Force -Path dist
-          Copy-Item "target/${{ matrix.target }}/release/plumeimpactor.exe" "dist/Sidelight-windows-${{ matrix.arch }}-portable.exe"
-          Copy-Item "target/${{ matrix.target }}/release/plumesign.exe" "dist/plumesign-windows-${{ matrix.arch }}.exe"
+          Copy-Item "target/${{ matrix.target }}/release/sidelight.exe" "dist/Sidelight-windows-${{ matrix.arch }}-portable.exe"
+          Copy-Item "target/${{ matrix.target }}/release/sidelight-cli.exe" "dist/sidelight-cli-windows-${{ matrix.arch }}.exe"
 
       - name: Build the Tailscale helper (Windows ARM64 native)
         if: matrix.arch == 'arm64'
@@ -192,8 +192,8 @@ jobs:
         run: |
           cargo build --bins --workspace --release --target "${{ matrix.target }}"
           mkdir -p dist
-          cp "target/${{ matrix.target }}/release/plumeimpactor" "dist/plumeimpactor-macos-${{ matrix.suffix }}"
-          cp "target/${{ matrix.target }}/release/plumesign" "dist/plumesign-macos-${{ matrix.suffix }}"
+          cp "target/${{ matrix.target }}/release/sidelight" "dist/sidelight-macos-${{ matrix.suffix }}"
+          cp "target/${{ matrix.target }}/release/sidelight-cli" "dist/sidelight-cli-macos-${{ matrix.suffix }}"
 
       - name: Upload ${{ matrix.arch }} Slice
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -372,7 +372,7 @@ jobs:
           mv prepare/**/*.dmg upload/
           mv prepare/**/*.appimage upload/
           mv prepare/**/*.exe upload/
-          mv prepare/**/plumesign* upload/
+          mv prepare/**/sidelight-cli* upload/
           # The licences of the helper's Go modules go with every release that carries the helper.
           cp tools/sidelight-tailnet/THIRD_PARTY_LICENSES.txt upload/
 

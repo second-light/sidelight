@@ -1,0 +1,183 @@
+//! Apple's own error words, in plain words where Sidelight knows what they mean.
+use rust_i18n::t;
+use sidelight_core::auth::Said;
+
+/// What the failed screen shows: its title, the words in the box, and any apps it names (bundle IDs).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlainError {
+    pub title: String,
+    pub body: String,
+    pub apps: Vec<String>,
+}
+
+/// iOS's limit of 3 apps at once from a free Apple ID, as the device words it.
+const THREE_APPS: &str = "maximum number of installed apps using a free developer profile";
+
+/// The phone doesn't trust this computer: no pairing record here, Don't Trust tapped, or one it no longer accepts.
+const NOT_TRUSTED: [&str; 3] = [
+    "missing PairRecordData",
+    "user denied pairing trust",
+    "device does not have pairing file",
+];
+
+pub fn plain_error(raw: &str) -> PlainError {
+    let title = t!("progress_failed").to_string();
+    if NOT_TRUSTED.iter().any(|words| raw.contains(words)) {
+        return PlainError {
+            title,
+            body: t!("progress_not_trusted").to_string(),
+            apps: Vec::new(),
+        };
+    }
+    let Some(at) = raw.find(THREE_APPS) else {
+        return PlainError {
+            title,
+            body: raw.to_string(),
+            apps: Vec::new(),
+        };
+    };
+    // The device lists the apps as quoted bundle IDs after its words.
+    let apps = raw[at + THREE_APPS.len()..]
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .map(str::to_string)
+        .collect();
+    PlainError {
+        title,
+        body: t!("progress_three_apps").to_string(),
+        apps,
+    }
+}
+
+/// The sign-in's words at the code step, in the person's language (Apple's own and technical words as they came).
+pub fn said(words: &Said) -> String {
+    match words {
+        Said::Apple(words) | Said::Other(words) => words.clone(),
+        Said::AppleCode(code) => t!("login_apple_error", code = code).to_string(),
+        Said::TypeTheCode => t!("login_type_code").to_string(),
+        Said::NoMoreCodes => t!("login_no_more_codes").to_string(),
+        Said::CodesPaused => t!("login_codes_paused").to_string(),
+        Said::CantTextNumber => t!("login_cant_text").to_string(),
+        Said::TextNotSent(code) => t!("login_text_not_sent", code = code).to_string(),
+        Said::NotSentToDevices(code) => t!("login_not_sent_to_devices", code = code).to_string(),
+        Said::NoAnswer(code) => t!("login_no_answer", code = code).to_string(),
+        Said::NotAccepted(code) => t!("login_not_accepted", code = code).to_string(),
+        Said::KeepsAsking => t!("login_keeps_asking").to_string(),
+        Said::NewAnisette => t!("login_new_anisette").to_string(),
+        Said::AskedAgain => t!("login_asked_again").to_string(),
+        Said::UseSms(why) => t!("login_use_sms", why = said(why)).to_string(),
+    }
+}
+
+/// Why a sign-in failed, in the person's language where the words are Sidelight's own.
+pub fn sign_in_error(e: &sidelight_core::Error) -> String {
+    use sidelight_core::Error;
+    match e {
+        Error::TwoFactor(words) => said(words),
+        Error::SignInExpired => t!("login_expired").to_string(),
+        Error::SignInRefused(why) => t!("login_refused", why = why).to_string(),
+        Error::StillRefused(_, apple) => t!("login_still_refused", apple = apple).to_string(),
+        e => e.to_string(),
+    }
+}
+
+/// The step's percentage, or none when the number isn't one (-1 marks a failure).
+pub fn percent_text(progress: i32) -> Option<String> {
+    (0..=100)
+        .contains(&progress)
+        .then(|| format!("{progress}%"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn percent_text_hides_minus_one() {
+        assert_eq!(percent_text(-1), None);
+    }
+
+    #[test]
+    fn percent_text_shows_0_to_100() {
+        assert_eq!(percent_text(42).as_deref(), Some("42%"));
+        assert_eq!(percent_text(0).as_deref(), Some("0%"));
+        assert_eq!(percent_text(100).as_deref(), Some("100%"));
+    }
+
+    #[test]
+    fn percent_text_hides_over_100() {
+        assert_eq!(percent_text(101), None);
+    }
+
+    #[test]
+    fn plain_error_three_apps() {
+        let raw = "Install error: This device has reached the maximum number of installed apps using a free \
+            developer profile: {(\n    \"com.example.one\",\n    \"com.example.two\",\n    \"com.example.three\"\n)}";
+        let e = plain_error(raw);
+        assert_eq!(
+            e.body,
+            "This device already has 3 apps from a free Apple ID. Delete one of them, then try again."
+        );
+        assert_eq!(
+            e.apps,
+            ["com.example.one", "com.example.two", "com.example.three"]
+        );
+    }
+
+    #[test]
+    fn plain_error_not_trusted() {
+        for raw in [
+            "Idevice error: Unexpected response: missing PairRecordData in pair record response",
+            "Idevice error: user denied pairing trust",
+            "Idevice error: device does not have pairing file",
+        ] {
+            assert!(
+                plain_error(raw)
+                    .body
+                    .starts_with("This device doesn't trust this computer yet.")
+            );
+        }
+    }
+
+    #[test]
+    fn sign_in_words_in_english_match_the_cli() {
+        use sidelight_core::Error;
+        let all = [
+            Said::Apple("Apple's own words.".into()),
+            Said::AppleCode("-22981".into()),
+            Said::TypeTheCode,
+            Said::NoMoreCodes,
+            Said::CodesPaused,
+            Said::CantTextNumber,
+            Said::TextNotSent(412),
+            Said::NotSentToDevices(500),
+            Said::NoAnswer(502),
+            Said::NotAccepted(400),
+            Said::KeepsAsking,
+            Said::NewAnisette,
+            Said::AskedAgain,
+            Said::UseSms(Box::new(Said::NotSentToDevices(500))),
+            Said::Other("error sending request".into()),
+        ];
+        for words in all {
+            assert_eq!(said(&words), words.to_string());
+        }
+        for e in [
+            Error::SignInExpired,
+            Error::SignInRefused("HTTP 503".into()),
+            Error::StillRefused(-22410, "Apple's own words.".into()),
+        ] {
+            assert_eq!(sign_in_error(&e), e.to_string());
+        }
+    }
+
+    #[test]
+    fn plain_error_passes_unknown_text_through() {
+        let raw = "Error: Developer API error 1100: Your session has expired. Please log in.";
+        let e = plain_error(raw);
+        assert_eq!(e.body, raw);
+        assert!(e.apps.is_empty());
+        assert_eq!(e.title, "Installation Failed");
+    }
+}

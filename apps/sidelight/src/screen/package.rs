@@ -1,0 +1,1036 @@
+//! The install screen (boards 7, 8, 9): the app's own view first, then More options with every option in groups; the
+//! label between them swaps the two (`motion.rs`).
+use std::path::PathBuf;
+use std::time::Instant;
+
+use iced::Alignment::{Center, End};
+use iced::Length::Fill;
+use iced::widget::text::LineHeight;
+use iced::widget::{Column, button, column, container, hover, image, row, stack, text, text_input};
+use iced::{Border, Color, Element, Radians, Rotation, Shadow, Task, Vector, padding};
+use rust_i18n::t;
+use sidelight_utils::{Package, PlistInfoTrait, SignerInstallMode, SignerMode, SignerOptions};
+use tiny_skia::{FillRule, Mask, PathBuilder, Transform};
+
+use super::parts::{
+    group, gutter, in_group, labelled, line, main_button, menu, menu_row, note, page_list, select,
+    setting, small, text_field, words,
+};
+use crate::appearance::{
+    self, GAP, INTER_SEMIBOLD, Look, Symbol, nudge, shift, standby, style, switch, symbol,
+    symbol_stroke, tick,
+};
+use crate::motion::{self, Direction, Parts};
+
+/// More options' list, snapped back to its top each time it opens.
+pub const OPTIONS: &str = "install-options";
+const MENU_W: f32 = 250.0;
+
+#[derive(Debug, Clone)]
+pub enum Message {
+    /// What is typed for the app's name, bundle ID and version.
+    Name(String),
+    BundleId(String),
+    Version(String),
+    /// A tick box or switch changed.
+    Set(Flag, bool),
+    Signing(SignerMode),
+    Mode(SignerInstallMode),
+    /// A file dialog for one kind of file, and what was picked in it.
+    Pick(Pick),
+    Picked(Pick, Vec<PathBuf>),
+    /// A tweak or bundle taken off the list, by its place in it.
+    Remove(usize),
+    ClearIcon,
+    ClearEntitlements,
+    MoreOptions,
+    Frame(Instant),
+    Menu(Option<Choice>),
+    /// The Apple ID row's button: Settings' accounts, or the sign-in window when there's none.
+    ChangeAccount,
+    Back,
+    RequestInstallation,
+}
+
+/// The options turned on and off.
+#[derive(Debug, Clone, Copy)]
+pub enum Flag {
+    OlderVersions,
+    FileSharing,
+    IpadFullscreen,
+    GameMode,
+    ProMotion,
+    OneProfile,
+    LiquidGlass,
+    ElleKit,
+    AutoRefresh,
+}
+
+/// The kinds of file the page asks for.
+#[derive(Debug, Clone, Copy)]
+pub enum Pick {
+    Tweaks,
+    Bundles,
+    Icon,
+    Entitlements,
+}
+
+/// The two choices drawn as a field with a menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Choice {
+    Mode,
+    Signing,
+}
+
+/// The views swapping: `t` seconds in, as of the last frame; `from`, the scroll handle's strength when a close began.
+#[derive(Debug, Clone, Copy)]
+struct Moving {
+    direction: Direction,
+    start: Instant,
+    t: f32,
+    from: f32,
+}
+
+pub struct PackageScreen {
+    pub selected_package: Option<Package>,
+    pub options: SignerOptions,
+    /// The app's own icon, and the picture chosen in its place, each in the iOS shape.
+    own_icon: Option<image::Handle>,
+    chosen_icon: Option<image::Handle>,
+    /// More options is open (or opening).
+    advanced: bool,
+    transition: Option<Moving>,
+    menu: Option<Choice>,
+}
+
+impl PackageScreen {
+    pub fn new(app: Option<Package>, options: SignerOptions) -> Self {
+        let own_icon = app
+            .as_ref()
+            .and_then(|app| app.app_icon_data.as_deref())
+            .and_then(icon_handle_from_bytes);
+        let chosen_icon = options.custom_icon.as_deref().and_then(icon_from_file);
+        Self {
+            selected_package: app,
+            options,
+            own_icon,
+            chosen_icon,
+            advanced: false,
+            transition: None,
+            menu: None,
+        }
+    }
+
+    /// Each part's opacity and offset now.
+    fn parts(&self) -> Parts {
+        match self.transition {
+            Some(m) => motion::parts(m.direction, m.t),
+            None => motion::rest(self.advanced),
+        }
+    }
+
+    /// Frames are needed while the views swap.
+    pub fn moving(&self) -> bool {
+        self.transition.is_some()
+    }
+
+    fn swap(&mut self) -> Task<Message> {
+        let now = Instant::now();
+        if let Some(m) = self.transition
+            && now.duration_since(m.start).as_secs_f32() < m.direction.len()
+        {
+            return Task::none();
+        }
+        // Closing while the handle still shows after opening: it fades from there, not from nothing.
+        let from = if self.advanced {
+            self.transition.map_or(0.0, |_| self.parts().hint)
+        } else {
+            1.0
+        };
+        self.advanced = !self.advanced;
+        self.menu = None;
+        let direction = if self.advanced {
+            Direction::Open
+        } else {
+            Direction::Close
+        };
+        self.transition = Some(Moving {
+            direction,
+            start: now,
+            t: 0.0,
+            from,
+        });
+        if self.advanced {
+            iced::widget::operation::snap_to(
+                OPTIONS,
+                iced::widget::operation::RelativeOffset::START,
+            )
+        } else {
+            Task::none()
+        }
+    }
+
+    pub fn update(&mut self, message: Message) -> Task<Message> {
+        match message {
+            Message::Name(typed) => {
+                self.options.custom_name = unless_own(typed, self.own(Package::get_name));
+            }
+            Message::BundleId(typed) => {
+                let own = self.own(Package::get_bundle_identifier);
+                self.options.custom_identifier = unless_own(typed, own);
+            }
+            Message::Version(typed) => {
+                self.options.custom_version = unless_own(typed, self.own(Package::get_version));
+            }
+            Message::Set(flag, on) => *self.flag(flag) = on,
+            Message::Signing(mode) => {
+                self.options.mode = mode;
+                self.menu = None;
+            }
+            Message::Mode(mode) => {
+                self.options.install_mode = mode;
+                self.menu = None;
+            }
+            Message::Pick(kind) => {
+                return Task::perform(pick(kind), move |files| Message::Picked(kind, files));
+            }
+            Message::Picked(kind, files) => self.picked(kind, files),
+            Message::Remove(place) => {
+                if let Some(tweaks) = &mut self.options.tweaks
+                    && place < tweaks.len()
+                {
+                    tweaks.remove(place);
+                }
+            }
+            Message::ClearIcon => {
+                self.options.custom_icon = None;
+                self.chosen_icon = None;
+            }
+            Message::ClearEntitlements => self.options.custom_entitlements = None,
+            Message::MoreOptions => return self.swap(),
+            Message::Frame(now) => {
+                if let Some(m) = &mut self.transition {
+                    m.t = super::preview::frame(now.duration_since(m.start).as_secs_f32());
+                    if m.t >= m.direction.lasts() {
+                        self.transition = None;
+                    }
+                }
+            }
+            Message::Menu(choice) => self.menu = choice,
+            // The window answers these (install_flow.rs).
+            Message::ChangeAccount | Message::Back | Message::RequestInstallation => {}
+        }
+        Task::none()
+    }
+
+    /// The app's own name, bundle ID or version, empty if it has none.
+    fn own(&self, read: impl Fn(&Package) -> Option<String>) -> String {
+        self.selected_package
+            .as_ref()
+            .and_then(read)
+            .unwrap_or_default()
+    }
+
+    fn flag(&mut self, flag: Flag) -> &mut bool {
+        let o = &mut self.options;
+        match flag {
+            Flag::OlderVersions => &mut o.features.support_minimum_os_version,
+            Flag::FileSharing => &mut o.features.support_file_sharing,
+            Flag::IpadFullscreen => &mut o.features.support_ipad_fullscreen,
+            Flag::GameMode => &mut o.features.support_game_mode,
+            Flag::ProMotion => &mut o.features.support_pro_motion,
+            Flag::OneProfile => &mut o.embedding.single_profile,
+            Flag::LiquidGlass => &mut o.features.support_liquid_glass,
+            Flag::ElleKit => &mut o.features.support_ellekit,
+            Flag::AutoRefresh => &mut o.refresh,
+        }
+    }
+
+    /// Tweaks join the list; of folders, only a framework, bundle or app extension; an icon or entitlements
+    /// file takes the place of any chosen before. A dialog closed with nothing picked changes nothing else.
+    fn picked(&mut self, kind: Pick, files: Vec<PathBuf>) {
+        match kind {
+            Pick::Tweaks => self.options.tweaks.get_or_insert_default().extend(files),
+            Pick::Bundles => {
+                for bundle in files.into_iter().filter(|f| is_bundle(f)) {
+                    self.options.tweaks.get_or_insert_default().push(bundle);
+                }
+            }
+            Pick::Icon => {
+                if let Some(file) = files.into_iter().next() {
+                    self.chosen_icon = icon_from_file(&file);
+                    self.options.custom_icon = Some(file);
+                }
+            }
+            Pick::Entitlements => {
+                if let Some(file) = files.into_iter().next() {
+                    self.options.custom_entitlements = Some(file);
+                }
+            }
+        }
+    }
+
+    /// The icon the app is shown and installed with.
+    fn shown_icon(&self) -> Option<image::Handle> {
+        self.chosen_icon.clone().or_else(|| self.own_icon.clone())
+    }
+
+    /// `account`: the Apple ID it signs with, if one is signed in.
+    pub fn view(
+        &self,
+        look: Look,
+        has_device: bool,
+        account: Option<&str>,
+    ) -> Element<'_, Message> {
+        let Some(pkg) = &self.selected_package else {
+            return column![
+                text(t!("options_no_package"))
+                    .size(appearance::TEXT_TITLE)
+                    .color(look.text),
+                text(t!("options_go_back_and_get_package")).color(look.dim),
+            ]
+            .spacing(appearance::INNER)
+            .into();
+        };
+        let parts = self.parts();
+        // Both views stay laid out, the hidden one faded to nothing, so neither has to be made in the middle of the motion.
+        let basic = standby(
+            !self.advanced,
+            shift(
+                parts.basic.1,
+                gutter(self.basic(look, parts.basic.0, pkg, account)),
+            ),
+        );
+        let options = standby(self.advanced, self.options(look, parts, pkg));
+        column![
+            stack![basic, options].width(Fill).height(Fill),
+            gutter(more_label(look, parts)),
+            gutter(self.buttons(look, has_device)),
+        ]
+        .spacing(GAP)
+        .into()
+    }
+
+    /// The options the app is installed with: a field left empty keeps the app's own name, bundle ID or version.
+    pub fn install_options(&self) -> SignerOptions {
+        let mut options = self.options.clone();
+        for field in [
+            &mut options.custom_name,
+            &mut options.custom_identifier,
+            &mut options.custom_version,
+        ] {
+            if field.as_deref().is_some_and(|v| v.trim().is_empty()) {
+                *field = None;
+            }
+        }
+        options
+    }
+
+    /// The app's name and icon as they'll be installed, for the progress screen.
+    pub fn face(&self) -> (String, Option<image::Handle>) {
+        let name = self
+            .install_options()
+            .custom_name
+            .or_else(|| self.selected_package.as_ref().and_then(|p| p.get_name()))
+            .unwrap_or_default();
+        (name, self.shown_icon())
+    }
+
+    /// The app's icon; clicked, it asks for another picture (or goes back to the app's own).
+    fn icon(
+        &self,
+        look: Look,
+        alpha: f32,
+        size: f32,
+        badge: f32,
+        hang: Vector,
+    ) -> Element<'static, Message> {
+        let picture = icon_picture(look, self.shown_icon(), size, alpha);
+        let pencil = container(symbol_stroke(Symbol::Pencil, 10.0, 2.2, look.text))
+            .center(badge)
+            .style(move |_| tile(look, badge / 2.0));
+        let corner = container(nudge(hang, pencil))
+            .align_right(size)
+            .align_bottom(size);
+        let message = match self.options.custom_icon {
+            Some(_) => Message::ClearIcon,
+            None => Message::Pick(Pick::Icon),
+        };
+        button(stack![picture, corner])
+            .padding(0)
+            .style(move |_, status| style::bare(look, status))
+            .on_press(message)
+            .into()
+    }
+
+    /// Board 7: the icon, the name, Auto Refresh and the Apple ID, in the middle of the page.
+    fn basic(
+        &self,
+        look: Look,
+        alpha: f32,
+        pkg: &Package,
+        account: Option<&str>,
+    ) -> Element<'_, Message> {
+        let look = look.fade(alpha);
+        let [name, id, version] = self.fields(pkg);
+        let icon = icon_shadow(
+            self.icon(look, alpha, 76.0, 24.0, Vector::new(6.0, 6.0)),
+            76.0,
+            0.22 * alpha,
+        );
+        let name_field = appearance::field_ring(
+            look,
+            text_input("", &name)
+                .on_input(Message::Name)
+                .size(15)
+                .font(INTER_SEMIBOLD)
+                .line_height(LineHeight::Absolute(18.0.into()))
+                .align_x(Center)
+                .padding([9, 11])
+                .width(260)
+                .style(move |_, status| style::field(look, status)),
+        );
+        let ident = column![
+            container(icon).padding(padding::bottom(4)),
+            name_field,
+            words(format!("{id} · {version}"), appearance::TEXT_HELP, look.dim),
+        ]
+        .spacing(10)
+        .align_x(Center);
+        let (shown, ink, change) = match account {
+            Some(email) => (email.to_string(), look.text, t!("change")),
+            None => (t!("not_signed_in").into(), look.dim, t!("sign_in")),
+        };
+        let who = row![
+            words(shown, appearance::TEXT, ink),
+            small(look, change.into(), None, Some(Message::ChangeAccount))
+        ]
+        .spacing(10)
+        .align_y(Center);
+        let rows = column![
+            setting(
+                look,
+                t!("options_auto_refresh"),
+                Some(t!("options_auto_refresh_help").into()),
+                switch(look, self.options.refresh, |on| Message::Set(
+                    Flag::AutoRefresh,
+                    on
+                ))
+            ),
+            line(look),
+            setting(look, t!("apple_id"), None, who),
+        ];
+        let rows = container(rows)
+            .width(440)
+            .padding(1)
+            .style(move |_| style::group(look));
+        container(column![ident, rows].spacing(22).align_x(Center))
+            .center(Fill)
+            .into()
+    }
+
+    /// Boards 8 and 9: every option, in two columns of groups that rise into place a row at a time.
+    fn options(&self, look: Look, parts: Parts, pkg: &Package) -> Element<'_, Message> {
+        let place = |k: usize, group: Element<'static, Message>| shift(parts.groups[k].1, group);
+        let fade = |k: usize| look.fade(parts.groups[k].0);
+        let left = column![
+            place(0, self.app_group(fade(0), parts.groups[0].0, pkg)),
+            place(1, self.entitlements_group(fade(1))),
+            place(2, self.tweaks_group(fade(2))),
+        ];
+        let right = column![
+            place(0, self.general_group(fade(0))),
+            place(1, self.advanced_group(fade(1))),
+            place(2, self.install_group(fade(2))),
+        ];
+        let columns = row![
+            left.spacing(GAP).width(Fill),
+            right.spacing(GAP).width(Fill)
+        ]
+        .spacing(GAP);
+        let resting = parts.thumb * parts.hint * self.transition.map_or(0.0, |m| m.from);
+        page_list(look, OPTIONS, columns, parts.thumb, resting)
+    }
+
+    /// The name, bundle ID and version the fields show: what was typed, else the app's own.
+    fn fields(&self, pkg: &Package) -> [String; 3] {
+        let o = &self.options;
+        [
+            (&o.custom_name, pkg.get_name()),
+            (&o.custom_identifier, pkg.get_bundle_identifier()),
+            (&o.custom_version, pkg.get_version()),
+        ]
+        .map(|(typed, own)| typed.clone().or(own).unwrap_or_default())
+    }
+
+    fn app_group(&self, look: Look, alpha: f32, pkg: &Package) -> Element<'static, Message> {
+        let [name, id, version] = self.fields(pkg);
+        let top = row![
+            self.icon(look, alpha, 52.0, 20.0, Vector::new(5.0, 5.0)),
+            labelled(look, t!("options_name"), field(look, name, Message::Name)),
+        ]
+        .spacing(10)
+        .align_y(End)
+        .padding(in_group(12.0, 0.0));
+        let body = column![
+            top,
+            labelled(
+                look,
+                t!("options_identifier"),
+                field(look, id, Message::BundleId)
+            )
+            .padding(in_group(8.0, 0.0)),
+            labelled(
+                look,
+                t!("options_version"),
+                field(look, version, Message::Version)
+            )
+            .padding(in_group(8.0, 12.0)),
+        ];
+        group(look, t!("options_app"), body)
+    }
+
+    fn entitlements_group(&self, look: Look) -> Element<'static, Message> {
+        let on = self.options.embedding.single_profile;
+        let file = self
+            .options
+            .custom_entitlements
+            .as_ref()
+            .and_then(|p| p.file_name())
+            .map(|n| n.to_string_lossy().into_owned());
+        let shown = file
+            .clone()
+            .unwrap_or_else(|| t!("options_no_entitlements").into());
+        let row = row![
+            symbol(Symbol::File, 16.0, look.dim),
+            words(
+                shown,
+                appearance::TEXT,
+                if on && file.is_some() {
+                    look.text
+                } else {
+                    look.dim
+                }
+            )
+            .width(Fill),
+            small(
+                look,
+                String::new(),
+                Some(Symbol::Plus),
+                on.then_some(Message::Pick(Pick::Entitlements))
+            ),
+            small(
+                look,
+                String::new(),
+                Some(Symbol::Minus),
+                (on && file.is_some()).then_some(Message::ClearEntitlements)
+            ),
+        ]
+        .spacing(8)
+        .align_y(Center)
+        .padding(in_group(8.0, 0.0));
+        let note =
+            container(note(look, t!("options_entitlements_warn"))).padding(in_group(6.0, 10.0));
+        group(look, t!("options_entitlements"), column![row, note])
+    }
+
+    fn tweaks_group(&self, look: Look) -> Element<'static, Message> {
+        let tweaks = self.options.tweaks.as_deref().unwrap_or_default();
+        let mut body = Column::new();
+        if tweaks.is_empty() {
+            body = body
+                .push(container(note(look, t!("options_no_tweaks"))).padding(in_group(10.0, 4.0)));
+        }
+        for (i, tweak) in tweaks.iter().enumerate() {
+            let name = tweak
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            body = body.push(
+                row![
+                    symbol(Symbol::File, 16.0, look.dim),
+                    words(name, appearance::TEXT, look.text).width(Fill),
+                    small(
+                        look,
+                        String::new(),
+                        Some(Symbol::Minus),
+                        Some(Message::Remove(i))
+                    ),
+                ]
+                .spacing(8)
+                .align_y(Center)
+                .padding(in_group(8.0, 0.0)),
+            );
+        }
+        let add = row![
+            small(
+                look,
+                t!("options_add_tweak").into(),
+                Some(Symbol::Plus),
+                Some(Message::Pick(Pick::Tweaks))
+            ),
+            small(
+                look,
+                t!("options_add_bundle").into(),
+                Some(Symbol::Plus),
+                Some(Message::Pick(Pick::Bundles))
+            ),
+        ]
+        .spacing(8)
+        .padding(in_group(8.0, 12.0));
+        group(look, t!("options_tweaks"), body.push(add))
+    }
+
+    fn general_group(&self, look: Look) -> Element<'static, Message> {
+        let f = &self.options.features;
+        let ticks = [
+            (
+                t!("options_support_versions"),
+                f.support_minimum_os_version,
+                Flag::OlderVersions,
+            ),
+            (
+                t!("options_file_sharing"),
+                f.support_file_sharing,
+                Flag::FileSharing,
+            ),
+            (
+                t!("options_ipad_fullscreen"),
+                f.support_ipad_fullscreen,
+                Flag::IpadFullscreen,
+            ),
+            (t!("options_game_mode"), f.support_game_mode, Flag::GameMode),
+            (
+                t!("options_pro_motion"),
+                f.support_pro_motion,
+                Flag::ProMotion,
+            ),
+        ];
+        group(look, t!("options_general"), ticked(look, ticks))
+    }
+
+    fn advanced_group(&self, look: Look) -> Element<'static, Message> {
+        let o = &self.options;
+        let ticks = [
+            (
+                t!("options_register_main_bundle"),
+                o.embedding.single_profile,
+                Flag::OneProfile,
+            ),
+            (
+                t!("options_liquid_glass"),
+                o.features.support_liquid_glass,
+                Flag::LiquidGlass,
+            ),
+            (
+                t!("options_ellekit"),
+                o.features.support_ellekit,
+                Flag::ElleKit,
+            ),
+            (t!("options_auto_refresh"), o.refresh, Flag::AutoRefresh),
+        ];
+        group(look, t!("options_advanced"), ticked(look, ticks))
+    }
+
+    fn install_group(&self, look: Look) -> Element<'static, Message> {
+        let mode = |m: SignerInstallMode| match m {
+            SignerInstallMode::Install => t!("install"),
+            SignerInstallMode::Export => t!("export"),
+        };
+        let chosen_mode = self.options.install_mode;
+        let modes = move || {
+            [SignerInstallMode::Install, SignerInstallMode::Export].map(|m| {
+                menu_row(
+                    look,
+                    mode(m).into(),
+                    None,
+                    m == chosen_mode,
+                    Message::Mode(m),
+                )
+            })
+        };
+        let signings = [
+            (
+                SignerMode::Pem,
+                t!("signing_apple_id"),
+                t!("signing_apple_id_help"),
+            ),
+            (
+                SignerMode::Adhoc,
+                t!("signing_none"),
+                t!("signing_none_help"),
+            ),
+            (
+                SignerMode::None,
+                t!("signing_keep"),
+                t!("signing_keep_help"),
+            ),
+        ];
+        let chosen_signing = self.options.mode;
+        let signing_name = signings
+            .iter()
+            .find(|s| s.0 == chosen_signing)
+            .map(|s| s.1.clone())
+            .unwrap_or_default();
+        let signings = move || {
+            signings.map(|(m, name, help)| {
+                menu_row(
+                    look,
+                    name.into(),
+                    Some(help.into()),
+                    m == chosen_signing,
+                    Message::Signing(m),
+                )
+            })
+        };
+        let body = column![
+            labelled(
+                look,
+                t!("options_mode"),
+                self.select(look, Choice::Mode, mode(chosen_mode).into(), modes)
+            )
+            .padding(in_group(8.0, 0.0)),
+            labelled(
+                look,
+                t!("options_signing"),
+                self.select(look, Choice::Signing, signing_name.into(), signings)
+            )
+            .padding(in_group(8.0, 12.0)),
+        ];
+        group(look, t!("options_install_group"), body)
+    }
+
+    /// A field you choose from, its menu's rows made only while it is open.
+    fn select<const N: usize>(
+        &self,
+        look: Look,
+        choice: Choice,
+        value: String,
+        rows: impl FnOnce() -> [Element<'static, Message>; N],
+    ) -> Element<'static, Message> {
+        let open = self.menu == Some(choice);
+        let toggle = Message::Menu((!open).then_some(choice));
+        select(
+            look,
+            open,
+            value,
+            Fill,
+            toggle,
+            Message::Menu(None),
+            move || menu(look, MENU_W, rows()),
+        )
+    }
+
+    fn buttons(&self, look: Look, has_device: bool) -> Element<'static, Message> {
+        let (ready, label, mark) = match self.options.install_mode {
+            SignerInstallMode::Install => (has_device, t!("install"), Symbol::Import),
+            SignerInstallMode::Export => (true, t!("export"), Symbol::Share),
+        };
+        let back = main_button(
+            look,
+            Symbol::Back,
+            t!("back").into(),
+            false,
+            Some(Message::Back),
+        );
+        let install = main_button(
+            look,
+            mark,
+            label.into(),
+            true,
+            ready.then_some(Message::RequestInstallation),
+        );
+        row![back.width(Fill), install.width(Fill)]
+            .spacing(10)
+            .into()
+    }
+}
+
+/// What was typed, or nothing when it's the app's own.
+fn unless_own(typed: String, own: String) -> Option<String> {
+    (typed != own).then_some(typed)
+}
+
+fn is_bundle(folder: &std::path::Path) -> bool {
+    let kind = folder.extension().and_then(|e| e.to_str());
+    kind.is_some_and(|kind| ["framework", "bundle", "appex"].contains(&kind))
+}
+
+/// The file dialog for one kind of file; nothing picked is an empty list.
+async fn pick(kind: Pick) -> Vec<PathBuf> {
+    let dialog = rfd::FileDialog::new();
+    let one = |file: Option<PathBuf>| -> Vec<PathBuf> { file.into_iter().collect() };
+    match kind {
+        Pick::Tweaks => dialog
+            .add_filter(t!("filter_tweaks"), &["deb", "dylib"])
+            .set_title(t!("dialog_tweaks"))
+            .pick_files()
+            .unwrap_or_default(),
+        Pick::Bundles => dialog
+            .set_title(t!("dialog_bundles"))
+            .pick_folders()
+            .unwrap_or_default(),
+        Pick::Icon => one(dialog
+            .add_filter(t!("filter_images"), &["png", "jpg", "jpeg"])
+            .set_title(t!("dialog_icon"))
+            .pick_file()),
+        Pick::Entitlements => one(dialog
+            .add_filter(t!("filter_entitlements"), &["plist", "xml", "entitlements"])
+            .set_title(t!("dialog_entitlements"))
+            .pick_file()),
+    }
+}
+
+/// Tick boxes, one to a row, with a line between rows.
+fn ticked<const N: usize>(
+    look: Look,
+    ticks: [(std::borrow::Cow<'static, str>, bool, Flag); N],
+) -> Element<'static, Message> {
+    let mut rows = Column::new();
+    for (i, (name, on, flag)) in ticks.into_iter().enumerate() {
+        if i > 0 {
+            rows = rows.push(line(look));
+        }
+        let row = row![tick(look, on), words(name, appearance::TEXT, look.text)]
+            .spacing(9)
+            .align_y(Center);
+        rows = rows.push(
+            // Grows with a label that wraps; one line is 29 high (30 for the first).
+            button(row)
+                .width(Fill)
+                .padding([if i > 0 { 6.5 } else { 7.0 }, 12.0])
+                .style(move |_, status| style::bare(look, status))
+                .on_press(Message::Set(flag, !on)),
+        );
+    }
+    rows.into()
+}
+
+fn field(look: Look, value: String, on_input: fn(String) -> Message) -> Element<'static, Message> {
+    appearance::field_ring(look, text_field(look, "", &value).on_input(on_input))
+}
+
+/// "More options" and "Fewer options" in one place, each with its arrow: one fades out as the other comes in.
+fn more_label(look: Look, parts: Parts) -> Element<'static, Message> {
+    let (more, fewer) = (
+        t!("more_options").to_string(),
+        t!("fewer_options").to_string(),
+    );
+    let (size, font) = (12.5, INTER_SEMIBOLD);
+    let width = appearance::text_width(&more, size, font)
+        .max(appearance::text_width(&fewer, size, font))
+        + 5.0
+        + 14.0;
+    let turn = Rotation::Floating(Radians(parts.arrow_deg.to_radians()));
+    let labels = move |ink: Color| {
+        let one = |words: &str, alpha: f32| {
+            let ink = ink.scale_alpha(alpha);
+            container(
+                row![
+                    text(words.to_string()).size(size).font(font).color(ink),
+                    symbol(Symbol::Chev, 14.0, ink).rotation(turn)
+                ]
+                .spacing(5)
+                .align_y(Center),
+            )
+            .center(Fill)
+        };
+        stack![one(&more, parts.more_label), one(&fewer, parts.fewer_label)]
+            .width(width)
+            .height(26.5)
+    };
+    container(
+        button(hover(labels(look.accent), labels(look.accent_hover)))
+            .padding(0)
+            .style(move |_, status| style::bare(look, status))
+            .on_press(Message::MoreOptions),
+    )
+    .center_x(Fill)
+    .into()
+}
+
+/// An app's icon at `size`, faded to `alpha`, or the grid when it has none.
+pub(super) fn icon_picture<M: 'static>(
+    look: Look,
+    icon: Option<image::Handle>,
+    size: f32,
+    alpha: f32,
+) -> Element<'static, M> {
+    match icon {
+        Some(handle) => image(handle).width(size).height(size).opacity(alpha).into(),
+        None => container(symbol(Symbol::Grid, size * 0.4, look.dim))
+            .center(size)
+            .style(move |_| tile(look, size * IOS_ICON_CORNER_RADIUS_FACTOR))
+            .into(),
+    }
+}
+
+/// The soft shadow under an app's icon `size` across, `strength` its darkest.
+pub(super) fn icon_shadow<'a, M: 'a>(
+    icon: impl Into<Element<'a, M>>,
+    size: f32,
+    strength: f32,
+) -> Element<'a, M> {
+    container(icon)
+        .style(move |_| container::Style {
+            shadow: Shadow {
+                color: Color::from_rgba(0.0, 0.0, 0.0, strength),
+                offset: Vector::new(0.0, 6.0),
+                blur_radius: 14.0,
+            },
+            border: iced::border::rounded(size * IOS_ICON_CORNER_RADIUS_FACTOR),
+            ..container::Style::default()
+        })
+        .into()
+}
+
+/// The raised fill with a fine line round it: an icon's empty tile, the pencil badge.
+fn tile(look: Look, radius: f32) -> container::Style {
+    container::Style {
+        background: Some(look.raised.into()),
+        border: Border {
+            color: look.line,
+            width: 1.0,
+            radius: radius.into(),
+        },
+        ..container::Style::default()
+    }
+}
+
+const IOS_ICON_CORNER_RADIUS_FACTOR: f32 = 0.225;
+/// The iOS icon's corner: the sides ease into the curve, unlike a plain quarter circle. Each point is how far back
+/// along the side coming in and how far on along the side going out, in corner radii: where the side ends, then
+/// three curves, each two handles and its end.
+const CORNER: [(f32, f32); 10] = [
+    (1.528_665, 0.0),
+    (1.088_493, 0.0),
+    (0.868_406_95, 0.0),
+    (0.631_493_8, 0.074_911_39),
+    (0.372_823_83, 0.169_059_56),
+    (0.169_059_56, 0.372_823_83),
+    (0.074_911_39, 0.631_493_8),
+    (0.0, 0.868_406_95),
+    (0.0, 1.088_493),
+    (0.0, 1.528_665),
+];
+
+/// An app's own icon (its picture file's bytes) in the iOS shape.
+pub(crate) fn icon_handle_from_bytes(data: &[u8]) -> Option<image::Handle> {
+    in_icon_shape(::image::load_from_memory(data).ok()?)
+}
+
+fn icon_from_file(file: &std::path::Path) -> Option<image::Handle> {
+    in_icon_shape(::image::open(file).ok()?)
+}
+
+/// The picture with all outside the icon shape see-through, its edge smoothed.
+fn in_icon_shape(picture: ::image::DynamicImage) -> Option<image::Handle> {
+    let mut rgba = picture.to_rgba8();
+    let (w, h) = rgba.dimensions();
+    let mut inside = Mask::new(w, h)?;
+    let outline = icon_outline(w as f32, h as f32)?;
+    inside.fill_path(&outline, FillRule::Winding, true, Transform::identity());
+    for (pixel, cover) in rgba.pixels_mut().zip(inside.data()) {
+        pixel.0[3] = scaled(pixel.0[3], *cover);
+    }
+    Some(image::Handle::from_rgba(w, h, rgba.into_raw()))
+}
+
+/// `a` × `b` ÷ 255, to the nearest whole step.
+fn scaled(a: u8, b: u8) -> u8 {
+    ((u32::from(a) * u32::from(b) + 127) / 255) as u8
+}
+
+/// The icon shape filling `width` by `height`: the one corner, turned to face each way.
+fn icon_outline(width: f32, height: f32) -> Option<tiny_skia::Path> {
+    let radius = width.min(height) * IOS_ICON_CORNER_RADIUS_FACTOR;
+    // Clockwise from the top right: where each corner is, the way back along the side coming in, the way on.
+    let corners = [
+        ((width, 0.0), (-1.0, 0.0), (0.0, 1.0)),
+        ((width, height), (0.0, -1.0), (-1.0, 0.0)),
+        ((0.0, height), (1.0, 0.0), (0.0, -1.0)),
+        ((0.0, 0.0), (0.0, 1.0), (1.0, 0.0)),
+    ];
+    type Corner = ((f32, f32), (f32, f32), (f32, f32));
+    let place = |((x, y), (bx, by), (ox, oy)): Corner, (back, on): (f32, f32)| {
+        (
+            x + radius * (back * bx + on * ox),
+            y + radius * (back * by + on * oy),
+        )
+    };
+    let mut shape = PathBuilder::new();
+    let (x, y) = place(corners[3], CORNER[9]);
+    shape.move_to(x, y);
+    for corner in corners {
+        let points = CORNER.map(|point| place(corner, point));
+        shape.line_to(points[0].0, points[0].1);
+        for c in points[1..].chunks_exact(3) {
+            shape.cubic_to(c[0].0, c[0].1, c[1].0, c[1].1, c[2].0, c[2].1);
+        }
+    }
+    shape.close();
+    shape.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    fn screen() -> PackageScreen {
+        PackageScreen::new(None, SignerOptions::default())
+    }
+
+    #[test]
+    fn an_emptied_field_keeps_the_apps_own() {
+        let mut s = screen();
+        s.options.custom_name = Some(String::new());
+        s.options.custom_identifier = Some("  ".into());
+        s.options.custom_version = Some(String::new());
+        let o = s.install_options();
+        assert_eq!(
+            (o.custom_name, o.custom_identifier, o.custom_version),
+            (None, None, None)
+        );
+        // The field itself keeps what was typed, so it can be cleared and typed afresh.
+        assert_eq!(s.options.custom_name.as_deref(), Some(""));
+        s.options.custom_name = Some("Mine".into());
+        assert_eq!(s.install_options().custom_name.as_deref(), Some("Mine"));
+        assert_eq!(s.face().0, "Mine");
+    }
+
+    #[test]
+    fn click_during_transition_is_ignored() {
+        let mut s = screen();
+        let _ = s.update(Message::MoreOptions);
+        let first = s.transition.map(|m| m.start);
+        let _ = s.update(Message::MoreOptions);
+        assert!(s.advanced);
+        assert_eq!(s.transition.map(|m| m.start), first);
+        // Once it has moved, Fewer options works, even while the scroll handle still shows.
+        s.transition = s.transition.map(|m| Moving {
+            start: m.start - Duration::from_secs_f32(motion::OPEN_LEN),
+            ..m
+        });
+        let _ = s.update(Message::MoreOptions);
+        assert!(!s.advanced);
+        assert_eq!(s.transition.map(|m| m.direction), Some(Direction::Close));
+    }
+
+    #[test]
+    fn reopen_scrolls_to_top() {
+        let mut s = screen();
+        let settle = |s: &mut PackageScreen| {
+            let start = s.transition.map(|m| m.start).unwrap_or_else(Instant::now);
+            let _ = s.update(Message::Frame(start + Duration::from_secs(5)));
+        };
+        assert_eq!(s.update(Message::MoreOptions).units(), 1);
+        settle(&mut s);
+        assert!(s.transition.is_none());
+        assert_eq!(s.update(Message::MoreOptions).units(), 0);
+        settle(&mut s);
+        // Closed and still: the list isn't drawn, so the next one starts afresh, and is snapped to its top as well.
+        assert!(s.parts().groups.iter().all(|g| g.0 == 0.0));
+        assert_eq!(s.update(Message::MoreOptions).units(), 1);
+    }
+}

@@ -123,7 +123,7 @@ Sidelight's side of Tailscale is a small Go program, `sidelight-tailnet` (`tools
 | `libtailscale` (the Go code as a C library) | Mature and fast | Hands connections over with Unix-only calls (`syscall.Socketpair`, `syscall.UnixRights`), so it doesn't build for Windows |
 | Tailscale's own `tailscaled`, bundled | Mature and fast | Made to run as a system service: more to start, configure and stop |
 
-How Sidelight and the helper talk (`apps/plumeimpactor/src/remote/tailnet.rs`):
+How Sidelight and the helper talk (`apps/sidelight/src/remote/tailnet.rs`):
 
 1. `TailnetProcess::start()` runs `sidelight-tailnet --state <data folder>/tailscale --hostname sidelight-<computer name>` with its standard input, output and error as pipes, and no console window on Windows.
 2. The helper starts a tsnet node and its loopback server (`tsnet.Server.Loopback()`), which listens on 127.0.0.1 only and serves a SOCKS5 proxy onto the tailnet and Tailscale's LocalAPI. tsnet makes a random password for each at every start. The helper writes one JSON line to its standard output, `{"addr": ..., "proxy_cred": ..., "localapi_cred": ...}`, and nothing else.
@@ -136,7 +136,7 @@ A separate process rather than a library: the Go code can't be linked into Sidel
 The rest of its life cycle:
 
 - A lock file in the state folder (`helper.lock`: `flock` on macOS and Linux, `LockFileEx` on Windows) stops two helpers using one folder. A start that finds it held ("state folder in use") is tried again for up to 10 s while the old helper ends.
-- `helper_step()` (`apps/plumeimpactor/src/remote/mod.rs`) starts the helper again when it has died, or when it has left 3 status requests in a row unanswered, but never more often than every 20 s. Starting happens outside the shared lock, so Settings doesn't freeze while a helper starts.
+- `helper_step()` (`apps/sidelight/src/remote/mod.rs`) starts the helper again when it has died, or when it has left 3 status requests in a row unanswered, but never more often than every 20 s. Starting happens outside the shared lock, so Settings doesn't freeze while a helper starts.
 - A pass that runs while the helper is still connecting waits up to 15 s for it to leave `Starting` (`still_starting()`). Without the wait, the first pass after Sidelight opened ran in the same second as the helper's start and gave up until the next pass, 3 minutes later.
 - The HTTP client keeps no idle connections (`pool_max_idle_per_host(0)`). Each request runs on whichever Tokio runtime makes it, and a connection kept from a runtime that had gone idle hung the next request for the whole 10 s timeout.
 - Before the first sign-in, Go writes empty lists and maps in the status as `null`; `null_as_default` reads them as empty. Without it, Settings showed "Not working" and no QR code until a sign-in that couldn't start.
@@ -165,13 +165,13 @@ Inside Apple's tunnel, idevice runs its own userspace TCP, the `jktcp` crate. Tw
 | 0.1.8, idevice's packet size (15,940 bytes: the link size less 60) | Keeps up to 1 MiB in flight, but large writes timed out: a packet capture showed the iPad stops acknowledging packets of that size. |
 | 0.1.8, 4,000-byte packets | 50 MB sent over AFC at 11.3 MB/s; a profile installed in 0.31 s. |
 
-Packet sizes from 1,220 to 8,000 bytes all worked. Sidelight locks `jktcp` at 0.1.8 (idevice's pinned revision builds with it unchanged) and sets `TUNNEL_MSS` (4,000, `crates/plume_utils/src/remote.rs`) on every tunnel it opens, the one Utilities uses to make a pairing file included. Over the internet, with 30 to 80 ms for each round trip, waiting for every packet would be far slower still. The capture came from jktcp's own `pcap()` handle, which `tcpdump -r` reads without administrator rights.
+Packet sizes from 1,220 to 8,000 bytes all worked. Sidelight locks `jktcp` at 0.1.8 (idevice's pinned revision builds with it unchanged) and sets `TUNNEL_MSS` (4,000, `crates/sidelight_utils/src/remote.rs`) on every tunnel it opens, the one Utilities uses to make a pairing file included. Over the internet, with 30 to 80 ms for each round trip, waiting for every packet would be far slower still. The capture came from jktcp's own `pcap()` handle, which `tcpdump -r` reads without administrator rights.
 
 ### Setting up each phone: the pairing
 
-The remote pairing is the file Sidelight's Utilities already make: `plume_<udid>.plist` in the data folder (`Device::ensure_remote_pairing()`, `get_rsd_pairing_file()` in `crates/plume_utils/src/device.rs`). Sidelight opens CoreDeviceProxy over usbmuxd, finds the untrusted tunnel service, and pairs with a new identity; the phone asks "Trust This Computer?". An existing file is reused, so a phone already paired there needs no new Trust.
+The remote pairing is the file Sidelight's Utilities already make: `plume_<udid>.plist` in the data folder (`Device::ensure_remote_pairing()`, `get_rsd_pairing_file()` in `crates/sidelight_utils/src/device.rs`). Sidelight opens CoreDeviceProxy over usbmuxd, finds the untrusted tunnel service, and pairs with a new identity; the phone asks "Trust This Computer?". An existing file is reused, so a phone already paired there needs no new Trust.
 
-`pair_phone()` (`apps/plumeimpactor/src/remote/setup.rs`) runs only with the switch on, only for a phone in the Auto Refresh list, and only when:
+`pair_phone()` (`apps/sidelight/src/remote/setup.rs`) runs only with the switch on, only for a phone in the Auto Refresh list, and only when:
 
 - the user turns the switch on: every such phone plugged in or on the same Wi-Fi at that moment (`pair_connected()`);
 - an install with Auto Refresh ticked finishes;
@@ -195,17 +195,17 @@ When no device answers, Settings shows "Not found on your Tailscale" and the nam
 
 ### Reaching the phone
 
-`remote::reach::reach()` and `crates/plume_utils/src/remote.rs`:
+`remote::reach::reach()` and `crates/sidelight_utils/src/remote.rs`:
 
 1. The door. The RemotePairing door is usually on port 49152, but it can move to a higher port when the service restarts. `find_door()` tries the port that answered last time, then 49152 to 49215, 8 at a time so Tailscale's relay doesn't drop a burst, 3 s each and 30 s in all. Each try is a knock (`knock()`): the opening of pair-verify with a throwaway identity, which needs no pairing and stores nothing on the phone.
 2. The tunnel. `open_tunnel()` runs pair-verify with the saved pairing file, asks the phone for a tunnel port, opens Apple's TLS-PSK tunnel (`connect_tls_psk_tunnel_native`) with the key from pair-verify, starts jktcp inside it with 4,000-byte packets, and reads the service list (`RsdHandshake`), all within 30 s. A refusal at pair-verify becomes `Error::PairingRefused`.
-3. The device link. The result is a `Device` with `tunnel` set and no usbmuxd connection. `Device::link()` gives a `DeviceLink` (`crates/plume_utils/src/link.rs`), which opens misagent, installation_proxy and AFC through usbmuxd as before or, with a tunnel, through the tunnel's service list with idevice's `connect_rsd`. `install_profile()`, `installed_version()`, `installed_keychain()` and the update install all take the link, so a renewal runs the same code by either route. The tunnel lasts one refresh pass, as its adapter runs on the checker's runtime.
+3. The device link. The result is a `Device` with `tunnel` set and no usbmuxd connection. `Device::link()` gives a `DeviceLink` (`crates/sidelight_utils/src/link.rs`), which opens misagent, installation_proxy and AFC through usbmuxd as before or, with a tunnel, through the tunnel's service list with idevice's `connect_rsd`. `install_profile()`, `installed_version()`, `installed_keychain()` and the update install all take the link, so a renewal runs the same code by either route. The tunnel lasts one refresh pass, as its adapter runs on the checker's runtime.
 
 CoreDevice's own app list (`appservice`) fails over the tunnel ("XPC response missing CoreDevice.output"); installation_proxy does the same job.
 
 ### In the refresh checker
 
-- Route order (`route()`, `apps/plumeimpactor/src/refresh.rs`): the cable, then the same Wi-Fi, both as before; then, with the switch on and a pairing file for the phone, Tailscale. With the phone and the computer on one network, usbmuxd lists the phone and Tailscale is never asked.
+- Route order (`route()`, `apps/sidelight/src/refresh.rs`): the cable, then the same Wi-Fi, both as before; then, with the switch on and a pairing file for the phone, Tailscale. With the phone and the computer on one network, usbmuxd lists the phone and Tailscale is never asked.
 - Time limits: new profiles through Tailscale may take 5 minutes; a renewal that signs the app again, 30 minutes.
 - How much may be sent: what a re-sign has to send (only the changed files when the update record matches, otherwise the whole app; `Info.plist` always counts, `changes_size()`) may be at most 100 MB over a relayed connection, about 10 to 15 minutes through the relays, and 1 GB over a direct one (`send_limit()`). A bigger send is refused before anything is sent: the app is put on a list of apps waiting for the cable or the same Wi-Fi, the notice "<app> needs a full install: plug <phone> in or bring it home." is shown, and the app isn't tried through Tailscale again until it has been reached locally.
 - A phone that can't be reached is not a failed refresh: no retry wait starts, and it is knocked on again at the next pass, 3 minutes later. The running-out warning, from 2 days before, gives the advice "Join any Wi-Fi with Tailscale on, or plug it in."
@@ -216,13 +216,13 @@ CoreDevice's own app list (`appservice`) fails over the tunnel ("XPC response mi
 
 ### Keeping the computer awake
 
-A sleeping computer renews nothing. With the switch on and the computer on mains power, Sidelight keeps it from idle sleep while any app is due and can still be renewed from here: its phone is paired, it hasn't run out, and it isn't waiting for the cable (`keeps_awake()`; `apps/plumeimpactor/src/awake.rs`). On a Mac this is a power assertion, `PreventUserIdleSystemSleep`, named "Sidelight is renewing apps", which `pmset -g assertions` lists. On Windows it is `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` on a thread of its own. Neither needs administrator rights. The display may still turn off, and closing a laptop's lid still puts it to sleep.
+A sleeping computer renews nothing. With the switch on and the computer on mains power, Sidelight keeps it from idle sleep while any app is due and can still be renewed from here: its phone is paired, it hasn't run out, and it isn't waiting for the cable (`keeps_awake()`; `apps/sidelight/src/awake.rs`). On a Mac this is a power assertion, `PreventUserIdleSystemSleep`, named "Sidelight is renewing apps", which `pmset -g assertions` lists. On Windows it is `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` on a thread of its own. Neither needs administrator rights. The display may still turn off, and closing a laptop's lid still puts it to sleep.
 
 The decision is made again after every pass, so the hold ends once nothing is due or the computer goes on battery. Usually it lasts a few minutes every few days; for a phone that can't be reached, it can last until the day its app runs out.
 
 ### The reminder on the phone (Mac only)
 
-If the computer is off, or the phone stays out of reach, the warnings on the computer go unseen. On a Mac, Sidelight also keeps a reminder in the Reminders app, which iCloud carries to the phone (`apps/plumeimpactor/src/reminders.rs`, EventKit through the `objc2-event-kit` crate):
+If the computer is off, or the phone stays out of reach, the warnings on the computer go unseen. On a Mac, Sidelight also keeps a reminder in the Reminders app, which iCloud carries to the phone (`apps/sidelight/src/reminders.rs`, EventKit through the `objc2-event-kit` crate):
 
 - one reminder per app per phone, in a Reminders list named "Sidelight" in iCloud (made if missing), titled "Refresh <app> on <phone>", with the notes "Join Wi-Fi with Tailscale on, or plug it into the computer.";
 - due, with an alert, 2 days before the app stops opening, moved earlier into the daytime (09:00 to 21:00, the computer's time) when that falls at night (`alert_time()`);
@@ -275,16 +275,16 @@ In testing, 1,100 lines of log held no login link, and a set-up from nothing lef
 
 ### Unit tests
 
-`cargo test -p plumeimpactor -p plume_store -p plume_utils`, with no device or network:
+`cargo test -p sidelight -p sidelight_store -p sidelight_utils`, with no device or network:
 
-- The door search (`crates/plume_utils/src/remote.rs`): `door_ports_without_a_stored_door`, `door_ports_try_the_stored_door_first`, `find_door_takes_first_open`, `find_door_none` (on paused time, with the 30 s limit), and `knock_answers_only_to_a_real_hello`, which plays back the iPad's recorded answer to the knock (`testdata/rp-hello-reply.bin`).
+- The door search (`crates/sidelight_utils/src/remote.rs`): `door_ports_without_a_stored_door`, `door_ports_try_the_stored_door_first`, `find_door_takes_first_open`, `find_door_none` (on paused time, with the 30 s limit), and `knock_answers_only_to_a_real_hello`, which plays back the iPad's recorded answer to the knock (`testdata/rp-hello-reply.bin`).
 - The status reader (`remote/tailnet.rs`): `parse_status_reads_fixture` (`testdata/status.json`), `parse_status_needs_login`, `parse_status_reads_nulls_before_sign_in`, `status_from_a_second_runtime_while_the_first_is_idle`, `debug_print_hides_secrets`.
 - Finding the phone (`remote/setup.rs`): `tailscale_names`, `candidates_by_model_name`, `candidates_by_typed_address`, `candidates_by_typed_name`, `a_refusal_means_forgotten_only_where_the_phone_must_be`, `pairing_files_are_made_owner_only`, `a_pairing_not_made_stops_asking_for_trust`.
 - The helper and the switch (`remote/mod.rs`): `the_helper_is_started_again_but_never_in_a_loop`, `only_the_switch_asks_phones_to_trust_never_a_launch`, `one_reach_of_a_phone_at_a_time`, `notices_wait_a_day`, `the_bin_never_asks_finder` (the Bin is reached through `NSFileManager`, so macOS never asks to control Finder), `node_names`, `phone_lines`, `last_reached_wording`.
 - Reaching (`remote/reach.rs`): `waits_only_while_tailscale_is_starting`, `send_limits`, `renewed_elsewhere`, `advice_lines`.
 - Settings (`screen/remote.rs`): the Tailscale line, the phone lines, keys running out, how often it polls, the names offered, the QR picture and dates in each language.
 - The checker (`refresh.rs`): `route()`, `reminder_step()` and `keeps_awake()`; `awake.rs`: `holds_only_when_on_due_and_on_mains`; `reminders.rs`: `alert_times`, `titles_are_short_and_found_in_any_language`; `update.rs`: `only_what_changed_counts_towards_the_limit`.
-- The settings file (`crates/plume_store/src/store.rs`): `old_file_loads` (a 2.7.3 file), `older_reader_reads_new_file` (2.7.3's types read a file with the new fields), `new_file_round_trips`, `fresh_store_reminds_on_phone`.
+- The settings file (`crates/sidelight_store/src/store.rs`): `old_file_loads` (a 2.7.3 file), `older_reader_reads_new_file` (2.7.3's types read a file with the new fields), `new_file_round_trips`, `fresh_store_reminds_on_phone`.
 
 `go test` in `tools/sidelight-tailnet` runs `TestRedactHidesLinksAndEmails`.
 
@@ -294,10 +294,10 @@ Two tests use the real thing and are marked `#[ignore]`:
 
   ```
   SIDELIGHT_TEST_SWITCHES=1 SIDELIGHT_TAILNET_HELPER=<built helper> XDG_CONFIG_HOME=<scratch folder> \
-    cargo test -p plumeimpactor helper_process -- --ignored --test-threads=1
+    cargo test -p sidelight helper_process -- --ignored --test-threads=1
   ```
 
-- `holds_and_lets_go` (`awake.rs`, Mac) takes the real power assertion, checks that `pmset -g assertions` lists it, and that it is gone once let go: `cargo test -p plumeimpactor awake -- --ignored --nocapture`.
+- `holds_and_lets_go` (`awake.rs`, Mac) takes the real power assertion, checks that `pmset -g assertions` lists it, and that it is gone once let go: `cargo test -p sidelight awake -- --ignored --nocapture`.
 
 ### Measured
 
@@ -338,7 +338,7 @@ A test build on a Mac with Apple silicon, with its own data folder (`XDG_CONFIG_
 
 ### Test-only switches
 
-These work only in builds made with `SIDELIGHT_TEST_SWITCHES` set at compile time (`SIDELIGHT_TEST_SWITCHES=1 cargo build -p plumeimpactor`); release builds don't have them.
+These work only in builds made with `SIDELIGHT_TEST_SWITCHES` set at compile time (`SIDELIGHT_TEST_SWITCHES=1 cargo build -p sidelight`); release builds don't have them.
 
 - `SIDELIGHT_TAILNET_HELPER=<path>`: use this helper rather than the one beside Sidelight.
 - `SIDELIGHT_TEST_COMMANDS=<file>`: each new line added to the file does what the matching control in Settings does: `settings` (open Settings), `on`, `off`, `check`, `sign-out`; `end` scrolls Settings to its end.
@@ -361,16 +361,16 @@ tools/sidelight-tailnet/build.sh all             # mac and windows
 
 ## Code map
 
-- `apps/plumeimpactor/src/remote/mod.rs`: the switch (`apply_switch()`), the helper's life (`handle()`, `helper_step()`), each phone's state (`PhoneState`, `Hub`), "Check now", sign-out, key notices, the computer's Tailscale name.
-- `apps/plumeimpactor/src/remote/tailnet.rs`: starting the helper and talking to it (`TailnetProcess`, `TailnetHandle`), reading its status.
-- `apps/plumeimpactor/src/remote/setup.rs`: pairing a phone, its Tailscale name, finding it (`candidates()`, `locate_and_open()`, `forgotten()`), pairing files readable by their own user only.
-- `apps/plumeimpactor/src/remote/reach.rs`: the checker's way in (`reach()`), `send_limit()`, the advice lines, "renewed elsewhere".
-- `apps/plumeimpactor/src/screen/remote.rs`: the Settings section and the QR code.
-- `apps/plumeimpactor/src/refresh.rs`: where the checker uses all of this (`route()`, time limits, apps waiting for home, keeping awake, moving reminders).
-- `apps/plumeimpactor/src/awake.rs`: keeping the computer awake.
-- `apps/plumeimpactor/src/reminders.rs`: the reminder on the phone.
-- `crates/plume_utils/src/remote.rs`: the door search, the tunnel, `TUNNEL_MSS`.
-- `crates/plume_utils/src/link.rs`: `DeviceLink`, one way to a phone's services by usbmuxd or the tunnel.
-- `crates/plume_utils/src/device.rs`: `ensure_remote_pairing()`, `product_type()`, and the services that take the link.
-- `crates/plume_store/src/refresh.rs`: `RemoteLink`, what is saved per phone (its address, name, door port, when it was last reached, a typed name).
+- `apps/sidelight/src/remote/mod.rs`: the switch (`apply_switch()`), the helper's life (`handle()`, `helper_step()`), each phone's state (`PhoneState`, `Hub`), "Check now", sign-out, key notices, the computer's Tailscale name.
+- `apps/sidelight/src/remote/tailnet.rs`: starting the helper and talking to it (`TailnetProcess`, `TailnetHandle`), reading its status.
+- `apps/sidelight/src/remote/setup.rs`: pairing a phone, its Tailscale name, finding it (`candidates()`, `locate_and_open()`, `forgotten()`), pairing files readable by their own user only.
+- `apps/sidelight/src/remote/reach.rs`: the checker's way in (`reach()`), `send_limit()`, the advice lines, "renewed elsewhere".
+- `apps/sidelight/src/screen/remote.rs`: the Settings section and the QR code.
+- `apps/sidelight/src/refresh.rs`: where the checker uses all of this (`route()`, time limits, apps waiting for home, keeping awake, moving reminders).
+- `apps/sidelight/src/awake.rs`: keeping the computer awake.
+- `apps/sidelight/src/reminders.rs`: the reminder on the phone.
+- `crates/sidelight_utils/src/remote.rs`: the door search, the tunnel, `TUNNEL_MSS`.
+- `crates/sidelight_utils/src/link.rs`: `DeviceLink`, one way to a phone's services by usbmuxd or the tunnel.
+- `crates/sidelight_utils/src/device.rs`: `ensure_remote_pairing()`, `product_type()`, and the services that take the link.
+- `crates/sidelight_store/src/refresh.rs`: `RemoteLink`, what is saved per phone (its address, name, door port, when it was last reached, a typed name).
 - `tools/sidelight-tailnet/`: the helper (`main.go`, `lock_unix.go`, `lock_windows.go`, `main_test.go`, `build.sh`).

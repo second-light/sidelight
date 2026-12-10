@@ -35,7 +35,7 @@ Pairing files use the same words.
 
 ## How it works
 
-Each phone that appears on the cable gets a watch of its own (`plume_utils::trust::watch`), which runs until the phone
+Each phone that appears on the cable gets a watch of its own (`sidelight_utils::trust::watch`), which runs until the phone
 trusts the computer, refuses, or is unplugged:
 
 1. It reads the computer's pairing record for the phone from the device service. None means the phone was never paired
@@ -83,9 +83,9 @@ Release builds ignore it.
   (`SIDELIGHT_PREVIEW_TRUST`).
 
 ## Code map
-- `crates/plume_utils/src/trust.rs`: `Trust`, `Seen`, `RAISES`, `Device::trust`, `Device::pair`, `watch`, `answered`,
+- `crates/sidelight_utils/src/trust.rs`: `Trust`, `Seen`, `RAISES`, `Device::trust`, `Device::pair`, `watch`, `answered`,
   and their tests.
-- `apps/plumeimpactor/src/screen/trust.rs`: the watch for the app, the line (`view`), `preview`.
-- `apps/plumeimpactor/src/screen/mod.rs`: `DeviceConnected` (starts a watch for each new phone on the cable),
+- `apps/sidelight/src/screen/trust.rs`: the watch for the app, the line (`view`), `preview`.
+- `apps/sidelight/src/screen/mod.rs`: `DeviceConnected` (starts a watch for each new phone on the cable),
   `Message::Trust`, the `untrusted` list and the line on the main page.
-- `apps/plumeimpactor/src/screen/plain_error.rs`: `NOT_TRUSTED`, the failed install's words.
+- `apps/sidelight/src/screen/plain_error.rs`: `NOT_TRUSTED`, the failed install's words.

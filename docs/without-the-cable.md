@@ -73,9 +73,9 @@ In a build made with `SIDELIGHT_TEST_SWITCHES` set at compile time, `SIDELIGHT_P
 - The row's four states and the renamed switch photographed from a test build in both looks (`SIDELIGHT_PREVIEW_WIFI`).
 
 ## Code map
-- `crates/plume_utils/src/wifi.rs`: `Device::show_on_wifi`, `is_on`, and their tests.
-- `apps/plumeimpactor/src/screen/wifi.rs`: `Wifi`, `check` (after Trust), the row (`view`), `preview`.
-- `apps/plumeimpactor/src/screen/mod.rs`: `Message::Trust` starts the check, `Message::Wifi`, the `wifi` list.
-- `apps/plumeimpactor/src/screen/settings.rs`: `this_device` (the row), `pairing_files` (the switch).
-- `apps/plumeimpactor/src/remote/setup.rs`: `newer_pairing_files`, `send_pairing_file` (after an install).
-- `crates/plume_store/src/store.rs`: `newer_pairing_files`, saved with the other settings.
+- `crates/sidelight_utils/src/wifi.rs`: `Device::show_on_wifi`, `is_on`, and their tests.
+- `apps/sidelight/src/screen/wifi.rs`: `Wifi`, `check` (after Trust), the row (`view`), `preview`.
+- `apps/sidelight/src/screen/mod.rs`: `Message::Trust` starts the check, `Message::Wifi`, the `wifi` list.
+- `apps/sidelight/src/screen/settings.rs`: `this_device` (the row), `pairing_files` (the switch).
+- `apps/sidelight/src/remote/setup.rs`: `newer_pairing_files`, `send_pairing_file` (after an install).
+- `crates/sidelight_store/src/store.rs`: `newer_pairing_files`, saved with the other settings.

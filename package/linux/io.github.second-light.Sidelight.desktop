@@ -7,6 +7,6 @@ Comment=Feature rich iOS sideloading application
 Categories=Utility;
 
 Icon=io.github.second-light.Sidelight
-Exec=plumeimpactor
+Exec=sidelight
 Terminal=false
 StartupWMClass=io.github.second-light.Sidelight

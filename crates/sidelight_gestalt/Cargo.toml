@@ -1,0 +1,10 @@
+[package]
+name = "sidelight_gestalt"
+description = "The Mac's own UDID, read through MobileGestalt."
+edition.workspace = true
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

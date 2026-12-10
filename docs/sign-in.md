@@ -34,7 +34,7 @@ Try again later." Reset Anisette Data in Settings, under Troubleshooting, stays 
 The command-line tool signs in the same way:
 
 ```
-plumesign account login -u name@example.com
+sidelight-cli account login -u name@example.com
 ```
 
 It prints Apple's reason before each repeated prompt. At the code prompt, typing `sms` asks for a text (with a choice of
@@ -84,23 +84,23 @@ account, the `mac-ani.jkcoxson.com` server and the user agent above:
 account. The old Mac gets through this step too and only fails later, at the code endpoints.
 
 The user agent now travels with the anisette data. `AnisetteData::with_route`
-(`crates/plume_core/src/auth/anisette_data.rs`) takes it out of the provider's headers into
+(`crates/sidelight_core/src/auth/anisette_data.rs`) takes it out of the provider's headers into
 `AnisetteData::user_agent`, and it goes on the password step (`login.rs`), the app token (`token.rs`) and every code
 request (`code_headers` in `two_factor_auth.rs`). In 2.7.3 those sent hard-coded strings:
 `akd/1.0 CFNetwork/978.0.7 Darwin/18.7.0` for the first two and `Xcode` for the codes. The old `akd` string remains
 only as the fallback for a provider that gives no user agent.
 
-Sidelight's own sign-in now always passes an identity from its list of routes (`crates/plume_core/src/routes.rs`, see
+Sidelight's own sign-in now always passes an identity from its list of routes (`crates/sidelight_core/src/routes.rs`, see
 [apple-changes.md](apple-changes.md)), and the built-in identity there is this same Mac. So whatever Mac a server
 reports is no longer used, and `is_refused_mac` stays as the safeguard for any caller of omnisette that passes no
 identity. A computer set up under the old identity needs no reset: its saved anisette state keeps working.
 
 ### The code step
 
-The whole sign-in is one loop in `Account::login_with_anisette` (`crates/plume_core/src/auth/account/login.rs`). Each
+The whole sign-in is one loop in `Account::login_with_anisette` (`crates/sidelight_core/src/auth/account/login.rs`). Each
 time it needs a code it calls the caller's prompt with a `TwoFactorRequest`: the method (`Device` or `Sms`), the trusted
 phone numbers, and `error`, the reason the code is asked for again. The app shows `error` in red on the code screen
-(`RequestTwoFactor` in `login_window.rs`); plumesign prints it as a warning.
+(`RequestTwoFactor` in `login_window.rs`); sidelight-cli prints it as a warning.
 
 | What happens | What Sidelight does |
 |---|---|
@@ -191,7 +191,7 @@ during setup"), and every request has limits:
 
 | Requests | Connect | In all |
 |---|---|---|
-| Apple's sign-in, codes and developer service (`plume_core::client`) | 30 s | 120 s each |
+| Apple's sign-in, codes and developer service (`sidelight_core::client`) | 30 s | 120 s each |
 | The anisette server, and Apple's provisioning addresses during set-up (`make_reqwest`) | 20 s | 60 s each |
 | The anisette set-up as a whole (`AnisetteClient::provision`) | | 60 s |
 
@@ -217,7 +217,7 @@ Apple's round count only between 1 and 1,000,000.
 
 ## How it was tested
 
-- Unit tests, `cargo test -p plume_core`: `sms_answers` (a 412 with an open challenge for the listed number and for
+- Unit tests, `cargo test -p sidelight_core`: `sms_answers` (a 412 with an open challenge for the listed number and for
   another of the account's numbers, a number Apple doesn't list, a locked code, -22979, -28248, a 503 web page) and
   `codes` (spaces, dashes, full-width digits, an empty code, 401 as an expired sign-in), both in `two_factor_auth.rs`.
 - Apple's first password step with a made-up account, for each identity line in the table above (December 2026).
@@ -232,20 +232,20 @@ Apple's round count only between 1 and 1,000,000.
 - `3rdparty/omnisette/src/lib.rs`: `CURRENT_MAC_CLIENT_INFO`, `CURRENT_MAC_USER_AGENT`, `set_client_identity`.
 - `3rdparty/omnisette/src/remote_anisette_v3.rs`: `is_refused_mac`, `AnisetteClient::new`, `get_headers`,
   `provision` and `provision_steps`, the anisette server's time limits.
-- `crates/plume_core/src/auth/anisette_data.rs`: `AnisetteData` with its user agent and route, `current`,
+- `crates/sidelight_core/src/auth/anisette_data.rs`: `AnisetteData` with its user agent and route, `current`,
   `first_answering`.
-- `crates/plume_core/src/auth/account/login.rs`: `login`, `login_with_anisette` (the code loop), `STALE_ANISETTE` and
+- `crates/sidelight_core/src/auth/account/login.rs`: `login`, `login_with_anisette` (the code loop), `STALE_ANISETTE` and
   `fresh_anisette` (the reset by itself), `text_code`,
   `login_email_pass` and `password_step` (the password step, `s2k_fo`).
-- `crates/plume_core/src/auth/account/two_factor_auth.rs`: `SmsSent`, `sms_answer`, `digits`, `expired`,
+- `crates/sidelight_core/src/auth/account/two_factor_auth.rs`: `SmsSent`, `sms_answer`, `digits`, `expired`,
   `verify_2fa`, `verify_sms_2fa`, `code_headers`, tests.
-- `crates/plume_core/src/auth/account/token.rs`: the app token, with the identity's user agent.
-- `crates/plume_core/src/auth/mod.rs`: `TwoFactorRequest`, `TrustedPhoneNumber`.
-- `crates/plume_core/src/auth/said.rs`: `Said`, every sentence the code step shows, in English for plumesign and the log.
-- `crates/plume_core/src/lib.rs`: `Error::TwoFactor`, `Error::SignInExpired`, `Error::SignInRefused`,
+- `crates/sidelight_core/src/auth/account/token.rs`: the app token, with the identity's user agent.
+- `crates/sidelight_core/src/auth/mod.rs`: `TwoFactorRequest`, `TrustedPhoneNumber`.
+- `crates/sidelight_core/src/auth/said.rs`: `Said`, every sentence the code step shows, in English for sidelight-cli and the log.
+- `crates/sidelight_core/src/lib.rs`: `Error::TwoFactor`, `Error::SignInExpired`, `Error::SignInRefused`,
   `Error::StillRefused`, `client()`.
-- `apps/plumeimpactor/src/screen/plain_error.rs`: `said` and `sign_in_error`, the same sentences in the app's language
+- `apps/sidelight/src/screen/plain_error.rs`: `said` and `sign_in_error`, the same sentences in the app's language
   (the `login_*` lines of `locales/`; a test checks the English matches `said.rs` word for word).
-- `apps/plumeimpactor/src/screen/windows/login_window.rs`: the sign-in window, `RequestTwoFactor`, `LoginFailed`;
+- `apps/sidelight/src/screen/windows/login_window.rs`: the sign-in window, `RequestTwoFactor`, `LoginFailed`;
   `BodySized` makes the window taller while a long message needs it, so Cancel and Next always stay in view.
-- `apps/plumesign/src/commands/account.rs`: `plumesign account login`.
+- `apps/sidelight-cli/src/commands/account.rs`: `sidelight-cli account login`.

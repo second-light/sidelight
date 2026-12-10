@@ -1,10 +1,9 @@
 [package]
 name = "omnisette"
 edition.workspace = true
-version.workspace = true
-authors.workspace = true
-license.workspace = true
-repository.workspace = true
+version = "0.1.0"
+license = "MPL-2.0"
+repository = "https://github.com/SideStore/apple-private-apis"
 
 [features]
 remote-anisette = []

@@ -36,7 +36,7 @@ The warnings and failure notices are also written to the log as `Notice: ...`.
 
 ### The checker
 
-`Refresher` (`apps/plumeimpactor/src/refresh.rs`) runs on a thread of its own and makes a pass every 3 minutes. Each pass reads `accounts.json` afresh and, for every app whose `scheduled_refresh` has passed:
+`Refresher` (`apps/sidelight/src/refresh.rs`) runs on a thread of its own and makes a pass every 3 minutes. Each pass reads `accounts.json` afresh and, for every app whose `scheduled_refresh` has passed:
 
 1. skips it while it waits after a failure (`retry_at`), or while the phone is busy with another refresh (`active_tasks`, one refresh per phone at a time);
 2. picks a route with `route()`: the cable or the same Wi-Fi when the phone is in the connected list, Tailscale when refresh from anywhere is on and the phone is set up for it, otherwise nothing this pass;
@@ -49,7 +49,7 @@ A phone that isn't in reach is not a failed refresh. It is tried again quietly a
 `renewal()` decides between them:
 
 - **New profiles only** (`Renewal::Profiles`): the app is on the phone and was signed with the current certificate. Sidelight asks Apple for new profiles (`register_bundle`) and hands each one to the phone's profile service, misagent (`Device::install_profile`). Nothing is reinstalled and the app's data is untouched. This is the usual case, and it takes a few seconds.
-- **Sign again** (`Renewal::Resign`): the app is gone from the phone, a new certificate was made since it was installed, or the target is a Mac (iOS apps installed on an Apple silicon Mac are always installed again). The kept copy is signed again and, on a phone, installed with `install_app_update()` (`crates/plume_utils/src/update.rs`), which sends only the files the new signature changed when this computer made the last install, and the whole app otherwise. Before signing, `Signer::keep_installed_keychain()` reads the keychain groups of the copy on the phone and signs with the same ones, so the app still finds what it kept in the keychain.
+- **Sign again** (`Renewal::Resign`): the app is gone from the phone, a new certificate was made since it was installed, or the target is a Mac (iOS apps installed on an Apple silicon Mac are always installed again). The kept copy is signed again and, on a phone, installed with `install_app_update()` (`crates/sidelight_utils/src/update.rs`), which sends only the files the new signature changed when this computer made the last install, and the whole app otherwise. Before signing, `Signer::keep_installed_keychain()` reads the keychain groups of the copy on the phone and signs with the same ones, so the app still finds what it kept in the keychain.
 
 Before either, `qh_ensure_device()` makes sure the phone is on the developer team, since a new profile only lists the team's devices.
 
@@ -57,11 +57,11 @@ Before either, `qh_ensure_device()` makes sure the phone is on the developer tea
 
 In 2.7.3 a refused profile ended the refresh. idevice's `MisagentClient::install` reads misagent's status as an unsigned number, and misagent reports a refusal as a negative one, so the phone's reason was lost behind "install Status is not an unsigned integer" (upstream issue #311, reported on iOS 27.2) and the refresh stopped there.
 
-`Device::install_profile()` (`crates/plume_utils/src/device.rs`) now sends misagent's `Install` message itself and reads the signed status, so a refusal reads "the device refused the new profile (misagent <code>, 0x<code>)". `update_provisioning_profiles()` returns that reason instead of failing, and `refresh_app()` then signs the kept copy again and sends the changed files. If that fails too, both reasons are shown. Errors from Apple's servers or the network while fetching profiles don't fall back: they fail the refresh and are retried later.
+`Device::install_profile()` (`crates/sidelight_utils/src/device.rs`) now sends misagent's `Install` message itself and reads the signed status, so a refusal reads "the device refused the new profile (misagent <code>, 0x<code>)". `update_provisioning_profiles()` returns that reason instead of failing, and `refresh_app()` then signs the kept copy again and sends the changed files. If that fails too, both reasons are shown. Errors from Apple's servers or the network while fetching profiles don't fall back: they fail the refresh and are retried later.
 
 ### Never a different version
 
-Before signing an app again over a copy on the phone, `refresh_app()` compares the version on the phone (`Device::installed_version()`: `CFBundleVersion` and `CFBundleShortVersionString`, from installation_proxy) with the kept copy's (`plume_utils::app_version()`). If they differ, for example because a newer version was installed by hand since, nothing is installed and the refresh fails with "the device has 1.0 (build 7), but the copy kept for refreshing is 0.9 (build 7). Install it again with Auto Refresh ticked". Installing the new version with Auto Refresh ticked replaces the kept copy.
+Before signing an app again over a copy on the phone, `refresh_app()` compares the version on the phone (`Device::installed_version()`: `CFBundleVersion` and `CFBundleShortVersionString`, from installation_proxy) with the kept copy's (`sidelight_utils::app_version()`). If they differ, for example because a newer version was installed by hand since, nothing is installed and the refresh fails with "the device has 1.0 (build 7), but the copy kept for refreshing is 0.9 (build 7). Install it again with Auto Refresh ticked". Installing the new version with Auto Refresh ticked replaces the kept copy.
 
 ### A new certificate
 
@@ -83,11 +83,11 @@ A failed refresh is tried again after 30 minutes (`RETRY_AFTER`); each failure i
 
 usbmuxd lists a phone with Wi-Fi syncing on twice, once for the cable and once for the network, both with the same UDID. 2.7.3 kept the checker's list of phones by UDID, so the cable's disconnect removed the phone while its network entry was still listed; usbmuxd sends no new event for the network entry, so the phone stayed forgotten until it left the network or Sidelight restarted.
 
-Now `Message::DeviceDisconnected` (`apps/plumeimpactor/src/screen/mod.rs`) keeps the phone in the checker's list through any entry still listed, and `Message::DeviceConnected` lets a network entry replace a cable entry only when the cable entry has gone. When both are there, the cable is used (`on_cable()`, `crates/plume_utils/src/device_watch.rs`).
+Now `Message::DeviceDisconnected` (`apps/sidelight/src/screen/mod.rs`) keeps the phone in the checker's list through any entry still listed, and `Message::DeviceConnected` lets a network entry replace a cable entry only when the cable entry has gone. When both are there, the cable is used (`on_cable()`, `crates/sidelight_utils/src/device_watch.rs`).
 
 ### Launch on Startup
 
-Launch on Startup (`apps/plumeimpactor/src/startup.rs`, through the `auto-launcher` crate) writes a LaunchAgent on the Mac (`~/Library/LaunchAgents/Sidelight.plist`), a `Run` value under `HKEY_CURRENT_USER` on Windows, and an XDG autostart entry on Linux, each running Sidelight with `--tray`.
+Launch on Startup (`apps/sidelight/src/startup.rs`, through the `auto-launcher` crate) writes a LaunchAgent on the Mac (`~/Library/LaunchAgents/Sidelight.plist`), a `Run` value under `HKEY_CURRENT_USER` on Windows, and an XDG autostart entry on Linux, each running Sidelight with `--tray`.
 
 In 2.7.3 the entry named whichever copy of Impactor ticked the box. Moved, replaced by a copy in another folder, or ticked in a copy macOS was running from a temporary place (App Translocation, for a downloaded app not yet moved), it started nothing. Now:
 
@@ -121,12 +121,12 @@ A finished refresh reads `accounts.json` again and changes only its own app's sc
 
 ### Unit tests
 
-`cargo test -p plumeimpactor -p plume_store -p plume_utils` runs, among others:
+`cargo test -p sidelight -p sidelight_store -p sidelight_utils` runs, among others:
 
 - `refresh.rs`: `new_profiles_only_when_the_installed_copy_has_todays_certificate` (`renewal()`), `an_app_waiting_for_home_is_not_tried_through_tailscale` (`route()`), `reminders_are_made_only_with_the_switch_on`, `kept_awake_only_for_an_app_that_can_still_be_renewed_from_here`.
 - `startup.rs`: `entry_paths_survive_quoting` (paths with spaces, quotes, backticks and dollar signs, for Windows and Linux, and an entry written without quotes), `desktop_entry_escapes`.
-- `plume_store/src/store.rs`: `old_file_loads` (a 2.7.3 file), `older_reader_reads_new_file` (2.7.3's types reading a new file), `new_file_round_trips`, `a_new_certificate_marks_every_app_of_its_account`.
-- `plume_utils/src/update.rs`: `only_what_changed_counts_towards_the_limit`.
+- `sidelight_store/src/store.rs`: `old_file_loads` (a 2.7.3 file), `older_reader_reads_new_file` (2.7.3's types reading a new file), `new_file_round_trips`, `a_new_certificate_marks_every_app_of_its_account`.
+- `sidelight_utils/src/update.rs`: `only_what_changed_counts_towards_the_limit`.
 
 ### On a real device
 
@@ -143,16 +143,16 @@ An iPad Air on iOS 27.2.1, on Wi-Fi only, a small test app and a paid developer 
 
 ### Test switch
 
-In a build made with `SIDELIGHT_TEST_SWITCHES` set at compile time (`SIDELIGHT_TEST_SWITCHES=1 cargo build -p plumeimpactor`), running Sidelight with `SIDELIGHT_TEST_REFUSE_PROFILE=1` makes every profile "refused", to exercise the fallback. Release builds are made without the variable, so the switch isn't in them. A test build can be given its own data folder with `XDG_CONFIG_HOME` (macOS, Linux) or `APPDATA` (Windows).
+In a build made with `SIDELIGHT_TEST_SWITCHES` set at compile time (`SIDELIGHT_TEST_SWITCHES=1 cargo build -p sidelight`), running Sidelight with `SIDELIGHT_TEST_REFUSE_PROFILE=1` makes every profile "refused", to exercise the fallback. Release builds are made without the variable, so the switch isn't in them. A test build can be given its own data folder with `XDG_CONFIG_HOME` (macOS, Linux) or `APPDATA` (Windows).
 
 ## Code map
 
-- `apps/plumeimpactor/src/refresh.rs`: the checker (`Refresher`), `refresh_app()`, `renewal()`, `route()`, retries, notices, `runs_out()`, `time_left()`.
-- `apps/plumeimpactor/src/tray.rs`: the Auto-Refresh Apps menu.
-- `apps/plumeimpactor/src/startup.rs`: Launch on Startup.
-- `apps/plumeimpactor/src/screen/mod.rs`: the checker's list of phones (`DeviceConnected`, `DeviceDisconnected`), Refresh Now, Forget App.
-- `apps/plumeimpactor/src/install.rs`: keeping the copy and the entry after an install (`keep_for_auto_refresh`).
-- `crates/plume_store/src/refresh.rs`, `crates/plume_store/src/store.rs`: `RefreshDevice`, `RefreshApp`, `mark_resign_owed_sync()`.
-- `crates/plume_utils/src/device.rs`: `install_profile()`, `installed_version()`, `install_app_update()`.
-- `crates/plume_utils/src/update.rs`: sending only the changed files.
-- `crates/plume_utils/src/signer.rs`: `keep_installed_keychain()`.
+- `apps/sidelight/src/refresh.rs`: the checker (`Refresher`), `refresh_app()`, `renewal()`, `route()`, retries, notices, `runs_out()`, `time_left()`.
+- `apps/sidelight/src/tray.rs`: the Auto-Refresh Apps menu.
+- `apps/sidelight/src/startup.rs`: Launch on Startup.
+- `apps/sidelight/src/screen/mod.rs`: the checker's list of phones (`DeviceConnected`, `DeviceDisconnected`), Refresh Now, Forget App.
+- `apps/sidelight/src/install.rs`: keeping the copy and the entry after an install (`keep_for_auto_refresh`).
+- `crates/sidelight_store/src/refresh.rs`, `crates/sidelight_store/src/store.rs`: `RefreshDevice`, `RefreshApp`, `mark_resign_owed_sync()`.
+- `crates/sidelight_utils/src/device.rs`: `install_profile()`, `installed_version()`, `install_app_update()`.
+- `crates/sidelight_utils/src/update.rs`: sending only the changed files.
+- `crates/sidelight_utils/src/signer.rs`: `keep_installed_keychain()`.

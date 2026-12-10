@@ -49,10 +49,10 @@ clean:
 macos:
 	@mkdir -p dist
 ifeq ($(and $(BIN1),$(BIN2)),)
-	@cargo build --$(PROFILE) -p plumeimpactor
-	@cargo build --$(PROFILE) -p plumesign
-	@cp target/$(PROFILE)/plumeimpactor dist/plumeimpactor-$(SUFFIX)
-	@cp target/$(PROFILE)/plumesign dist/plumesign-$(SUFFIX)
+	@cargo build --$(PROFILE) -p sidelight
+	@cargo build --$(PROFILE) -p sidelight-cli
+	@cp target/$(PROFILE)/sidelight dist/sidelight-$(SUFFIX)
+	@cp target/$(PROFILE)/sidelight-cli dist/sidelight-cli-$(SUFFIX)
 else
 	@name=$$(basename $(BIN1)); \
 	name=$${name%-$(OS)-*}; \
@@ -60,9 +60,9 @@ else
 endif
 ifeq ($(BUNDLE),1)
 	@rsync -a --delete --delete-excluded --exclude .keep package/macos/Sidelight.app/ dist/Sidelight.app/
-	@archs=""; for a in $$(lipo -archs dist/plumeimpactor-$(SUFFIX)); do archs="$$archs -arch $$a"; done; \
-		vtool $$archs -set-build-version 1 10.12 26.0 -output dist/plumeimpactor-$(SUFFIX) dist/plumeimpactor-$(SUFFIX)
-	@cp dist/plumeimpactor-$(SUFFIX) dist/Sidelight.app/Contents/MacOS/Sidelight
+	@archs=""; for a in $$(lipo -archs dist/sidelight-$(SUFFIX)); do archs="$$archs -arch $$a"; done; \
+		vtool $$archs -set-build-version 1 10.12 26.0 -output dist/sidelight-$(SUFFIX) dist/sidelight-$(SUFFIX)
+	@cp dist/sidelight-$(SUFFIX) dist/Sidelight.app/Contents/MacOS/Sidelight
 	@chmod +x dist/Sidelight.app/Contents/MacOS/Sidelight
 	@strip dist/Sidelight.app/Contents/MacOS/Sidelight
 	@VERSION=$$(awk '/\[workspace.package\]/,/^$$/' Cargo.toml | sed -nE 's/version *= *"([^"]*)".*/\1/p'); \
@@ -106,8 +106,8 @@ endif
 endif
 	@cargo build --bins --workspace --$(PROFILE)
 	@mkdir -p dist
-	@cp target/$(PROFILE)/plumeimpactor ./dist/Sidelight-$(SUFFIX)
-	@cp target/$(PROFILE)/plumesign ./dist/plumesign-$(SUFFIX)
+	@cp target/$(PROFILE)/sidelight ./dist/Sidelight-$(SUFFIX)
+	@cp target/$(PROFILE)/sidelight-cli ./dist/sidelight-cli-$(SUFFIX)
 	@strip dist/Sidelight-$(SUFFIX)
 ifeq ($(APPIMAGE),1)
 	@wget https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-$(ARCH).AppImage -O /tmp/linuxdeploy.appimage
@@ -138,7 +138,7 @@ ifeq ($(APPIMAGE),1)
 		NO_STRIP=true \
 		/tmp/linuxdeploy.appimage --appimage-extract-and-run \
 			--appdir $(APPIMAGE_APPDIR) \
-			--executable target/$(PROFILE)/plumeimpactor \
+			--executable target/$(PROFILE)/sidelight \
 			--desktop-file package/linux/$(ID).desktop \
 			--exclude-library='libglib-2.0.so*' \
 			--exclude-library='libgobject-2.0.so*' \
@@ -162,11 +162,11 @@ windows:
 	@mkdir -p dist/nsis
 	@cd $(TAILNET) && go build -trimpath -tags "$$(sed -n 's/^TAGS=//p' build.sh)" -ldflags "-s -w" \
 		-o build/sidelight-tailnet.exe .
-	@cp target/$(PROFILE)/plumesign.exe dist/plumesign-$(SUFFIX).exe
-	@cp target/$(PROFILE)/plumeimpactor.exe dist/Sidelight-$(SUFFIX)-portable.exe
+	@cp target/$(PROFILE)/sidelight-cli.exe dist/sidelight-cli-$(SUFFIX).exe
+	@cp target/$(PROFILE)/sidelight.exe dist/Sidelight-$(SUFFIX)-portable.exe
 	@cp $(TAILNET)/build/sidelight-tailnet.exe dist/sidelight-tailnet.exe
 ifeq ($(NSIS),1)
-	@cp target/$(PROFILE)/plumeimpactor.exe dist/nsis/Sidelight.exe
+	@cp target/$(PROFILE)/sidelight.exe dist/nsis/Sidelight.exe
 	@cp $(TAILNET)/build/sidelight-tailnet.exe dist/nsis/
 	@cp -r package/windows/* dist/nsis/
 	@VERSION=$$(awk '/\[workspace.package\]/,/^$$/' Cargo.toml | sed -nE 's/version *= *"([^"]*)".*/\1/p'); \
@@ -177,8 +177,8 @@ endif
 install:
 ifeq ($(OS),linux)
 ifneq ($(PREFIX),$(APPIMAGE_APPDIR)/usr)
-	@install -Dm755 target/$(PROFILE)/plumesign $(PREFIX)/bin/plumesign
-	@install -Dm755 target/$(PROFILE)/plumeimpactor $(PREFIX)/bin/plumeimpactor
+	@install -Dm755 target/$(PROFILE)/sidelight-cli $(PREFIX)/bin/sidelight-cli
+	@install -Dm755 target/$(PROFILE)/sidelight $(PREFIX)/bin/sidelight
 endif
 	@install -Dm644 package/linux/$(ID).desktop $(PREFIX)/share/applications/$(ID).desktop
 	@install -Dm644 package/linux/icons/hicolor/16x16/apps/$(ID).png $(PREFIX)/share/icons/hicolor/16x16/apps/$(ID).png
