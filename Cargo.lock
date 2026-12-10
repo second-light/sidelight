@@ -5848,10 +5848,13 @@ name = "plumesign"
 version = "1.0.0"
 dependencies = [
  "anyhow",
+ "apple-codesign",
  "clap",
+ "cryptographic-message-syntax",
  "dialoguer 0.12.0",
  "futures",
  "goblin",
+ "hex",
  "idevice",
  "log",
  "plist",
@@ -5860,7 +5863,10 @@ dependencies = [
  "plume_store",
  "plume_utils",
  "rustls",
+ "sha1 0.10.6",
+ "sha2 0.11.0",
  "tokio",
+ "zip 8.6.0",
 ]
 
 [[package]]

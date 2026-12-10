@@ -1,1 +1,6 @@
 * text=auto eol=lf
+
+# Test inputs kept byte for byte
+*.ipa binary
+*.mobileprovision binary
+*.dylib binary
