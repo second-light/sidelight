@@ -199,7 +199,7 @@ an app that was already signed.
 - `crates/plume_utils/src/update.rs`: the record, the scan, the commands file, the sparse package, the streamed full
   install, the unit test.
 - `crates/plume_utils/src/device.rs`: `Device::install_app_update`.
-- `apps/plumeimpactor/src/subscriptions.rs`: `run_installation` installs every app through the update path.
+- `apps/plumeimpactor/src/install.rs`: `run_installation` installs every app through the update path.
 - `apps/plumeimpactor/src/defaults.rs`: `get_update_records_path`.
 - `apps/plumeimpactor/src/refresh.rs`: refreshes that re-sign and reinstall.
 - `apps/plumesign/src/commands/sign.rs`: `--update`.

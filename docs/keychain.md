@@ -71,9 +71,9 @@ title of its own.
 
 ### Where it runs
 
-- Sidelight's window: `run_installation` in `apps/plumeimpactor/src/subscriptions.rs`, for Apple ID signing.
+- Sidelight's window: `run_installation` in `apps/plumeimpactor/src/install.rs`, for Apple ID signing.
 - plumesign: `apps/plumesign/src/commands/sign.rs`, with `--apple-id` and a device.
-- Auto Refresh: `resign_and_reinstall` in `apps/plumeimpactor/src/refresh.rs`, when a refresh signs the app again.
+- Auto Refresh: `sign_again` in `apps/plumeimpactor/src/refresh.rs`, when a refresh signs the app again.
 
 ## Limits and known issues
 
@@ -112,6 +112,6 @@ groups were read back from `installation_proxy` both on the cable and over Wi-Fi
 - `crates/plume_utils/src/signer.rs`: `Signer::keep_installed_keychain`, its use in `sign_single_bundle`.
 - `crates/plume_core/src/utils/provision.rs`: `MobileProvision::keep_keychain_groups`.
 - `crates/plume_core/src/utils/mod.rs`: `merge_entitlements` (unchanged from 2.7.3).
-- `apps/plumeimpactor/src/subscriptions.rs`: the check and the dialog in `run_installation`.
+- `apps/plumeimpactor/src/install.rs`: the check and the dialog in `run_installation`.
 - `apps/plumeimpactor/src/certificate_reset.rs`: the confirmation window, now with a title per question.
 - `apps/plumesign/src/commands/sign.rs`, `apps/plumeimpactor/src/refresh.rs`: the warning-only callers.

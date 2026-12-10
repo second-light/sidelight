@@ -144,7 +144,7 @@ chosen in the list (or the first phone listed). Two functions in `device_watch.r
   there is one (unplugged but still on Wi-Fi), else the first device in the list.
 
 2.7.3 selected whichever device happened to come first. The same events keep Auto Refresh's own list
-(`REFRESH_DAEMON_DEVICES` in `screen/mod.rs`) current, so after the service restarts it holds only the new numbers.
+(`CONNECTED` in `screen/mod.rs`) current, so after the service restarts it holds only the new numbers.
 
 #### Logging
 One warning when the service stops answering, "Apple's device service isn't answering (*reason*); trying
@@ -366,7 +366,7 @@ state whatever the device service does. Release builds ignore the variable.
 ## Code map
 - `crates/plume_utils/src/device_watch.rs`: `follow_devices`, `DeviceEvent`, `choose_again`, `choice_after_leaving`,
   `on_cable`, and the pretend-service tests.
-- `apps/plumeimpactor/src/subscriptions.rs`: `device_listener`, which runs `follow_devices` for the app.
+- `apps/plumeimpactor/src/subscriptions.rs`: `devices`, which runs `follow_devices` for the app.
 - `crates/plume_utils/src/device.rs`: `Device::new` and `name_of` (the 10-second limit on a phone's name),
   and `crates/plume_utils/src/trust.rs`: `Device::pair` ([trust.md](trust.md)).
 - `crates/plume_utils/src/device_service_setup.rs`: `set_up`, `find_installer`, `newest_installer`, `download`,

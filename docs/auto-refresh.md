@@ -36,7 +36,7 @@ The warnings and failure notices are also written to the log as `Notice: ...`.
 
 ### The checker
 
-`RefreshDaemon` (`apps/plumeimpactor/src/refresh.rs`) runs on a thread of its own and makes a pass every 3 minutes. Each pass reads `accounts.json` afresh and, for every app whose `scheduled_refresh` has passed:
+`Refresher` (`apps/plumeimpactor/src/refresh.rs`) runs on a thread of its own and makes a pass every 3 minutes. Each pass reads `accounts.json` afresh and, for every app whose `scheduled_refresh` has passed:
 
 1. skips it while it waits after a failure (`retry_at`), or while the phone is busy with another refresh (`active_tasks`, one refresh per phone at a time);
 2. picks a route with `route()`: the cable or the same Wi-Fi when the phone is in the connected list, Tailscale when refresh from anywhere is on and the phone is set up for it, otherwise nothing this pass;
@@ -77,7 +77,7 @@ Before a profiles-only renewal, `remote::reach::profile_end_on_phone()` reads th
 
 A failed refresh is tried again after 30 minutes (`RETRY_AFTER`); each failure in a row doubles the wait, up to 6 hours (`RETRY_MAX`). A retry starts without the "Started refreshing" notification. Notices about one app (a failure, or the app running out) are shown at most once every 12 hours (`NOTICE_GAP`). Once an app is no longer due, both the wait and the notice timer are cleared, so a later failure starts afresh.
 
-`warn_if_running_out()` speaks only when the app is due, its phone hasn't been reached and 2 days or less are left. The time is given by `time_left()`: "3 days" (to the nearest day), "20 hours", "an hour" or "less than an hour". The menu's lines use the same words (`tray.rs`, `update_refresh_apps`), with `runs_out()` taken as 3 days after the app was due.
+`warn_if_running_out()` speaks only when the app is due, its phone hasn't been reached and 2 days or less are left. The time is given by `time_left()`: "3 days" (to the nearest day), "20 hours", "an hour" or "less than an hour". The menu's lines use the same words (`tray.rs`, `app_line`), with `runs_out()` taken as 3 days after the app was due.
 
 ### The cable and Wi-Fi
 
@@ -147,11 +147,11 @@ In a build made with `SIDELIGHT_TEST_SWITCHES` set at compile time (`SIDELIGHT_T
 
 ## Code map
 
-- `apps/plumeimpactor/src/refresh.rs`: the checker (`RefreshDaemon`), `refresh_app()`, `renewal()`, `route()`, retries, notices, `runs_out()`, `time_left()`.
+- `apps/plumeimpactor/src/refresh.rs`: the checker (`Refresher`), `refresh_app()`, `renewal()`, `route()`, retries, notices, `runs_out()`, `time_left()`.
 - `apps/plumeimpactor/src/tray.rs`: the Auto-Refresh Apps menu.
 - `apps/plumeimpactor/src/startup.rs`: Launch on Startup.
 - `apps/plumeimpactor/src/screen/mod.rs`: the checker's list of phones (`DeviceConnected`, `DeviceDisconnected`), Refresh Now, Forget App.
-- `apps/plumeimpactor/src/subscriptions.rs`: keeping the copy and the entry after an install.
+- `apps/plumeimpactor/src/install.rs`: keeping the copy and the entry after an install (`keep_for_auto_refresh`).
 - `crates/plume_store/src/refresh.rs`, `crates/plume_store/src/store.rs`: `RefreshDevice`, `RefreshApp`, `mark_resign_owed_sync()`.
 - `crates/plume_utils/src/device.rs`: `install_profile()`, `installed_version()`, `install_app_update()`.
 - `crates/plume_utils/src/update.rs`: sending only the changed files.
