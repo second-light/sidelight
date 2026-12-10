@@ -4,16 +4,17 @@ use std::sync::{Arc, Mutex, mpsc};
 
 use iced::Alignment::Center;
 use iced::Length::Fill;
-use iced::widget::{Column, button, column, container, image, progress_bar, row, text};
-use iced::{Border, Color, Element, Font, Padding, Shadow, Task, Vector};
+use iced::padding;
+use iced::widget::{Column, column, container, image, progress_bar, text};
+use iced::{Color, Element, Font, Task};
 use plume_utils::Device;
 use rust_i18n::t;
 
-use super::package::IOS_ICON_CORNER_RADIUS_FACTOR;
+use super::package::{icon_picture, icon_shadow};
+use super::parts::{main_button, words};
 use super::plain_error::{PlainError, percent_text, plain_error};
 use crate::appearance::{
-    self, INTER, INTER_MEDIUM, INTER_SEMIBOLD, LINE, Look, Symbol, balance, style, symbol,
-    symbol_stroke, text_width,
+    self, INTER, INTER_MEDIUM, INTER_SEMIBOLD, Look, Symbol, balance, style, symbol_stroke, text_width,
 };
 
 type ProgressReceiver = Arc<Mutex<mpsc::Receiver<(String, i32)>>>;
@@ -36,7 +37,7 @@ pub enum Message {
     Back,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ProgressScreen {
     pub status: String,
     pub progress: i32,
@@ -51,17 +52,7 @@ pub struct ProgressScreen {
 
 impl ProgressScreen {
     pub fn new() -> Self {
-        Self {
-            status: String::new(),
-            progress: 0,
-            is_installing: false,
-            progress_rx: None,
-            app: String::new(),
-            icon: None,
-            device: None,
-            failure: None,
-            names: HashMap::new(),
-        }
+        Self::default()
     }
 
     pub fn start_installation(
@@ -122,9 +113,7 @@ impl ProgressScreen {
         self.progress = -1;
         self.progress_rx = None;
         self.is_installing = false;
-        let ask = (!failure.apps.is_empty())
-            .then(|| self.device.clone())
-            .flatten();
+        let ask = self.device.clone().filter(|_| !failure.apps.is_empty());
         self.failure = Some(failure);
         match ask {
             Some(device) => Task::perform(
@@ -168,7 +157,7 @@ impl ProgressScreen {
         let bar = progress_bar(0.0..=100.0, self.progress.clamp(0, 100) as f32)
             .length(BAR_W)
             .girth(6.0)
-            .style(move |_| style::bar(look));
+            .style(move |_| style::bar(look, 6.0));
         let note = balance(
             &t!("progress_keep_connected"),
             NOTE_W,
@@ -176,7 +165,7 @@ impl ProgressScreen {
             INTER,
         );
         column![
-            gap_below(app_icon(look, self.icon.clone()), 10.0),
+            gap_below(icon_shadow(icon_picture(look, self.icon.clone(), ICON, 1.0), ICON, 0.25), 10.0),
             words(
                 t!("progress_installing", app = self.app),
                 appearance::TEXT_TITLE,
@@ -184,18 +173,9 @@ impl ProgressScreen {
             )
             .font(INTER_SEMIBOLD),
             words(t!("progress_on", device = device), 12.5, look.dim),
-            container(bar).padding(Padding {
-                top: 14.0,
-                bottom: 4.0,
-                ..Padding::ZERO
-            }),
+            container(bar).padding(padding::top(14).bottom(4)),
             words(step, 12.5, look.dim),
-            container(centred(note, appearance::TEXT_HELP, 1.4, look.dim, INTER)).padding(
-                Padding {
-                    top: 10.0,
-                    ..Padding::ZERO
-                }
-            ),
+            container(centred(note, appearance::TEXT_HELP, 1.4, look.dim, INTER)).padding(padding::top(10)),
         ]
     }
 
@@ -232,52 +212,19 @@ impl ProgressScreen {
         let error = container(inside)
             .padding([10.0, ERROR_MARGIN])
             .width(widest.ceil().min(ERROR_W) + 2.0 * ERROR_MARGIN + 2.0)
-            .style(move |_| style::field_box(look, false));
+            .style(move |_| style::field_box(look));
         column![
             well(look.red, Symbol::X),
             words(failure.title.clone(), appearance::TEXT_TITLE, look.text).font(INTER_SEMIBOLD),
-            container(error).padding(Padding {
-                top: 12.0,
-                ..Padding::ZERO
-            }),
+            container(error).padding(padding::top(12)),
         ]
     }
 
     /// Back, which waits while the app is installing.
     fn back(&self, look: Look) -> Element<'_, Message> {
-        let ready = !self.is_installing;
-        let ink = if ready {
-            look.text
-        } else {
-            look.text.scale_alpha(0.4)
-        };
-        let label = row![
-            symbol(Symbol::Back, 16.0, ink),
-            text(t!("back")).font(INTER_SEMIBOLD)
-        ]
-        .spacing(8)
-        .align_y(Center);
-        button(container(label).center(Fill))
-            .width(Fill)
-            .height(appearance::MAIN_H)
-            .padding(0)
-            .style(move |_, status| style::secondary(look, status))
-            .on_press_maybe(ready.then_some(Message::Back))
-            .into()
+        let back = (!self.is_installing).then_some(Message::Back);
+        main_button(look, Symbol::Back, t!("back").into(), false, back).width(Fill).into()
     }
-}
-
-impl Default for ProgressScreen {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-fn words<'a>(content: impl Into<String>, size: f32, color: Color) -> text::Text<'a> {
-    text(content.into())
-        .size(size)
-        .color(color)
-        .line_height(LINE)
 }
 
 /// Lines already balanced, each centred.
@@ -291,12 +238,7 @@ fn centred<'a>(lines: String, size: f32, height: f32, color: Color, font: Font) 
 }
 
 fn gap_below<'a>(part: impl Into<Element<'a, Message>>, gap: f32) -> Element<'a, Message> {
-    container(part)
-        .padding(Padding {
-            bottom: gap,
-            ..Padding::ZERO
-        })
-        .into()
+    container(part).padding(padding::bottom(gap)).into()
 }
 
 /// The finished tick or the failed cross in its tinted round well.
@@ -307,40 +249,6 @@ fn well<'a>(color: Color, mark: Symbol) -> Element<'a, Message> {
             .style(move |_| style::well(color.scale_alpha(0.14))),
         10.0,
     )
-}
-
-/// The app's icon with the boards' soft shadow, or the grid when it has none.
-fn app_icon<'a>(look: Look, icon: Option<image::Handle>) -> Element<'a, Message> {
-    let radius = ICON * IOS_ICON_CORNER_RADIUS_FACTOR;
-    let picture: Element<'a, Message> = match icon {
-        Some(handle) => image(handle).width(ICON).height(ICON).into(),
-        None => container(symbol(Symbol::Grid, ICON * 0.4, look.dim))
-            .center(ICON)
-            .style(move |_| container::Style {
-                background: Some(look.raised.into()),
-                border: Border {
-                    color: look.line,
-                    width: 1.0,
-                    radius: radius.into(),
-                },
-                ..container::Style::default()
-            })
-            .into(),
-    };
-    container(picture)
-        .style(move |_| container::Style {
-            shadow: Shadow {
-                color: Color::from_rgba(0.0, 0.0, 0.0, 0.25),
-                offset: Vector::new(0.0, 6.0),
-                blur_radius: 14.0,
-            },
-            border: Border {
-                radius: radius.into(),
-                ..Border::default()
-            },
-            ..container::Style::default()
-        })
-        .into()
 }
 
 #[cfg(test)]

@@ -5,7 +5,7 @@ use iced::advanced::widget::{self, Tree, Widget};
 use iced::advanced::{Clipboard, Shell, mouse, overlay, renderer};
 use iced::widget::{Space, container, mouse_area};
 use iced::{
-    Border, Color, Element, Event, Length, Padding, Point, Rectangle, Renderer, Shadow, Size,
+    Border, Color, Element, Event, Length, Point, Rectangle, Renderer, Shadow, Size,
     Theme, Vector, keyboard,
 };
 
@@ -22,10 +22,7 @@ pub(crate) fn switch<'a, M: Clone + 'a>(
         .height(14)
         .style(move |_| container::Style {
             background: Some(if on { look.knob_on } else { look.knob_off }.into()),
-            border: Border {
-                radius: 7.0.into(),
-                ..Border::default()
-            },
+            border: iced::border::rounded(7.0),
             shadow: if on && look.dark {
                 Shadow::default()
             } else {
@@ -40,17 +37,10 @@ pub(crate) fn switch<'a, M: Clone + 'a>(
     let track = container(knob)
         .width(30)
         .height(18)
-        .padding(Padding {
-            top: 2.0,
-            left: if on { 14.0 } else { 2.0 },
-            ..Padding::ZERO
-        })
+        .padding(iced::padding::top(2).left(if on { 14.0 } else { 2.0 }))
         .style(move |_| container::Style {
             background: Some(if on { look.accent } else { look.line }.into()),
-            border: Border {
-                radius: 9.0.into(),
-                ..Border::default()
-            },
+            border: iced::border::rounded(9.0),
             ..container::Style::default()
         });
     mouse_area(track)
@@ -106,10 +96,7 @@ pub(crate) fn dot<'a, M: 'a>(color: Color) -> Element<'a, M> {
         .height(7)
         .style(move |_| container::Style {
             background: Some(color.into()),
-            border: Border {
-                radius: 3.5.into(),
-                ..Border::default()
-            },
+            border: iced::border::rounded(3.5),
             ..container::Style::default()
         })
         .into()
@@ -121,32 +108,13 @@ pub(crate) enum Align {
     Right,
 }
 
-const MENU_GAP: f32 = 8.0;
-/// Closer above, so the menu covers the field's label rather than leaving a sliver of it (board 9).
-const MENU_GAP_ABOVE: f32 = 3.0;
+pub(crate) const MENU_GAP: f32 = 8.0;
+/// Under a small button, and above a field with no room below, covering its label.
+pub(crate) const MENU_GAP_NEAR: f32 = 3.0;
 
-/// `anchor` as it is, and while `menu` is given, the menu 8 px under it (3 px above it if there is no room below), its left or
-/// right edge on the anchor's. A press outside the menu, or Escape, sends `on_dismiss`.
+/// `anchor`, and while `menu` is given, the menu `gap` under it (or `MENU_GAP_NEAR` above), its left or right edge on
+/// the anchor's. A press outside the menu, or Escape, sends `on_dismiss`.
 pub(crate) fn popover<'a, M: Clone + 'a>(
-    anchor: impl Into<Element<'a, M>>,
-    menu: Option<Element<'a, M>>,
-    align: Align,
-    on_dismiss: M,
-) -> Element<'a, M> {
-    popover_gap(anchor, menu, align, MENU_GAP, on_dismiss)
-}
-
-/// As `popover`, the menu 3 px under its button (an Apple ID's menu, board 14).
-pub(crate) fn popover_near<'a, M: Clone + 'a>(
-    anchor: impl Into<Element<'a, M>>,
-    menu: Option<Element<'a, M>>,
-    align: Align,
-    on_dismiss: M,
-) -> Element<'a, M> {
-    popover_gap(anchor, menu, align, MENU_GAP_ABOVE, on_dismiss)
-}
-
-fn popover_gap<'a, M: Clone + 'a>(
     anchor: impl Into<Element<'a, M>>,
     menu: Option<Element<'a, M>>,
     align: Align,
@@ -331,7 +299,7 @@ impl<M: Clone> overlay::Overlay<M, Theme, Renderer> for Menu<'_, '_, M> {
         let y = if below + size.height <= bounds.height {
             below
         } else {
-            self.anchor.y - MENU_GAP_ABOVE - size.height
+            self.anchor.y - MENU_GAP_NEAR - size.height
         };
         node.move_to(Point::new(
             x.clamp(0.0, (bounds.width - size.width).max(0.0)),
@@ -410,24 +378,12 @@ pub(crate) fn shift<'a, M: 'a>(dy: f32, content: impl Into<Element<'a, M>>) -> E
 
 /// As `shift`, any way: a badge drawn hanging over its picture's corner.
 pub(crate) fn nudge<'a, M: 'a>(by: Vector, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
-    Element::new(Shift {
-        by,
-        ring: None,
-        on_focus: false,
-        live: true,
-        content: content.into(),
-    })
+    Element::new(Shift { by, ..Shift::new(content) })
 }
 
 /// Laid out and drawn while hidden too, so its words and symbols are ready before it shows; takes no clicks unless `live`.
 pub(crate) fn standby<'a, M: 'a>(live: bool, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
-    Element::new(Shift {
-        by: Vector::ZERO,
-        ring: None,
-        on_focus: false,
-        live,
-        content: content.into(),
-    })
+    Element::new(Shift { live, ..Shift::new(content) })
 }
 
 /// A 3 px ring round `content` while `on`, outside it so nothing moves.
@@ -437,24 +393,12 @@ pub(crate) fn ringed<'a, M: 'a>(
     radius: f32,
     content: impl Into<Element<'a, M>>,
 ) -> Element<'a, M> {
-    Element::new(Shift {
-        by: Vector::ZERO,
-        ring: on.then_some((look.ring, radius)),
-        on_focus: false,
-        live: true,
-        content: content.into(),
-    })
+    Element::new(Shift { ring: on.then_some((look.ring, radius)), ..Shift::new(content) })
 }
 
 /// A field with the 3 px ring round it while it is being typed in.
 pub(crate) fn field_ring<'a, M: 'a>(look: Look, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
-    Element::new(Shift {
-        by: Vector::ZERO,
-        ring: Some((look.ring, super::RADIUS)),
-        on_focus: true,
-        live: true,
-        content: content.into(),
-    })
+    Element::new(Shift { ring: Some((look.ring, super::RADIUS)), on_focus: true, ..Shift::new(content) })
 }
 
 /// Whether the text field in `tree` is being typed in.
@@ -473,6 +417,12 @@ struct Shift<'a, M> {
     on_focus: bool,
     live: bool,
     content: Element<'a, M>,
+}
+
+impl<'a, M> Shift<'a, M> {
+    fn new(content: impl Into<Element<'a, M>>) -> Self {
+        Self { by: Vector::ZERO, ring: None, on_focus: false, live: true, content: content.into() }
+    }
 }
 
 impl<M> Widget<M, Theme, Renderer> for Shift<'_, M> {

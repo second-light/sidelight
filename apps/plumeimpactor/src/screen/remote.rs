@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use chrono::{DateTime, Local, Utc};
-use iced::widget::{button, column, container, image, row, text, text_input};
-use iced::{Alignment, Color, Element, Fill, Padding, Task};
+use iced::widget::{button, column, container, image, row, text_input};
+use iced::{Alignment, Color, Element, Fill, Task, padding};
 use plume_store::{AccountStore, RefreshDevice};
 use rust_i18n::t;
 
@@ -86,12 +86,7 @@ impl RemoteSection {
     /// devices on the right, and the reminders tick box.
     pub fn view<'a>(&'a self, look: Look, store: &'a AccountStore) -> Element<'a, Message> {
         let on = store.remote_refresh();
-        let help = container(parts::note(look, t!("remote_help"))).padding(Padding {
-            top: 10.0,
-            right: 12.0,
-            bottom: 10.0,
-            left: 12.0,
-        });
+        let help = container(parts::note(look, t!("remote_help"))).padding([10, 12]);
         let mut body = column![help];
         if on {
             let now = Utc::now();
@@ -108,12 +103,7 @@ impl RemoteSection {
                 column_of(t!("remote_devices"), self.view_devices(look, store, &line, ok, now)),
             ]
             .spacing(16);
-            body = body.push(container(columns).padding(Padding {
-                top: 4.0,
-                right: 12.0,
-                bottom: 12.0,
-                left: 12.0,
-            }));
+            body = body.push(container(columns).padding(parts::in_group(4.0, 12.0)));
             if cfg!(target_os = "macos") {
                 let remind = store.remind_on_phone();
                 let tick = button(
@@ -157,7 +147,7 @@ impl RemoteSection {
                 }
                 items
                     .push(parts::words(t!("remote_scan"), appearance::TEXT, look.text))
-                    .push(parts::words(t!("remote_scan_help"), appearance::TEXT_HELP, look.dim).line_height(1.35))
+                    .push(parts::help(t!("remote_scan_help"), look.dim))
                     .push(
                         row![
                             parts::small(look, t!("remote_open_link").into(), Some(Symbol::Link), Some(Message::OpenLoginLink)),
@@ -207,7 +197,7 @@ impl RemoteSection {
         };
         let rows = phone_rows(store.refreshes(), &snapshot.phones, |u| snapshot.paired.contains(u), status, now);
         if rows.is_empty() {
-            return parts::words(t!("remote_no_phones"), appearance::TEXT_HELP, look.dim).line_height(1.35).into();
+            return parts::help(t!("remote_no_phones"), look.dim).into();
         }
         let mut list = column![].spacing(10);
         for r in rows {
@@ -217,7 +207,7 @@ impl RemoteSection {
             if r.name_box {
                 block = block.push(
                     container(self.view_name_box(look, &r.udid, store, status))
-                        .padding(Padding { top: 8.0, left: DOT + DOT_GAP, ..Padding::ZERO }),
+                        .padding(padding::top(8).left(DOT + DOT_GAP)),
                 );
             }
             list = list.push(block);
@@ -283,10 +273,7 @@ pub(super) fn status<'a, M: 'a>(
     let mut words = column![parts::words(title, appearance::TEXT, look.text)];
     for (line, warm) in under {
         let ink = if warm { look.amber_text } else { look.dim };
-        words = words.push(
-            container(text(line).size(appearance::TEXT_HELP).color(ink).line_height(1.35))
-                .padding(Padding { top: 1.0, ..Padding::ZERO }),
-        );
+        words = words.push(container(parts::help(line, ink)).padding(padding::top(1)));
     }
     let colour = match tone {
         Tone::Good => look.green,
@@ -294,7 +281,7 @@ pub(super) fn status<'a, M: 'a>(
         Tone::Bad => look.red,
         Tone::Quiet => look.dim.scale_alpha(0.55),
     };
-    let dot = container(appearance::dot(colour)).padding(Padding { top: 6.0, ..Padding::ZERO });
+    let dot = container(appearance::dot(colour)).padding(padding::top(6));
     row![dot, words.width(width)].spacing(DOT_GAP).into()
 }
 

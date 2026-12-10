@@ -36,7 +36,7 @@ impl StatusMessage {
 #[allow(unused)]
 #[derive(Debug, Clone)]
 pub enum Message {
-    RefreshApps(bool),
+    RefreshApps,
     /// Each answer names the device (its UDID) it came from: one for a device no longer chosen is dropped.
     AppsLoaded(String, Result<Vec<SignerAppReal>, String>),
     InstallPairingFile(SignerAppReal),
@@ -72,7 +72,7 @@ impl UtilitiesScreen {
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::RefreshApps(_) => {
+            Message::RefreshApps => {
                 self.status_message = None;
                 self.app_statuses.clear();
                 if let Some(device) = &self.device {
@@ -238,7 +238,7 @@ impl UtilitiesScreen {
             }
             Message::ToggleRPPairing(enabled) => {
                 self.rppairing_enabled = enabled;
-                Task::perform(async move { Message::RefreshApps(enabled) }, |msg| msg)
+                Task::done(Message::RefreshApps)
             }
         }
     }

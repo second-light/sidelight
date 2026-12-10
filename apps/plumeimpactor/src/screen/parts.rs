@@ -1,54 +1,88 @@
-//! Pieces the install page and Settings share: a group with its heading, a setting's row, the small buttons, a field
-//! you choose from and its menu.
+//! Pieces the screens share: groups and their rows, the buttons, typed fields, fields you choose from and their menus.
 use iced::Alignment::Center;
-use iced::Length::{self, Fill, Shrink};
-use iced::widget::{Column, Row, Space, button, column, container, row, rule, text};
-use iced::{Color, Element, Padding};
+use iced::Length::{Fill, Fixed, Shrink};
+use iced::widget::text::LineHeight;
+use iced::widget::{
+    Button, Column, Row, Space, TextInput, button, column, container, row, rule, scrollable, text, text_input,
+};
+use iced::{Color, Element, Length, Padding};
 
 use crate::appearance::{
-    self, Align, INTER_MEDIUM, INTER_SEMIBOLD, LINE, Look, RADIUS, Symbol, popover, ringed, style, symbol,
+    self, Align, GUTTER, INTER_MEDIUM, INTER_SEMIBOLD, LINE, Look, MENU_GAP, RADIUS, Symbol, popover, ringed, style,
+    symbol,
 };
 
 /// Cancel and the main button below a question or sign-in: two halves of the full width, at the main buttons' height.
-pub(super) fn choices<'a, M: Clone + 'a>(
-    look: Look,
-    cancel: (String, M),
-    go: (String, Option<M>),
-) -> Element<'a, M> {
+pub(super) fn choices<'a, M: Clone + 'a>(look: Look, cancel: (String, M), go: (String, Option<M>)) -> Element<'a, M> {
     let choice = |label: String, primary: bool| {
         button(text(label).font(INTER_SEMIBOLD).center())
             .width(Fill)
             .height(appearance::MAIN_H)
             .padding(0)
-            .style(move |_, status| {
-                if primary {
-                    style::primary(look, status)
-                } else {
-                    style::secondary(look, status)
-                }
-            })
+            .style(move |_, status| if primary { style::primary(look, status) } else { style::secondary(look, status) })
     };
-    row![
-        choice(cancel.0, false).on_press(cancel.1),
-        choice(go.0, true).on_press_maybe(go.1),
-    ]
-    .spacing(10)
-    .into()
+    row![choice(cancel.0, false).on_press(cancel.1), choice(go.0, true).on_press_maybe(go.1)].spacing(10).into()
+}
+
+/// A main button (Back, Install, Import): its symbol and label, the symbol at 40% too while it can't be pressed.
+pub(super) fn main_button<'a, M: Clone + 'a>(
+    look: Look,
+    mark: Symbol,
+    label: String,
+    primary: bool,
+    message: Option<M>,
+) -> Button<'a, M> {
+    let ink = if primary { look.on_accent } else { look.text };
+    let ink = if message.is_some() { ink } else { ink.scale_alpha(0.4) };
+    let inside = row![symbol(mark, 16.0, ink), text(label).font(INTER_SEMIBOLD)].spacing(8).align_y(Center);
+    button(container(inside).center(Fill))
+        .height(appearance::MAIN_H)
+        .padding(0)
+        .style(move |_, status| if primary { style::primary(look, status) } else { style::secondary(look, status) })
+        .on_press_maybe(message)
 }
 
 pub(super) fn words<'a>(content: impl Into<String>, size: f32, color: Color) -> text::Text<'a> {
-    text(content.into())
-        .size(size)
-        .color(color)
-        .line_height(LINE)
+    text(content.into()).size(size).color(color).line_height(LINE)
+}
+
+/// Small print a line or more long: help under a status or a menu row, an error.
+pub(super) fn help<'a>(content: impl Into<String>, color: Color) -> text::Text<'a> {
+    text(content.into()).size(appearance::TEXT_HELP).color(color).line_height(1.35)
+}
+
+pub(super) fn note<'a>(look: Look, words: impl Into<String>) -> text::Text<'a> {
+    text(words.into()).size(appearance::TEXT_HELP).color(look.dim).line_height(1.4)
+}
+
+/// A group's own padding: its rows' 12-point sides, with their own top and bottom.
+pub(super) fn in_group(top: f32, bottom: f32) -> Padding {
+    Padding { top, bottom, left: 12.0, right: 12.0 }
+}
+
+/// A page part that stops short of the scroll handle's gutter (`appearance::GUTTER`).
+pub(super) fn gutter<'a, M: 'a>(part: impl Into<Element<'a, M>>) -> Element<'a, M> {
+    container(part).padding(iced::padding::right(GUTTER)).into()
+}
+
+/// A page that scrolls, its handle in the gutter; `thumb` and `resting` are the handle's strength (see `style::scroll`).
+pub(super) fn page_list<'a, M: 'a>(
+    look: Look,
+    id: &'static str,
+    content: impl Into<Element<'a, M>>,
+    thumb: f32,
+    resting: f32,
+) -> Element<'a, M> {
+    scrollable(gutter(content))
+        .id(id)
+        .direction(scrollable::Direction::Vertical(style::scrollbar()))
+        .style(move |_, status| style::scroll(look, status, thumb, resting))
+        .height(Fill)
+        .into()
 }
 
 /// An options group: its name, then its box.
-pub(super) fn group<'a, M: 'a>(
-    look: Look,
-    title: impl Into<String>,
-    body: impl Into<Element<'a, M>>,
-) -> Element<'a, M> {
+pub(super) fn group<'a, M: 'a>(look: Look, title: impl Into<String>, body: impl Into<Element<'a, M>>) -> Element<'a, M> {
     headed(look, title, None, false, body)
 }
 
@@ -66,30 +100,17 @@ pub(super) fn headed<'a, M: 'a>(
     } else {
         words(title, appearance::TEXT_HELP, look.dim)
     };
-    let mut head = Row::new()
-        .push(name.font(INTER_SEMIBOLD).width(Fill))
-        .align_y(Center);
-    if let Some(control) = control {
-        head = head.push(control);
-    }
+    let head = Row::new().push(name.font(INTER_SEMIBOLD).width(Fill)).push(control).align_y(Center);
+    let gap = if strong { 8.0 } else { 6.0 };
     column![
-        container(head).padding(Padding {
-            left: 4.0,
-            bottom: if strong { 8.0 } else { 6.0 },
-            ..Padding::ZERO
-        }),
-        container(body)
-            .width(Fill)
-            .padding(1)
-            .style(move |_| style::group(look)),
+        container(head).padding(iced::padding::left(4).bottom(gap)),
+        container(body).width(Fill).padding(1).style(move |_| style::group(look)),
     ]
     .into()
 }
 
 pub(super) fn line<'a, M: 'a>(look: Look) -> Element<'a, M> {
-    rule::horizontal(1)
-        .style(move |_| style::divider(look))
-        .into()
+    rule::horizontal(1).style(move |_| style::divider(look)).into()
 }
 
 /// A setting's row: its name (and a line of help) on the left, its control on the right.
@@ -99,24 +120,13 @@ pub(super) fn setting<'a, M: 'a>(
     help: Option<String>,
     control: impl Into<Element<'a, M>>,
 ) -> Element<'a, M> {
-    let mut names = column![words(name, appearance::TEXT, look.text)]
+    let names = column![words(name, appearance::TEXT, look.text)]
+        .push(help.map(|help| words(help, appearance::TEXT_HELP, look.dim)))
         .spacing(1)
         .width(Fill);
-    if let Some(help) = help {
-        names = names.push(words(help, appearance::TEXT_HELP, look.dim));
-    }
     // At least 40 points tall, as a row with only a switch is.
     let tall = Space::new().height(appearance::SMALL_H);
-    container(row![names, Space::new().width(12), control.into(), tall].align_y(Center))
-        .padding([6, 12])
-        .into()
-}
-
-pub(super) fn note<'a>(look: Look, words: impl Into<String>) -> text::Text<'a> {
-    text(words.into())
-        .size(appearance::TEXT_HELP)
-        .color(look.dim)
-        .line_height(1.4)
+    container(row![names, Space::new().width(12), control.into(), tall].align_y(Center)).padding([6, 12]).into()
 }
 
 /// The small 28-point buttons; an empty label makes a square one for its symbol.
@@ -126,34 +136,55 @@ pub(super) fn small<M: Clone + 'static>(
     mark: Option<Symbol>,
     message: Option<M>,
 ) -> Element<'static, M> {
-    let ink = if message.is_some() {
-        look.text
-    } else {
-        look.text.scale_alpha(0.4)
-    };
+    let ink = if message.is_some() { look.text } else { look.text.scale_alpha(0.4) };
     let square = label.is_empty();
-    let mut inside = row![].spacing(6).align_y(Center);
-    if let Some(mark) = mark {
-        inside = inside.push(symbol(mark, 13.0, ink));
-    }
-    if !square {
-        inside = inside.push(text(label).size(12.5).font(INTER_MEDIUM).line_height(LINE));
-    }
-    button(container(inside).center_y(Fill).center_x(if square {
-        Fill
-    } else {
-        iced::Length::Shrink
-    }))
-    .height(appearance::SMALL_H)
-    .width(if square {
-        iced::Length::Fixed(appearance::SMALL_H)
-    } else {
-        iced::Length::Shrink
-    })
-    .padding(Padding::from([0.0, if square { 0.0 } else { 13.0 }]))
-    .style(move |_, status| style::small(look, status))
-    .on_press_maybe(message)
-    .into()
+    let inside = row![]
+        .push(mark.map(|mark| symbol(mark, 13.0, ink)))
+        .push((!square).then(|| text(label).size(12.5).font(INTER_MEDIUM).line_height(LINE)))
+        .spacing(6)
+        .align_y(Center);
+    let (width, across, side) = if square { (Fixed(appearance::SMALL_H), Fill, 0.0) } else { (Shrink, Shrink, 13.0) };
+    button(container(inside).center_y(Fill).center_x(across))
+        .height(appearance::SMALL_H)
+        .width(width)
+        .padding([0.0, side])
+        .style(move |_, status| style::small(look, status))
+        .on_press_maybe(message)
+        .into()
+}
+
+/// A typed field's name over it.
+pub(super) fn labelled<'a, M: 'a>(
+    look: Look,
+    name: impl Into<String>,
+    control: impl Into<Element<'a, M>>,
+) -> Column<'a, M> {
+    column![words(name, appearance::TEXT_HELP, look.dim).font(INTER_MEDIUM), control.into()].spacing(4)
+}
+
+/// A typed field at the fields' 32-point height (wrap it in `appearance::field_ring`).
+pub(super) fn text_field<'a, M: Clone + 'a>(look: Look, hint: &str, value: &str) -> TextInput<'a, M> {
+    text_input(hint, value)
+        .size(appearance::TEXT)
+        .line_height(LineHeight::Absolute(16.0.into()))
+        .padding([8, 11])
+        .style(move |_, status| style::field(look, status))
+}
+
+/// A menu's one-line row, lit while `chosen` or under the pointer.
+pub(super) fn menu_item<'a, M: Clone + 'a>(
+    look: Look,
+    chosen: bool,
+    content: impl Into<Element<'a, M>>,
+    message: M,
+) -> Element<'a, M> {
+    button(container(content).center_y(Fill))
+        .width(Fill)
+        .height(appearance::SQUARE)
+        .padding([0, 9])
+        .style(move |_, status| style::menu_row(look, chosen, status))
+        .on_press(message)
+        .into()
 }
 
 /// A menu's row: its name, a line of help if it has one, and a tick when chosen.
@@ -165,35 +196,25 @@ pub(super) fn menu_row<M: Clone + 'static>(
     message: M,
 ) -> Element<'static, M> {
     let tall = help.is_some();
-    let mut names = column![words(name, appearance::TEXT, look.text)].spacing(1);
-    if let Some(help) = help {
-        names = names.push(
-            text(help)
-                .size(appearance::TEXT_HELP)
-                .color(look.dim)
-                .line_height(1.35),
-        );
+    let names = column![words(name, appearance::TEXT, look.text)]
+        .push(help.map(|help| self::help(help, look.dim)))
+        .spacing(1);
+    let row = row![names.width(Fill)]
+        .push(chosen.then(|| symbol(Symbol::Check, 14.0, look.accent)))
+        .align_y(Center);
+    if !tall {
+        return menu_item(look, chosen, row, message);
     }
-    let mut row = row![names.width(Fill)].align_y(Center);
-    if chosen {
-        row = row.push(symbol(Symbol::Check, 14.0, look.accent));
-    }
-    button(container(row).center_y(if tall { iced::Length::Shrink } else { Fill }))
+    button(container(row))
         .width(Fill)
-        .height(if tall {
-            iced::Length::Shrink
-        } else {
-            iced::Length::Fixed(appearance::SQUARE)
-        })
-        .padding(if tall { [6, 9] } else { [0, 9] })
+        .padding([6, 9])
         .style(move |_, status| style::menu_row(look, chosen, status))
         .on_press(message)
         .into()
 }
 
-
-/// A field you choose from: its value and a chevron, ringed while `menu` shows under it. 26 points tall when `width`
-/// is `Shrink` (the team picker, on the raised fill), else a 32-point field.
+/// A field you choose from: its value and a chevron, ringed while its menu shows under it. 26 points tall when
+/// `width` is `Shrink` (the team picker, on the raised fill), else a 32-point field.
 pub(super) fn select<M: Clone + 'static>(
     look: Look,
     open: bool,
@@ -201,52 +222,33 @@ pub(super) fn select<M: Clone + 'static>(
     width: Length,
     toggle: M,
     dismiss: M,
-    menu: Element<'static, M>,
+    menu: impl FnOnce() -> Element<'static, M>,
 ) -> Element<'static, M> {
     let mini = width == Shrink;
-    let radius = if mini { 7.0 } else { RADIUS };
-    let value = words(value, if mini { 12.0 } else { appearance::TEXT }, look.text);
-    let field = button(
-        row![
-            value.width(if mini { Shrink } else { Fill }),
-            symbol(Symbol::Chev, 14.0, look.dim)
-        ]
+    let (fill, radius, size, height) = if mini {
+        (look.raised, 7.0, 12.0, 26.0)
+    } else {
+        (look.fill, RADIUS, appearance::TEXT, appearance::FIELD_H)
+    };
+    let inside = row![words(value, size, look.text).width(if mini { Shrink } else { Fill }), symbol(Symbol::Chev, 14.0, look.dim)]
         .spacing(8)
         .height(Fill)
-        .align_y(Center),
-    )
-    .width(width)
-    .height(if mini { 26.0 } else { appearance::FIELD_H })
-    .padding(Padding {
-        left: 11.0,
-        right: 10.0,
-        ..Padding::ZERO
-    })
-    .style(move |_, status| {
-        let mut s = style::select(look, open, status);
-        if mini {
-            s.background = Some(
-                match status {
-                    button::Status::Hovered => look.hover(look.raised),
-                    button::Status::Pressed => look.press(look.raised),
-                    _ => look.raised,
-                }
-                .into(),
-            );
-            s.border.radius = radius.into();
-        }
-        s
-    })
-    .on_press(toggle);
-    popover(ringed(open, look, radius, field), open.then_some(menu), Align::Right, dismiss)
+        .align_y(Center);
+    let field = button(inside)
+        .width(width)
+        .height(height)
+        .padding(iced::padding::left(11).right(10))
+        .style(move |_, status| style::select(look, open, fill, radius, status))
+        .on_press(toggle);
+    popover(ringed(open, look, radius, field), open.then(menu), Align::Right, MENU_GAP, dismiss)
 }
 
 /// A menu's box round its rows.
-pub(super) fn menu<M: 'static>(
+pub(super) fn menu<'a, M: 'a>(
     look: Look,
     width: f32,
-    rows: impl IntoIterator<Item = Element<'static, M>>,
-) -> Element<'static, M> {
+    rows: impl IntoIterator<Item = Element<'a, M>>,
+) -> Element<'a, M> {
     container(Column::from_iter(rows).spacing(2))
         .padding(6)
         .width(width)

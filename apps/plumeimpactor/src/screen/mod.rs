@@ -289,7 +289,6 @@ impl Sidelight {
     /// `SIDELIGHT_PREVIEW_DEVICE_SERVICE` it stays on the main page.
     fn preview_task(window: window::Id) -> Task<Message> {
         let main_page = device_service::preview().is_some();
-        let wait = preview::wait;
         let board = preview::board();
         let open = match std::env::var_os("SIDELIGHT_PREVIEW_IPA") {
             _ if board.is_some() => Task::done(Message::PreviewBoard(board.unwrap_or_default())),
@@ -299,7 +298,7 @@ impl Sidelight {
         };
         // SIDELIGHT_PREVIEW_FRONT: in front, so macOS draws it (a window behind others gets no frames).
         let front = if std::env::var_os("SIDELIGHT_PREVIEW_FRONT").is_some() { window::gain_focus(window) } else { Task::none() };
-        front.chain(open).chain(wait(2000))
+        front.chain(open).chain(preview::wait(2000))
             .chain(match std::env::var_os("SIDELIGHT_PREVIEW_TOP") {
                 _ if board.is_some_and(|n| n != 17) => Task::none(),
                 None if !main_page => iced::widget::operation::snap_to_end(settings::SCROLL),
@@ -441,12 +440,10 @@ impl Sidelight {
                 self.navigate_to_screen(screen_type.clone());
 
                 if let ImpactorScreen::Settings(screen) = &self.current_screen {
-                    let teams = self.account_store.as_ref().and_then(|s| screen.wants_teams(s));
-                    let teams = teams.map(|email| Message::SettingsScreen(settings::Message::FetchTeams(email)));
                     return Task::batch([
                         Task::done(Message::SettingsScreen(settings::Message::PollRemote)),
                         screen.refresh_apps().map(Message::SettingsScreen),
-                        teams.map_or(Task::none(), Task::done),
+                        screen.fetch_teams(self.account_store.as_ref()).map(Message::SettingsScreen),
                     ]);
                 }
 
@@ -700,33 +697,24 @@ impl Sidelight {
                     match msg {
                         settings::Message::ShowLogin => self.open_login(),
                         settings::Message::SelectAccount(index) => {
-                            if let Some(store) = &mut self.account_store {
-                                let mut emails: Vec<_> = store.accounts().keys().cloned().collect();
-                                emails.sort();
-                                if let Some(email) = emails.get(index) {
-                                    let _ = store.account_select_sync(email);
-                                }
+                            if let Some(store) = &mut self.account_store
+                                && let Some(email) = settings::email_at(store, index)
+                            {
+                                let _ = store.account_select_sync(&email);
                             }
-                            let teams = self.account_store.as_ref().and_then(|s| screen.wants_teams(s));
-                            teams.map_or(Task::none(), |email| {
-                                Task::done(Message::SettingsScreen(settings::Message::FetchTeams(email)))
-                            })
+                            screen.fetch_teams(self.account_store.as_ref()).map(Message::SettingsScreen)
                         }
                         settings::Message::RemoveAccount(index) => {
-                            if let Some(store) = &mut self.account_store {
-                                let mut emails: Vec<_> = store.accounts().keys().cloned().collect();
-                                emails.sort();
-                                if let Some(email) = emails.get(index) {
-                                    let _ = store.accounts_remove_sync(email);
-                                }
+                            if let Some(store) = &mut self.account_store
+                                && let Some(email) = settings::email_at(store, index)
+                            {
+                                let _ = store.accounts_remove_sync(&email);
                             }
                             Task::none()
                         }
                         settings::Message::ExportP12(index) => {
                             let account = self.account_store.as_ref().and_then(|s| {
-                                let mut emails: Vec<_> = s.accounts().keys().collect();
-                                emails.sort();
-                                emails.get(index).and_then(|e| s.accounts().get(*e)).cloned()
+                                settings::email_at(s, index).and_then(|email| s.accounts().get(&email).cloned())
                             });
                             if let Some(account) = account {
                                 std::thread::spawn(move || {
@@ -764,21 +752,16 @@ impl Sidelight {
                             let Some(account) = account else {
                                 return marked;
                             };
-                            Task::perform(
-                                async move {
-                                    let (tx, rx) = std::sync::mpsc::channel();
-                                    std::thread::spawn(move || {
-                                        let rt = tokio::runtime::Runtime::new().unwrap();
-                                        let result = rt.block_on(crate::subscriptions::fetch_teams(&account));
-                                        let _ = tx.send(result.map_err(|e| log::error!("Failed to fetch teams: {}", e)));
-                                    });
-                                    rx.recv().unwrap_or(Err(()))
-                                },
+                            remote::on_thread(
+                                move || async move { crate::subscriptions::fetch_teams(&account).await },
                                 // A failure isn't kept, so the teams are asked for again next time.
                                 move |teams| {
                                     Message::SettingsScreen(match teams {
                                         Ok(teams) => settings::Message::TeamsLoaded(email.clone(), teams),
-                                        Err(()) => settings::Message::TeamsFailed(email.clone()),
+                                        Err(e) => {
+                                            log::error!("Failed to fetch teams: {e}");
+                                            settings::Message::TeamsFailed(email.clone())
+                                        }
                                     })
                                 },
                             )
@@ -1257,19 +1240,15 @@ impl Sidelight {
 
         let has_device = self.selected_device.is_some();
         let screen_content = self.view_current_screen(has_device);
-        let top_bar = gutter(self.view_top_bar());
-        let mut parts = vec![top_bar];
+        let mut page = vec![parts::gutter(self.view_top_bar())];
         if let (ImpactorScreen::Main(_), Some(setup)) = (&self.current_screen, &self.device_service) {
-            parts.push(gutter(device_service::view(self.look(), setup)));
+            page.push(parts::gutter(device_service::view(self.look(), setup)));
         }
-        parts.push(screen_content);
-        let base: Element<'_, Message> = container(column(parts).spacing(appearance::GAP))
-            .padding(iced::Padding {
-                top: appearance::PAGE_TOP,
-                right: appearance::MARGIN - appearance::GUTTER,
-                ..iced::Padding::new(appearance::MARGIN)
-            })
-            .into();
+        page.push(screen_content);
+        let margins = iced::Padding::new(appearance::MARGIN)
+            .top(appearance::PAGE_TOP)
+            .right(appearance::MARGIN - appearance::GUTTER);
+        let base: Element<'_, Message> = container(column(page).spacing(appearance::GAP)).padding(margins).into();
 
         if self.certificate_reset_queue.front().is_some() {
             stack![base, self.view_certificate_reset_prompt()].into()
@@ -1291,7 +1270,7 @@ impl Sidelight {
             }
             ImpactorScreen::Progress(screen) => screen.view(self.look()).map(Message::ProgressScreen),
         };
-        gutter(screen)
+        parts::gutter(screen)
     }
 
     /// A question before going on (a certificate reset, an app from another Apple ID), over the page it came from.
@@ -1315,12 +1294,7 @@ impl Sidelight {
                         .line_height(1.45)
                         .color(look.dim)
                 )
-                .padding(iced::Padding {
-                    top: 8.0,
-                    bottom: 16.0,
-                    left: 25.0,
-                    right: 0.0,
-                }),
+                .padding(iced::padding::top(8).bottom(16).left(25)),
                 parts::choices(
                     look,
                     (rust_i18n::t!("cancel").into(), Message::CancelCertificateReset),
@@ -1330,12 +1304,7 @@ impl Sidelight {
             .width(Fill),
         )
         .width(400)
-        .padding(iced::Padding {
-            top: 18.0,
-            right: 18.0,
-            bottom: 16.0,
-            left: 18.0,
-        })
+        .padding(iced::Padding::new(18.0).bottom(16.0))
         .style(move |_| style::menu_box(look, 14.0));
         // Over the whole window, title bar too, as board 10; opaque, so nothing behind it can be pressed meanwhile.
         iced::widget::opaque(container(dialog).center(Fill).style(move |_| style::scrim(look)))
@@ -1474,9 +1443,4 @@ fn colour_title_bar(id: window::Id, look: appearance::Look) -> Task<Message> {
         let _ = (id, look);
         Task::none()
     }
-}
-
-/// A page part that stops short of the scroll handle's gutter (`appearance::GUTTER`).
-fn gutter<'a>(part: Element<'a, Message>) -> Element<'a, Message> {
-    container(part).padding(iced::Padding { right: appearance::GUTTER, ..iced::Padding::ZERO }).into()
 }

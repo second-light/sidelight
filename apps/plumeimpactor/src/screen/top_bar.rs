@@ -2,17 +2,15 @@
 //! the back arrow and the page's name first, the device menu on the right.
 use iced::Alignment::Center;
 use iced::Length::Fill;
-use iced::widget::{Row, Space, button, column, container, row, text};
-use iced::{Element, Padding};
+use iced::widget::{Row, Space, button, container, row, text};
+use iced::{Element, padding};
 use idevice::usbmuxd::Connection;
 use plume_utils::Device;
 use rust_i18n::t;
 
+use super::parts::{menu, menu_item};
 use super::{ImpactorScreen, ImpactorScreenType, Message, Sidelight};
-
-// iced draws a border inside the padding, the boards' web pages outside it: so each padding here is the board's plus
-// the 1-point border.
-use crate::appearance::{self, Align, INTER_SEMIBOLD, Look, Symbol, style, symbol};
+use crate::appearance::{self, Align, INTER_SEMIBOLD, Look, MENU_GAP, Symbol, style, symbol};
 
 /// The widest a device's name is drawn, in the menu and on its button.
 const NAME_W: f32 = 200.0;
@@ -43,7 +41,7 @@ fn tag(device: &Device) -> Option<String> {
 }
 
 /// A device's symbol in the accent, its name in 600 and its connection as a small tag.
-fn parts<'a>(look: Look, device: &Device) -> Row<'a, Message> {
+fn label<'a>(look: Look, device: &Device) -> Row<'a, Message> {
     let kind = if device.is_mac {
         Symbol::Laptop
     } else if device.tablet {
@@ -136,7 +134,7 @@ impl Sidelight {
     fn device_menu_button(&self, look: Look, align: Align) -> Element<'_, Message> {
         let chev = symbol(Symbol::Chev, 14.0, look.dim);
         let label = match &self.selected_device {
-            Some(device) => parts(look, device).push(chev),
+            Some(device) => label(look, device).push(chev),
             None => row![
                 symbol(Symbol::Phone, 16.0, look.dim),
                 text(t!("no_device")).color(look.dim),
@@ -146,21 +144,16 @@ impl Sidelight {
             .align_y(Center),
         };
         let open = self.device_menu;
-        let mut chip = button(container(label).height(Fill).align_y(Center))
+        let chip = button(container(label).height(Fill).align_y(Center))
             .height(appearance::SQUARE)
-            .padding(Padding {
-                left: 12.0,
-                right: 11.0,
-                ..Padding::ZERO
-            })
-            .style(move |_, status| style::chip(look, open, status));
-        if !self.devices.is_empty() {
-            chip = chip.on_press(Message::DeviceMenu(true));
-        }
+            .padding(padding::left(12).right(11))
+            .style(move |_, status| style::chip(look, open, status))
+            .on_press_maybe((!self.devices.is_empty()).then_some(Message::DeviceMenu(true)));
         appearance::popover(
             appearance::ringed(open, look, appearance::RADIUS, chip),
             open.then(|| self.device_menu(look)),
             align,
+            MENU_GAP,
             Message::DeviceMenu(false),
         )
     }
@@ -169,22 +162,11 @@ impl Sidelight {
         let chosen = self.selected_device.as_ref().map(|d| d.device_id);
         let rows = self.devices.iter().map(|device| {
             let on = chosen == Some(device.device_id);
-            let mut row = parts(look, device).push(Space::new().width(Fill));
-            if on {
-                row = row.push(symbol(Symbol::Check, 14.0, look.accent));
-            }
-            button(container(row).height(Fill).align_y(Center))
-                .width(Fill)
-                .height(appearance::SQUARE)
-                .padding([0, 9])
-                .style(move |_, status| style::menu_row(look, on, status))
-                .on_press(Message::DeviceChosen(device.device_id))
-                .into()
+            let row = label(look, device)
+                .push(Space::new().width(Fill))
+                .push(on.then(|| symbol(Symbol::Check, 14.0, look.accent)));
+            menu_item(look, on, row, Message::DeviceChosen(device.device_id))
         });
-        container(column(rows).spacing(2))
-            .padding(6)
-            .width(menu_width(&self.devices))
-            .style(move |_| style::menu_box(look, appearance::RADIUS_GROUP))
-            .into()
+        menu(look, menu_width(&self.devices), rows)
     }
 }

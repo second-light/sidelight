@@ -2,7 +2,7 @@
 //! (docs/windows-device-service.md).
 
 use iced::widget::{Space, container, progress_bar, row};
-use iced::{Alignment, Border, Element, Fill, Padding};
+use iced::{Alignment, Element, Fill, Padding};
 use plume_utils::device_service_setup::{SetupError, Step};
 use rust_i18n::t;
 
@@ -178,9 +178,7 @@ pub fn view(look: Look, setup: &Setup) -> Element<'_, Message> {
     if let Setup::Downloading { done, total } = *setup
         && total > 0
     {
-        let bar = progress_bar(0.0..=total as f32, done as f32).length(BAR_W).girth(BAR_H).style(move |_| {
-            progress_bar::Style { border: Border { radius: (BAR_H / 2.0).into(), ..Border::default() }, ..style::bar(look) }
-        });
+        let bar = progress_bar(0.0..=total as f32, done as f32).length(BAR_W).girth(BAR_H).style(move |_| style::bar(look, BAR_H));
         line = line.push(bar);
     }
     line = line.push(Space::new().width(Fill));

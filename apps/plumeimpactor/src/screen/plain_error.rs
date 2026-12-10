@@ -1,4 +1,4 @@
-//! Apple's own error words, in plain words where Sidelight knows what they mean (REDESIGN.md, "Apple's own errors").
+//! Apple's own error words, in plain words where Sidelight knows what they mean.
 use rust_i18n::t;
 
 /// What the failed screen shows: its title, the words in the box, and any apps it names (bundle IDs).

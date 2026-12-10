@@ -1,4 +1,4 @@
-//! The More options transition (round 6's film): opening, the app's own view leaves upwards, then the option groups
+//! The More options transition: opening, the app's own view leaves upwards, then the option groups
 //! rise into place a row at a time while the label swaps and its arrow turns; closing plays the other way, quicker.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,7 +32,7 @@ impl Direction {
 }
 
 /// CSS `cubic-bezier(x1, y1, x2, y2)` at `x`, the curve's own time found by halving 60 times.
-pub fn bezier(x1: f32, y1: f32, x2: f32, y2: f32, x: f32) -> f32 {
+fn bezier(x1: f32, y1: f32, x2: f32, y2: f32, x: f32) -> f32 {
     if x <= 0.0 {
         return 0.0;
     }
@@ -139,7 +139,7 @@ mod tests {
         near(found.1, wanted.1);
     }
 
-    // The film's own numbers (design/screens-6/film.py, `state`).
+    // The approved film's own numbers at these moments.
     #[test]
     fn opening_matches_the_film() {
         let s = parts(Open, 0.05);

@@ -1,14 +1,15 @@
 use iced::futures::SinkExt;
 use iced::Alignment::Center;
 use iced::widget::{Space, button, column, container, image, operation, row, stack, text, text_input};
-use iced::{Color, Element, Fill, Padding, Task, window};
+use iced::{Color, Element, Fill, Padding, Task, padding, window};
 use plume_core::auth::{TwoFactorAction, TwoFactorMethod, TwoFactorRequest};
 use plume_core::{AnisetteConfiguration, auth::Account};
 use plume_store::{AccountStore, GsaAccount};
 use rust_i18n::t;
 use std::sync::mpsc as std_mpsc;
 
-use crate::appearance::{self, INTER_MEDIUM, INTER_SEMIBOLD, LINE, Look, balance, style};
+use crate::appearance::{self, INTER_SEMIBOLD, LINE, Look, balance, style};
+use crate::screen::parts::{help, labelled, text_field};
 
 /// The fields' ids, to put the typing in them.
 pub const EMAIL: &str = "login-email";
@@ -53,9 +54,9 @@ pub struct LoginWindow {
 
 impl LoginWindow {
     pub fn new() -> (Self, Task<Message>) {
-        // As the main window (on the Mac the page runs under the 28-point title bar), but closing it closes it.
+        // As the main window (on the Mac the page runs under the title bar), but closing it closes it.
         let (id, task) = window::open(window::Settings {
-            size: iced::Size::new(400.0, if cfg!(target_os = "macos") { 388.0 } else { 360.0 }),
+            size: iced::Size::new(400.0, 360.0 + appearance::TITLE_BAR),
             exit_on_close_request: true,
             ..crate::defaults::default_window_settings()
         });
@@ -203,11 +204,7 @@ impl LoginWindow {
         };
         let page = column![body, Space::new().height(Fill), actions].spacing(12);
         container(page)
-            .padding(Padding {
-                top: appearance::PAGE_TOP + 8.0,
-                bottom: 16.0,
-                ..Padding::new(24.0)
-            })
+            .padding(Padding::new(24.0).top(appearance::PAGE_TOP + 8.0).bottom(16.0))
             .width(Fill)
             .height(Fill)
             .style(move |_| container::Style {
@@ -231,7 +228,7 @@ impl LoginWindow {
         let intro = balance(&intro, HEAD_W, appearance::TEXT, appearance::INTER);
         container(
             column![
-                container(image(ICON.clone()).width(52).height(52)).padding(Padding { bottom: 8.0, ..Padding::ZERO }),
+                container(image(ICON.clone()).width(52).height(52)).padding(padding::bottom(8)),
                 text(title).size(appearance::TEXT_TITLE).font(INTER_SEMIBOLD).line_height(LINE),
                 text(intro)
                     .size(appearance::TEXT)
@@ -242,11 +239,7 @@ impl LoginWindow {
             .spacing(4)
             .align_x(Center),
         )
-        .padding(Padding {
-            top: 4.0,
-            bottom: 6.0,
-            ..Padding::new(12.0)
-        })
+        .padding(Padding::new(12.0).top(4.0).bottom(6.0))
         .center_x(Fill)
         .into()
     }
@@ -257,39 +250,17 @@ impl LoginWindow {
     }
 
     fn error<'a>(look: Look, error: &Option<String>) -> Option<Element<'a, Message>> {
-        error.as_ref().map(|e| {
-            text(e.clone())
-                .size(appearance::TEXT_HELP)
-                .line_height(1.35)
-                .color(look.red)
-                .width(Fill)
-                .align_x(Center)
-                .into()
-        })
+        error.as_ref().map(|e| help(e.clone(), look.red).width(Fill).align_x(Center).into())
     }
 
     fn view_login(&self, look: Look) -> (Element<'_, Message>, Element<'_, Message>) {
         let field = |label: String, id: &'static str, hint: &str, value: &str, on_input: fn(String) -> Message| {
-            let mut input = text_input(hint, value)
+            let input = text_field(look, hint, value)
                 .id(id)
                 .secure(id == PASSWORD)
                 .on_input(on_input)
-                .size(appearance::TEXT)
-                .line_height(text::LineHeight::Absolute(16.0.into()))
-                .padding([8, 11])
-                .style(move |_, status| style::field(look, status));
-            if !self.is_logging_in {
-                input = input.on_submit(Message::LoginSubmit);
-            }
-            column![
-                text(label)
-                    .size(appearance::TEXT_HELP)
-                    .font(INTER_MEDIUM)
-                    .line_height(LINE)
-                    .color(look.dim),
-                appearance::field_ring(look, input),
-            ]
-            .spacing(4)
+                .on_submit_maybe((!self.is_logging_in).then_some(Message::LoginSubmit));
+            labelled(look, label, appearance::field_ring(look, input))
         };
         let mut body = column![
             Self::head(look, t!("login_heading").into(), t!("login_only_set_to_fruit").into()),
@@ -315,7 +286,7 @@ impl LoginWindow {
         };
         let mut body = column![
             Self::head(look, t!("login_two_fa").into(), description.into()),
-            container(self.code(look)).padding(Padding { top: 14.0, bottom: 6.0, ..Padding::ZERO }),
+            container(self.code(look)).padding(padding::top(14).bottom(6)),
         ]
         .spacing(12);
         if let Some(error) = Self::error(look, &self.two_factor_error) {
@@ -323,14 +294,7 @@ impl LoginWindow {
         }
 
         if !self.trusted_phones.is_empty() {
-            let mut phones = row![
-                text(t!("login_no_code"))
-                    .size(appearance::TEXT_HELP)
-                    .line_height(1.35)
-                    .color(look.dim)
-            ]
-            .spacing(10)
-            .align_y(Center);
+            let mut phones = row![help(t!("login_no_code"), look.dim)].spacing(10).align_y(Center);
             for (id, last_two) in &self.trusted_phones {
                 let label = if last_two.is_empty() {
                     t!("login_send_sms").to_string()
@@ -368,17 +332,14 @@ impl LoginWindow {
         let bar = |w: f32, h: f32, color: Color| {
             container(Space::new().width(w).height(h)).style(move |_| container::Style {
                 background: Some(color.into()),
-                border: iced::Border { radius: 1.0.into(), ..Default::default() },
+                border: iced::border::rounded(1.0),
                 ..container::Style::default()
             })
         };
         let mut slots = row![].spacing(10).align_y(iced::alignment::Vertical::Bottom);
         for i in 0..DIGITS {
             if i == 3 {
-                slots = slots.push(container(bar(12.0, 2.0, look.dim)).padding(Padding {
-                    bottom: 20.0,
-                    ..Padding::from([0, 2])
-                }));
+                slots = slots.push(container(bar(12.0, 2.0, look.dim)).padding(Padding::from([0, 2]).bottom(20)));
             }
             let on = i == next;
             let mark: Element<'_, Message> = match digits.get(i) {
@@ -394,7 +355,7 @@ impl LoginWindow {
                 container(mark)
                     .width(SLOT)
                     .height(HIGH)
-                    .padding(Padding { bottom: 7.0, ..Padding::ZERO })
+                    .padding(padding::bottom(7))
                     .align_x(Center)
                     .align_bottom(HIGH),
                 bar(SLOT, 2.0, if on { look.accent } else { look.dash }),
@@ -476,7 +437,7 @@ fn code_field<'a, R: iced::advanced::text::Renderer>(
     code: &str,
     ready: bool,
 ) -> text_input::TextInput<'a, Message, iced::Theme, R> {
-    let field = text_input("", code)
+    text_input("", code)
         .id(CODE)
         .on_input(Message::TwoFactorCodeChanged)
         .size(30)
@@ -488,12 +449,8 @@ fn code_field<'a, R: iced::advanced::text::Renderer>(
             placeholder: Color::TRANSPARENT,
             value: Color::TRANSPARENT,
             selection: Color::TRANSPARENT,
-        });
-    if ready && code.len() == DIGITS {
-        field.on_submit(Message::TwoFactorSubmit)
-    } else {
-        field
-    }
+        })
+        .on_submit_maybe((ready && code.len() == DIGITS).then_some(Message::TwoFactorSubmit))
 }
 
 /// What the code step keeps of what is typed or pasted: digits only, at most six.

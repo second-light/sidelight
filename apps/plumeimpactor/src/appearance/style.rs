@@ -1,7 +1,6 @@
-//! How each control looks, from the boards' measures (REDESIGN.md, "The look, written down"). Every function takes the
-//! `Look`, so a faded look fades the control with it.
+//! How each control looks. Every function takes the `Look`, so a faded look fades the control with it.
 use iced::widget::{button, container, progress_bar, rule, scrollable, text_input};
-use iced::{Background, Border, Color, Shadow, Vector};
+use iced::{Background, Border, Color, Shadow, Vector, border};
 
 use super::{Look, RADIUS, RADIUS_GROUP, RADIUS_SMALL};
 
@@ -46,10 +45,7 @@ pub(crate) fn primary(look: Look, status: button::Status) -> button::Style {
     // No border at all: iced paints even a see-through one over the fill, a point in from each edge.
     let style = button::Style {
         text_color: look.on_accent,
-        border: Border {
-            radius: RADIUS.into(),
-            ..Border::default()
-        },
+        border: border::rounded(RADIUS),
         ..plain(look, fill, Color::TRANSPARENT, RADIUS)
     };
     if status == button::Status::Disabled {
@@ -106,49 +102,26 @@ pub(crate) fn chip(look: Look, open: bool, status: button::Status) -> button::St
     }
 }
 
-/// Star on GitHub, Support Sidelight: dim words, the text colour under the pointer, no box.
-pub(crate) fn link(look: Look, status: button::Status) -> button::Style {
-    let text_color = match status {
-        button::Status::Hovered | button::Status::Pressed => look.text,
-        _ => look.dim,
-    };
-    button::Style {
-        background: None,
-        text_color,
-        border: Border::default(),
-        shadow: Shadow::default(),
-        snap: true,
-    }
-}
-
 /// A row in a menu: the chosen one, and any under the pointer, on the second raised fill.
 pub(crate) fn menu_row(look: Look, chosen: bool, status: button::Status) -> button::Style {
     let lit = chosen || matches!(status, button::Status::Hovered | button::Status::Pressed);
     button::Style {
         background: lit.then(|| look.raised2.into()),
         text_color: look.text,
-        border: Border {
-            radius: RADIUS_SMALL.into(),
-            ..Border::default()
-        },
+        border: border::rounded(RADIUS_SMALL),
         shadow: Shadow::default(),
         snap: true,
     }
 }
 
-/// A field you choose from, ringed in the accent while its menu is open.
-pub(crate) fn select(look: Look, open: bool, status: button::Status) -> button::Style {
+/// A field you choose from on `fill`, ringed in the accent while its menu is open.
+pub(crate) fn select(look: Look, open: bool, fill: Color, radius: f32, status: button::Status) -> button::Style {
     let fill = match status {
-        button::Status::Hovered => look.hover(look.fill),
-        button::Status::Pressed => look.press(look.fill),
-        _ => look.fill,
+        button::Status::Hovered => look.hover(fill),
+        button::Status::Pressed => look.press(fill),
+        _ => fill,
     };
-    plain(
-        look,
-        fill,
-        if open { look.accent } else { look.line },
-        RADIUS,
-    )
+    plain(look, fill, if open { look.accent } else { look.line }, radius)
 }
 
 /// A control with nothing round it (a tick box's row, the app's icon, More options).
@@ -172,12 +145,12 @@ pub(crate) fn group(look: Look) -> container::Style {
     }
 }
 
-/// A box drawn like a field without being one (a pick button, the failed screen's words).
-pub(crate) fn field_box(look: Look, open: bool) -> container::Style {
+/// A box drawn like a field without being one (the failed screen's words).
+pub(crate) fn field_box(look: Look) -> container::Style {
     container::Style {
         text_color: Some(look.text),
         background: Some(look.fill.into()),
-        border: edge(if open { look.accent } else { look.line }, RADIUS),
+        border: edge(look.line, RADIUS),
         ..container::Style::default()
     }
 }
@@ -218,10 +191,7 @@ pub(crate) fn scrim(look: Look) -> container::Style {
 pub(crate) fn well(color: Color) -> container::Style {
     container::Style {
         background: Some(color.into()),
-        border: Border {
-            radius: 999.0.into(),
-            ..Border::default()
-        },
+        border: border::rounded(999.0),
         ..container::Style::default()
     }
 }
@@ -266,10 +236,7 @@ pub(crate) fn scroll(
         border: Border::default(),
         scroller: scrollable::Scroller {
             background: handle.into(),
-            border: Border {
-                radius: 3.0.into(),
-                ..Border::default()
-            },
+            border: border::rounded(3.0),
         },
     };
     scrollable::Style {
@@ -294,14 +261,12 @@ pub(crate) fn scrollbar() -> scrollable::Scrollbar {
         .margin(1)
 }
 
-pub(crate) fn bar(look: Look) -> progress_bar::Style {
+/// A progress bar `girth` tall, with round ends.
+pub(crate) fn bar(look: Look, girth: f32) -> progress_bar::Style {
     progress_bar::Style {
         background: look.line.into(),
         bar: look.accent.into(),
-        border: Border {
-            radius: 3.0.into(),
-            ..Border::default()
-        },
+        border: border::rounded(girth / 2.0),
     }
 }
 

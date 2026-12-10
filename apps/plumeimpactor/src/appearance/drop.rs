@@ -55,10 +55,7 @@ fn draw(look: Look, lit: bool, w: u32, h: u32, scale: f32) -> image::Handle {
         (look.glow, 0.72, look.dash, 1.5)
     };
     // CSS radial-gradient(120% 90% at 50% 42%, glow 0%, bg <reach>): a unit circle stretched to that ellipse.
-    let mut paint = sk::Paint {
-        anti_alias: true,
-        ..sk::Paint::default()
-    };
+    let mut paint = sk::Paint::default();
     if let Some(shader) = sk::RadialGradient::new(
         sk::Point::zero(),
         sk::Point::zero(),
@@ -84,10 +81,7 @@ fn draw(look: Look, lit: bool, w: u32, h: u32, scale: f32) -> image::Handle {
     }
     // Inside the box as a CSS border; dashes twice the border's width and gaps once, as Chrome draws them.
     let b = border * scale;
-    let mut pen = sk::Paint {
-        anti_alias: true,
-        ..sk::Paint::default()
-    };
+    let mut pen = sk::Paint::default();
     pen.set_color(colour(line));
     let stroke = sk::Stroke {
         width: b,

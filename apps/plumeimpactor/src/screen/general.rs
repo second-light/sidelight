@@ -1,8 +1,9 @@
 use iced::widget::{Space, button, column, container, hover, row, stack, text};
-use iced::{Center, Element, Fill, Padding, Task};
+use iced::{Center, Element, Fill, Task, padding};
 use plume_utils::Package;
 use rust_i18n::t;
 
+use super::parts::main_button;
 use crate::appearance::{self, INTER_SEMIBOLD, Look, Symbol, style, symbol, symbol_stroke};
 
 const GITHUB_URL: &str = "https://github.com/second-light/sidelight";
@@ -100,10 +101,7 @@ impl GeneralScreen {
         .center(64)
         .style(move |_| style::well(if lit { look.accent } else { look.well }));
         let words = column![
-            container(well).padding(Padding {
-                bottom: 8.0,
-                ..Padding::ZERO
-            }),
+            container(well).padding(padding::bottom(8)),
             text(title)
                 .size(appearance::TEXT_DROP)
                 .font(INTER_SEMIBOLD)
@@ -128,31 +126,13 @@ impl GeneralScreen {
                         .align_y(Center),
                 )
                 .padding(0)
-                .style(move |_, _| button::Style {
-                    text_color: colour,
-                    ..style::link(look, button::Status::Active)
-                })
+                .style(move |_, status| button::Style { text_color: colour, ..style::bare(look, status) })
                 .on_press(message.clone())
             };
             // Dim, and the text colour (symbol too) under the pointer.
             hover(drawn(look.dim), drawn(look.text))
         };
-        let import = button(
-            container(
-                row![
-                    symbol(Symbol::Import, 16.0, look.on_accent),
-                    text(t!("import")).font(INTER_SEMIBOLD),
-                ]
-                .spacing(8)
-                .align_y(Center),
-            )
-            .center(Fill),
-        )
-        .padding(0)
-        .on_press(Message::OpenFileDialog)
-        .width(200)
-        .height(appearance::MAIN_H)
-        .style(move |_, status| style::primary(look, status));
+        let import = main_button(look, Symbol::Import, t!("import").into(), true, Some(Message::OpenFileDialog)).width(200);
         let foot = row![
             container(
                 row![
@@ -165,10 +145,7 @@ impl GeneralScreen {
                 ]
                 .spacing(16)
             )
-            .padding(Padding {
-                left: 2.0,
-                ..Padding::ZERO
-            }),
+            .padding(padding::left(2)),
             Space::new().width(Fill),
             import,
         ]

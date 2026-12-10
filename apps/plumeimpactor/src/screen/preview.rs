@@ -1,5 +1,5 @@
-//! Test builds only (made with SIDELIGHT_TEST_SWITCHES): the app put into one board's state with made-up data, so it
-//! can be photographed beside the boards (`design/screens-6`). `SIDELIGHT_PREVIEW_BOARD` = the board's number,
+//! Test builds only (made with SIDELIGHT_TEST_SWITCHES): the app put into the state of one of the design's boards
+//! (its numbered screens) with made-up data, so it can be photographed beside it. `SIDELIGHT_PREVIEW_BOARD` = the number,
 //! `SIDELIGHT_PREVIEW_MODE` = `dark` or `light`, `SIDELIGHT_PREVIEW_LONG` = 1 for 40-character names,
 //! `_THREE` = 1 for board 13's 3-app limit, `_PHONES` = how many trusted phones board 19 has.
 use rust_i18n::t;

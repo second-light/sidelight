@@ -816,24 +816,20 @@ pub(crate) fn keeps_awake(app: &plume_store::RefreshApp, now: DateTime<Utc>, pai
     paired && !waits_for_local && app.scheduled_refresh <= now && runs_out(app) > now
 }
 
-/// `time_left` in the reader's language, for the tray menu.
-pub(crate) fn time_left_shown(left: chrono::Duration) -> String {
+/// "3 days", "20 hours" or "less than an hour", in `lang`.
+pub(crate) fn time_left_in(left: chrono::Duration, lang: &str) -> String {
     match left.num_hours() {
-        h if h >= 48 => t!("time_days", count = (h + 12) / 24).to_string(),
-        h if h >= 2 => t!("time_hours", count = h).to_string(),
-        1 => t!("time_an_hour").to_string(),
-        _ => t!("time_under_an_hour").to_string(),
+        h if h >= 48 => t!("time_days", locale = lang, count = (h + 12) / 24),
+        h if h >= 2 => t!("time_hours", locale = lang, count = h),
+        1 => t!("time_an_hour", locale = lang),
+        _ => t!("time_under_an_hour", locale = lang),
     }
+    .to_string()
 }
 
-/// "3 days" (to the nearest day), "20 hours" or "less than an hour".
+/// For the notices, still in English.
 pub(crate) fn time_left(left: chrono::Duration) -> String {
-    match left.num_hours() {
-        h if h >= 48 => format!("{} days", (h + 12) / 24),
-        h if h >= 2 => format!("{h} hours"),
-        1 => "an hour".to_string(),
-        _ => "less than an hour".to_string(),
-    }
+    time_left_in(left, "en")
 }
 
 pub fn spawn_refresh_daemon() -> (thread::JoinHandle<()>, ConnectedDevices) {

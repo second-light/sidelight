@@ -5,15 +5,17 @@ use std::collections::HashMap;
 use iced::Alignment::Center;
 use iced::Length::{Fill, Shrink};
 use iced::widget::{Column, button, column, container, row, scrollable, text};
-use iced::{Color, Element, Padding, Task};
+use iced::{Color, Element, Task, padding};
 use plume_store::AccountStore;
 use plume_utils::Device;
 use rust_i18n::t;
 
-use super::parts::{group, headed, line, menu, menu_row, select, setting, small, words};
+use super::parts::{group, headed, in_group, line, menu, menu_item, menu_row, page_list, select, setting, small, words};
 use super::remote::RemoteSection;
 use super::utilties::{self, UtilitiesScreen};
-use crate::appearance::{self, Align, GUTTER, HACK, Look, Symbol, popover_near, radio, ringed, style, switch, symbol};
+use crate::appearance::{
+    self, Align, HACK, Look, MENU_GAP_NEAR, Symbol, popover, radio, ringed, style, switch, symbol,
+};
 use crate::remote::{PhoneState, Snapshot};
 
 /// The Settings page's scroll area (the preview scrolls it to the end).
@@ -75,14 +77,11 @@ pub enum Message {
     ToggleRemindOnPhone(bool),
 }
 
-/// The team picker shows only when there is a team to change to.
-pub fn team_picker(teams: &[Team]) -> bool {
-    teams.len() > 1
-}
-
-/// Launch on Startup says why it is on: Auto Refresh switched it on, and renews only while Sidelight runs.
-pub fn startup_note(auto_start: bool, any_auto_refresh: bool) -> bool {
-    auto_start && any_auto_refresh
+/// The Apple ID at `index` in Settings' list, which runs by email from A to Z.
+pub fn email_at(store: &AccountStore, index: usize) -> Option<String> {
+    let mut emails: Vec<_> = store.accounts().keys().collect();
+    emails.sort();
+    emails.get(index).map(|email| email.to_string())
 }
 
 #[derive(Debug)]
@@ -115,7 +114,7 @@ impl SettingsScreen {
             // A preview's device is made up: its apps come from preview.rs.
             _ if super::preview::board().is_some() => Task::none(),
             Some(device) if !device.is_mac => Task::done(Message::Device(
-                utilties::Message::RefreshApps(self.device.rppairing_enabled),
+                utilties::Message::RefreshApps,
             )),
             _ => Task::none(),
         }
@@ -155,7 +154,6 @@ impl SettingsScreen {
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
-        self.close_menu_after(&message);
         match message {
             Message::Menu(menu) => {
                 self.menu = menu;
@@ -229,6 +227,11 @@ impl SettingsScreen {
         (!self.teams.contains_key(&email) && self.loading_teams.is_none()).then_some(email)
     }
 
+    /// Asks for the chosen Apple ID's teams, if they haven't been read yet.
+    pub fn fetch_teams(&self, store: Option<&AccountStore>) -> Task<Message> {
+        store.and_then(|s| self.wants_teams(s)).map_or(Task::none(), |email| Task::done(Message::FetchTeams(email)))
+    }
+
     pub fn view<'a>(
         &'a self,
         look: Look,
@@ -257,13 +260,8 @@ impl SettingsScreen {
                 t!("settings_troubleshooting"),
                 setting(look, t!("settings_reset_adi"), Some(t!("settings_reset_adi_help").into()), reset),
             ))
-            .push(container(version).center_x(Fill).padding(Padding { top: 2.0, bottom: 4.0, ..Padding::ZERO }));
-        scrollable(container(page).padding(Padding { right: GUTTER, ..Padding::ZERO }))
-            .id(SCROLL)
-            .direction(scrollable::Direction::Vertical(style::scrollbar()))
-            .style(move |_, status| style::scroll(look, status, 1.0, 1.0))
-            .height(Fill)
-            .into()
+            .push(container(version).center_x(Fill).padding(padding::top(2).bottom(4)));
+        page_list(look, SCROLL, page, 1.0, 1.0)
     }
 
     /// Each Apple ID with its "…" menu, the team picker beside the chosen one, then Add Account.
@@ -290,53 +288,42 @@ impl SettingsScreen {
             .style(move |_, status| style::bare(look, status))
             .on_press(Message::SelectAccount(index));
             let mut row = row![pick].spacing(10).align_y(Center);
-            if on && let Some(teams) = self.teams.get(email.as_str()).filter(|t| team_picker(t)) {
+            if on && let Some(teams) = self.teams.get(email.as_str()).filter(|t| t.len() > 1) {
                 row = row.push(self.team_picker(look, email, account.team_id(), teams));
             }
             let open = self.menu == Some(Menu::Account(index));
             let toggle = Message::Menu((!open).then_some(Menu::Account(index)));
             let more = small(look, String::new(), Some(Symbol::More), Some(toggle));
-            row = row.push(popover_near(
+            row = row.push(popover(
                 ringed(open, look, appearance::RADIUS_SMALL, more),
                 open.then(|| account_menu(look, index)),
                 Align::Right,
+                MENU_GAP_NEAR,
                 Message::Menu(None),
             ));
             body = body.push(container(row).padding([0, 12]).center_y(42));
         }
         let add = small(look, t!("settings_add_account").into(), Some(Symbol::Plus), Some(Message::ShowLogin));
-        body = body.push(line(look)).push(container(add).padding(Padding {
-            top: 9.0,
-            right: 12.0,
-            bottom: 12.0,
-            left: 12.0,
-        }));
+        body = body.push(line(look)).push(container(add).padding(in_group(9.0, 12.0)));
         group(look, t!("apple_id"), body)
     }
 
     fn team_picker(&self, look: Look, email: &str, team_id: &str, teams: &[Team]) -> Element<'static, Message> {
         let open = self.menu == Some(Menu::Team);
         let current = teams.iter().find(|t| t.id == team_id).map_or(team_id.to_string(), |t| t.name.clone());
-        let rows: Vec<_> = teams
-            .iter()
-            .map(|team| {
+        let rows = || {
+            teams.iter().map(|team| {
                 let choose = Message::SelectTeam(email.to_string(), team.id.clone());
                 menu_row(look, team.name.clone(), Some(team.id.clone()), team.id == team_id, choose)
             })
-            .collect();
-        select(
-            look,
-            open,
-            current,
-            Shrink,
-            Message::Menu((!open).then_some(Menu::Team)),
-            Message::Menu(None),
-            menu(look, 250.0, rows),
-        )
+        };
+        let toggle = Message::Menu((!open).then_some(Menu::Team));
+        select(look, open, current, Shrink, toggle, Message::Menu(None), || menu(look, 250.0, rows()))
     }
 
     fn general<'a>(&'a self, look: Look, locale: &'a Option<String>, any_auto_refresh: bool) -> Element<'a, Message> {
-        let note = startup_note(self.auto_start, any_auto_refresh).then(|| t!("settings_startup_note").to_string());
+        // Auto Refresh switched it on, and renews only while Sidelight runs.
+        let note = (self.auto_start && any_auto_refresh).then(|| t!("settings_startup_note").to_string());
         let startup = switch(look, self.auto_start, Message::ToggleAutoStart);
         group(
             look,
@@ -350,33 +337,26 @@ impl SettingsScreen {
     }
 
     fn language(&self, look: Look, locale: &Option<String>) -> Element<'static, Message> {
-        let mut codes: Vec<String> = rust_i18n::available_locales!().into_iter().map(|s| s.to_string()).collect();
-        codes.sort();
         let name = |code: &Option<String>| match code {
             None => t!("settings_system_language").to_string(),
             Some(code) => t!("_language_name", locale = code).to_string(),
         };
-        let rows: Vec<_> = std::iter::once(None)
-            .chain(codes.into_iter().map(Some))
-            .map(|code| {
+        let list = || {
+            let mut codes: Vec<String> = rust_i18n::available_locales!().into_iter().map(|s| s.to_string()).collect();
+            codes.sort();
+            let rows = std::iter::once(None).chain(codes.into_iter().map(Some)).map(|code| {
                 let chosen = &code == locale;
                 menu_row(look, name(&code), None, chosen, Message::SelectLocale(code))
-            })
-            .collect();
+            });
+            let list = scrollable(column(rows).spacing(2))
+                .direction(scrollable::Direction::Vertical(style::scrollbar()))
+                .style(move |_, status| style::scroll(look, status, 1.0, 1.0))
+                .height((appearance::SQUARE + 2.0) * LANGUAGE_ROWS - 2.0);
+            menu(look, 200.0, [list.into()])
+        };
         let open = self.menu == Some(Menu::Language);
-        let list = scrollable(column(rows).spacing(2))
-            .direction(scrollable::Direction::Vertical(style::scrollbar()))
-            .style(move |_, status| style::scroll(look, status, 1.0, 1.0))
-            .height((appearance::SQUARE + 2.0) * LANGUAGE_ROWS - 2.0);
-        let field = select(
-            look,
-            open,
-            name(locale),
-            Fill,
-            Message::Menu((!open).then_some(Menu::Language)),
-            Message::Menu(None),
-            menu(look, 200.0, [list.into()]),
-        );
+        let toggle = Message::Menu((!open).then_some(Menu::Language));
+        let field = select(look, open, name(locale), Fill, toggle, Message::Menu(None), list);
         container(field).width(LANGUAGE_W).into()
     }
 
@@ -417,7 +397,7 @@ impl SettingsScreen {
         let utilities = &self.device;
         let busy = utilities.loading;
         let label = if busy { t!("utilities_loading") } else { t!("utilities_refresh_installed_apps") };
-        let again = Message::Device(utilties::Message::RefreshApps(utilities.rppairing_enabled));
+        let again = Message::Device(utilties::Message::RefreshApps);
         let refresh = small(look, label.into(), Some(Symbol::Refresh), (!busy).then_some(again));
         let remote = switch(look, utilities.rppairing_enabled, |on| {
             Message::Device(utilties::Message::ToggleRPPairing(on))
@@ -453,15 +433,9 @@ fn note_row(words_: String, color: Color) -> Element<'static, Message> {
 
 /// An Apple ID's menu: Export P12…, then Remove Account in red.
 fn account_menu(look: Look, index: usize) -> Element<'static, Message> {
-    let item = |mark: Symbol, label: String, ink: Color, message: Message| -> Element<'static, Message> {
-        let inside = row![symbol(mark, 14.0, ink), words(label, appearance::TEXT, ink)].spacing(8);
-        button(inside.height(Fill).align_y(Center))
-            .width(Fill)
-            .height(appearance::SQUARE)
-            .padding([0, 9])
-            .style(move |_, status| style::menu_row(look, false, status))
-            .on_press(message)
-            .into()
+    let item = |mark: Symbol, label: String, ink: Color, message: Message| {
+        let inside = row![symbol(mark, 14.0, ink), words(label, appearance::TEXT, ink)].spacing(8).align_y(Center);
+        menu_item(look, false, inside, message)
     };
     menu(
         look,
@@ -480,21 +454,6 @@ mod tests {
 
     fn team(name: &str, id: &str) -> Team {
         Team { name: name.into(), id: id.into() }
-    }
-
-    #[test]
-    fn team_picker_only_for_more_than_one_team() {
-        assert!(!team_picker(&[]));
-        assert!(!team_picker(&[team("Personal Team", "A1B2C3D4E5")]));
-        assert!(team_picker(&[team("Personal Team", "A1B2C3D4E5"), team("Example Studio", "F6G7H8J9K0")]));
-    }
-
-    #[test]
-    fn startup_note_shows_only_when_auto_refresh_needs_it() {
-        assert!(startup_note(true, true));
-        assert!(!startup_note(true, false));
-        assert!(!startup_note(false, true));
-        assert!(!startup_note(false, false));
     }
 
     #[test]
