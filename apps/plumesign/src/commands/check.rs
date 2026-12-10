@@ -15,7 +15,7 @@ use plume_core::routes::{Identity, Route, Routes};
 use plume_core::{AnisetteConfiguration, Error, MobileProvision, results};
 use plume_utils::Device;
 
-use super::account::get_authenticated_account;
+use super::signed_in;
 
 #[derive(Args, Debug)]
 #[command(arg_required_else_help(true))]
@@ -147,7 +147,7 @@ const WATCH_APP: &str = "Impactor Watch";
 /// The profile's expiry date and how many older test profiles came off; or the step that failed and why, in codes.
 async fn profile(args: &ProfileArgs) -> Result<(String, usize), (&'static str, String)> {
     let apple = |e: Error| results::outcome(&e);
-    let session = get_authenticated_account().await.map_err(|e| match e.downcast::<Error>() {
+    let session = signed_in().await.map_err(|e| match e.downcast::<Error>() {
         Ok(e) => ("account", apple(e)),
         Err(_) => ("account", "no saved sign-in".into()),
     })?;

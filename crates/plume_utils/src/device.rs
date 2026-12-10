@@ -66,6 +66,11 @@ impl Device {
         }
     }
 
+    /// This Mac as a place to install (Apple silicon runs iPhone apps): no device service reaches it.
+    pub fn this_mac(name: String, udid: String) -> Self {
+        Self { name, udid, device_id: u32::MAX, usbmuxd_device: None, tunnel: None, is_mac: true, tablet: false }
+    }
+
     /// The way to the phone's services: the tunnel if one is open, else usbmuxd.
     pub fn link(&self, label: &str) -> Result<DeviceLink, Error> {
         match (&self.tunnel, &self.usbmuxd_device) {
