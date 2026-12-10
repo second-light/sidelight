@@ -1,0 +1,112 @@
+//! Sidelight's core: signing in to Apple (`auth`), Apple's developer services (`developer`), the file formats
+//! signing needs, and the record of Apple's answers (`results`, `routes`).
+
+pub mod auth;
+pub mod developer;
+pub mod results;
+pub mod routes;
+mod utils;
+
+use std::time::Duration;
+
+pub use apple_codesign::{AppleCodesignError, SettingsScope, SigningSettings, UnifiedSigner};
+pub use omnisette::AnisetteConfiguration;
+pub use utils::{CertificateIdentity, MachO, MachOExt, MobileProvision};
+
+/// Everything that can go wrong in this crate. The words are what the app and plumesign show.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    // Apple's sign-in
+    /// Apple's sign-in refused a step, with its code and words (code 0: stopped by Sidelight itself).
+    #[error("Authentication SRP error {0}: {1}")]
+    AuthSrpWithMessage(i64, String),
+    /// A step the sign-in can't take for the user, named in Apple's words.
+    #[error("Authentication extra step required: {0}")]
+    ExtraStep(String),
+    /// A code step Apple refused, in its own words where it gave them.
+    #[error("{0}")]
+    TwoFactor(auth::Said),
+    #[error("The sign-in has expired. Sign in again for a new code.")]
+    SignInExpired,
+    /// Apple turned this computer away at the first sign-in step, on every route tried.
+    #[error(
+        "Apple refused the sign-in at its first step ({0}), through every Anisette server and Mac identity tried. Try again later, or update Sidelight."
+    )]
+    SignInRefused(String),
+    /// Apple refused the password step again after Sidelight had reset the Anisette data: its code and words.
+    #[error("{1} Sidelight has already reset this computer's Anisette data; try again later.")]
+    StillRefused(i64, String),
+    #[error("Anisette error: {0}")]
+    Anisette(#[from] omnisette::AnisetteError),
+
+    // Apple's developer services
+    /// A reply with an error code in it. The reply itself is left out: too long to show.
+    #[error("Developer API error {result_code} (HTTP {http_code:?}): {message} [URL: {url}]")]
+    DeveloperApi {
+        url: String,
+        result_code: i64,
+        http_code: Option<u16>,
+        message: String,
+    },
+    #[error("HTTP request error {status} attempting to connect to {url}")]
+    GeneralHttpError { url: String, status: u16 },
+    #[error("Request to developer session failed")]
+    DeveloperSessionRequestFailed,
+    #[error("Reqwest error: {0}")]
+    Reqwest(#[from] reqwest::Error),
+
+    // Certificates, profiles and signing
+    #[error("Entitlements not found")]
+    ProvisioningEntitlementsUnknown,
+    #[error("Missing certificate PEM data")]
+    CertificatePemMissing,
+    #[error("Certificate error: {0}")]
+    Certificate(String),
+    #[error("Codesign error: {0}")]
+    Codesign(#[from] apple_codesign::AppleCodesignError),
+    #[error("CodeSignBuilder error: {0}")]
+    CodeSignBuilder(#[from] apple_codesign::UniversalMachOError),
+    #[error("Certificate PEM error: {0}")]
+    Pem(#[from] pem::PemError),
+    #[error("X509 certificate error: {0}")]
+    X509(#[from] x509_certificate::X509CertificateError),
+    #[error("RSA error: {0}")]
+    Rsa(#[from] rsa::Error),
+    #[error("PKCS1 RSA error: {0}")]
+    PKCS1(#[from] rsa::pkcs1::Error),
+    #[error("PKCS8 RSA error: {0}")]
+    PKCS8(#[from] rsa::pkcs8::Error),
+    #[error("RCGen error: {0}")]
+    RcGen(#[from] rcgen::Error),
+    #[error("AES-GCM error: {0}")]
+    AesGcm(#[from] aes_gcm::Error),
+    #[error("AES-GCM slice error: {0}")]
+    Slice(#[from] std::array::TryFromSliceError),
+    #[error("Invalid key length for AES-GCM: {0}")]
+    SHA2(#[from] sha2::digest::InvalidLength),
+
+    // Reading and writing
+    /// Something that should have been there wasn't, or didn't read.
+    #[error("Failed to parse")]
+    Parse,
+    #[error("I/O error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("Plist error: {0}")]
+    Plist(#[from] plist::Error),
+    #[error("Serde JSON error: {0}")]
+    SerdeJson(#[from] serde_json::Error),
+}
+
+/// The web client for Apple's services: Apple's own root certificate added to those trusted, header names in the
+/// capitals Apple's servers expect, each connection logged, and never a wait for ever (Apple's answers take seconds).
+pub fn client() -> Result<reqwest::Client, Error> {
+    let apple_root = reqwest::Certificate::from_der(include_bytes!("apple_root.der"))?;
+    let client = reqwest::Client::builder()
+        .add_root_certificate(apple_root)
+        .http1_title_case_headers()
+        .connection_verbose(true)
+        .connect_timeout(Duration::from_secs(30))
+        .timeout(Duration::from_secs(120))
+        .build()?;
+    Ok(client)
+}

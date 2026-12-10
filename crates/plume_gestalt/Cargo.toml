@@ -1,6 +1,6 @@
 [package]
 name = "plume_gestalt"
-description = "MobileGestalt.dylib wrapper for Rust, primarily for retrieving the Mac UDID."
+description = "The Mac's own UDID, read through MobileGestalt."
 edition.workspace = true
 version.workspace = true
 authors.workspace = true
