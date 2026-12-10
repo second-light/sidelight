@@ -34,6 +34,13 @@ The first release of Sidelight, built on Impactor 2.7.3.
   notifications and tray menu, the sign-in's messages, and its own error messages. Technical details after an error
   (from Apple, the device, or the code underneath) stay as they came, so they can be looked up and reported; log lines
   and sidelight-cli stay in English.
+- **Apple's block on an Apple ID's signing, said plainly.** When iOS refuses an install or a refresh with 0xe8008024
+  ("The provisioning profile is banned") or 0xe8008018, Sidelight says in plain words that Apple has stopped that
+  Apple ID signing apps, and that signing in with a different Apple ID lets you carry on. Auto Refresh then stops asking Apple for
+  that Apple ID's apps, and Settings and the tray menu say so; an install from the window that goes through starts it
+  again. ([troubleshooting.md](docs/troubleshooting.md), [auto-refresh.md](docs/auto-refresh.md))
+- **A note on Apple's limits** under the sign-in fields, and a section on them in
+  [troubleshooting.md](docs/troubleshooting.md).
 
 ### Changed
 - **A new name, Sidelight, starting again at version 1.0.0,** with its own app ID (`io.github.second-light.Sidelight`)
@@ -71,6 +78,8 @@ The first release of Sidelight, built on Impactor 2.7.3.
   whether the phone can be used without the cable. Use Remote Pairing is now **Give apps the newer pairing file**: it
   is remembered between launches, and the pairing file sent after an install follows it too, with the older kind
   sent instead where the newer one can't be made. ([without-the-cable.md](docs/without-the-cable.md))
+- **A locked Apple ID ends the sign-in at once** (Apple's -20209), at the password and at every code step, with how to
+  unlock it at iforgot.apple.com; before, the code step kept asking for codes. ([sign-in.md](docs/sign-in.md))
 
 ### Fixed
 - **When an Apple ID has no room for another certificate, only Sidelight's own is revoked.** Impactor revoked the
