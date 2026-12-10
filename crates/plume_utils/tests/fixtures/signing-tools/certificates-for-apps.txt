@@ -1,0 +1,511 @@
+== SideStore, framework false: ok
+ALTCertificate.p12 11 4b3aab436a29e0a4
+Info.plist 1421 59f28ed5f6ef8f1d
+PlugIns/
+PlugIns/Ext.appex/
+PlugIns/Ext.appex/Info.plist 369 2d0252dd6eb2f2be
+UpdateTest 70952 8e593b37653727be
+note.txt 5 a7937b64b8caa58f
+same.bin 1048576 9b058d0cc6d1ffc7
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.second-light.UpdateTest</string>
+	<key>CFBundleName</key>
+	<string>UpdateTest</string>
+	<key>CFBundleDisplayName</key>
+	<string>UpdateTest</string>
+	<key>CFBundleExecutable</key>
+	<string>UpdateTest</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleSupportedPlatforms</key>
+	<array>
+		<string>iPhoneOS</string>
+	</array>
+	<key>MinimumOSVersion</key>
+	<string>15.0</string>
+	<key>UIDeviceFamily</key>
+	<array>
+		<integer>1</integer>
+		<integer>2</integer>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default</string>
+					<key>UISceneDelegateClassName</key>
+					<string>Scene</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>arm64</string>
+	</array>
+	<key>ALTCertificateID</key>
+	<string>SERIAL1</string>
+</dict>
+</plist>
+== SideStore, framework true: ok
+ALTCertificate.p12 11 4b3aab436a29e0a4
+Frameworks/
+Frameworks/SideStoreApp.framework/
+Frameworks/SideStoreApp.framework/Info.plist 273 d23e60cb0e4482b7
+Info.plist 1421 59f28ed5f6ef8f1d
+PlugIns/
+PlugIns/Ext.appex/
+PlugIns/Ext.appex/Info.plist 369 2d0252dd6eb2f2be
+UpdateTest 70952 8e593b37653727be
+note.txt 5 a7937b64b8caa58f
+same.bin 1048576 9b058d0cc6d1ffc7
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.second-light.UpdateTest</string>
+	<key>CFBundleName</key>
+	<string>UpdateTest</string>
+	<key>CFBundleDisplayName</key>
+	<string>UpdateTest</string>
+	<key>CFBundleExecutable</key>
+	<string>UpdateTest</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleSupportedPlatforms</key>
+	<array>
+		<string>iPhoneOS</string>
+	</array>
+	<key>MinimumOSVersion</key>
+	<string>15.0</string>
+	<key>UIDeviceFamily</key>
+	<array>
+		<integer>1</integer>
+		<integer>2</integer>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default</string>
+					<key>UISceneDelegateClassName</key>
+					<string>Scene</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>arm64</string>
+	</array>
+	<key>ALTCertificateID</key>
+	<string>SERIAL1</string>
+</dict>
+</plist>
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.second-light.UpdateTest.ss</string>
+</dict>
+</plist>
+== AltStore, framework false: ok
+ALTCertificate.p12 11 4b3aab436a29e0a4
+Info.plist 1421 59f28ed5f6ef8f1d
+PlugIns/
+PlugIns/Ext.appex/
+PlugIns/Ext.appex/Info.plist 369 2d0252dd6eb2f2be
+UpdateTest 70952 8e593b37653727be
+note.txt 5 a7937b64b8caa58f
+same.bin 1048576 9b058d0cc6d1ffc7
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.second-light.UpdateTest</string>
+	<key>CFBundleName</key>
+	<string>UpdateTest</string>
+	<key>CFBundleDisplayName</key>
+	<string>UpdateTest</string>
+	<key>CFBundleExecutable</key>
+	<string>UpdateTest</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleSupportedPlatforms</key>
+	<array>
+		<string>iPhoneOS</string>
+	</array>
+	<key>MinimumOSVersion</key>
+	<string>15.0</string>
+	<key>UIDeviceFamily</key>
+	<array>
+		<integer>1</integer>
+		<integer>2</integer>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default</string>
+					<key>UISceneDelegateClassName</key>
+					<string>Scene</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>arm64</string>
+	</array>
+	<key>ALTCertificateID</key>
+	<string>SERIAL1</string>
+</dict>
+</plist>
+== AltStore, framework true: ok
+ALTCertificate.p12 11 4b3aab436a29e0a4
+Frameworks/
+Frameworks/SideStoreApp.framework/
+Frameworks/SideStoreApp.framework/Info.plist 273 d23e60cb0e4482b7
+Info.plist 1421 59f28ed5f6ef8f1d
+PlugIns/
+PlugIns/Ext.appex/
+PlugIns/Ext.appex/Info.plist 369 2d0252dd6eb2f2be
+UpdateTest 70952 8e593b37653727be
+note.txt 5 a7937b64b8caa58f
+same.bin 1048576 9b058d0cc6d1ffc7
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.second-light.UpdateTest</string>
+	<key>CFBundleName</key>
+	<string>UpdateTest</string>
+	<key>CFBundleDisplayName</key>
+	<string>UpdateTest</string>
+	<key>CFBundleExecutable</key>
+	<string>UpdateTest</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleSupportedPlatforms</key>
+	<array>
+		<string>iPhoneOS</string>
+	</array>
+	<key>MinimumOSVersion</key>
+	<string>15.0</string>
+	<key>UIDeviceFamily</key>
+	<array>
+		<integer>1</integer>
+		<integer>2</integer>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default</string>
+					<key>UISceneDelegateClassName</key>
+					<string>Scene</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>arm64</string>
+	</array>
+	<key>ALTCertificateID</key>
+	<string>SERIAL1</string>
+</dict>
+</plist>
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.second-light.UpdateTest.ss</string>
+</dict>
+</plist>
+== LiveContainerAndSideStore, framework false: ok
+Info.plist 1265 eafc1b62e76202e1
+PlugIns/
+PlugIns/Ext.appex/
+PlugIns/Ext.appex/Info.plist 369 2d0252dd6eb2f2be
+UpdateTest 70952 8e593b37653727be
+note.txt 5 a7937b64b8caa58f
+same.bin 1048576 9b058d0cc6d1ffc7
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>io.github.second-light.UpdateTest</string>
+<key>CFBundleName</key><string>UpdateTest</string>
+<key>CFBundleDisplayName</key><string>UpdateTest</string>
+<key>CFBundleExecutable</key><string>UpdateTest</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+<key>MinimumOSVersion</key><string>15.0</string>
+<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+<key>UILaunchScreen</key><dict/>
+<key>UIApplicationSceneManifest</key><dict>
+  <key>UIApplicationSupportsMultipleScenes</key><false/>
+  <key>UISceneConfigurations</key><dict><key>UIWindowSceneSessionRoleApplication</key><array><dict>
+    <key>UISceneConfigurationName</key><string>Default</string>
+    <key>UISceneDelegateClassName</key><string>Scene</string>
+  </dict></array></dict>
+</dict>
+<key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
+</dict></plist>
+
+== LiveContainerAndSideStore, framework true: ok
+Frameworks/
+Frameworks/SideStoreApp.framework/
+Frameworks/SideStoreApp.framework/ALTCertificate.p12 11 4b3aab436a29e0a4
+Frameworks/SideStoreApp.framework/Info.plist 328 a5849b1f107f9a23
+Info.plist 1265 eafc1b62e76202e1
+PlugIns/
+PlugIns/Ext.appex/
+PlugIns/Ext.appex/Info.plist 369 2d0252dd6eb2f2be
+UpdateTest 70952 8e593b37653727be
+note.txt 5 a7937b64b8caa58f
+same.bin 1048576 9b058d0cc6d1ffc7
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>io.github.second-light.UpdateTest</string>
+<key>CFBundleName</key><string>UpdateTest</string>
+<key>CFBundleDisplayName</key><string>UpdateTest</string>
+<key>CFBundleExecutable</key><string>UpdateTest</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+<key>MinimumOSVersion</key><string>15.0</string>
+<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+<key>UILaunchScreen</key><dict/>
+<key>UIApplicationSceneManifest</key><dict>
+  <key>UIApplicationSupportsMultipleScenes</key><false/>
+  <key>UISceneConfigurations</key><dict><key>UIWindowSceneSessionRoleApplication</key><array><dict>
+    <key>UISceneConfigurationName</key><string>Default</string>
+    <key>UISceneDelegateClassName</key><string>Scene</string>
+  </dict></array></dict>
+</dict>
+<key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
+</dict></plist>
+
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.second-light.UpdateTest.ss</string>
+	<key>ALTCertificateID</key>
+	<string>SERIAL1</string>
+</dict>
+</plist>
+== StikStore, framework false: ok
+Info.plist 1265 eafc1b62e76202e1
+PlugIns/
+PlugIns/Ext.appex/
+PlugIns/Ext.appex/Info.plist 369 2d0252dd6eb2f2be
+UpdateTest 70952 8e593b37653727be
+note.txt 5 a7937b64b8caa58f
+same.bin 1048576 9b058d0cc6d1ffc7
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>io.github.second-light.UpdateTest</string>
+<key>CFBundleName</key><string>UpdateTest</string>
+<key>CFBundleDisplayName</key><string>UpdateTest</string>
+<key>CFBundleExecutable</key><string>UpdateTest</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+<key>MinimumOSVersion</key><string>15.0</string>
+<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+<key>UILaunchScreen</key><dict/>
+<key>UIApplicationSceneManifest</key><dict>
+  <key>UIApplicationSupportsMultipleScenes</key><false/>
+  <key>UISceneConfigurations</key><dict><key>UIWindowSceneSessionRoleApplication</key><array><dict>
+    <key>UISceneConfigurationName</key><string>Default</string>
+    <key>UISceneDelegateClassName</key><string>Scene</string>
+  </dict></array></dict>
+</dict>
+<key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
+</dict></plist>
+
+== StikStore, framework true: ok
+Frameworks/
+Frameworks/SideStoreApp.framework/
+Frameworks/SideStoreApp.framework/Info.plist 273 d23e60cb0e4482b7
+Info.plist 1265 eafc1b62e76202e1
+PlugIns/
+PlugIns/Ext.appex/
+PlugIns/Ext.appex/Info.plist 369 2d0252dd6eb2f2be
+UpdateTest 70952 8e593b37653727be
+note.txt 5 a7937b64b8caa58f
+same.bin 1048576 9b058d0cc6d1ffc7
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>io.github.second-light.UpdateTest</string>
+<key>CFBundleName</key><string>UpdateTest</string>
+<key>CFBundleDisplayName</key><string>UpdateTest</string>
+<key>CFBundleExecutable</key><string>UpdateTest</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+<key>MinimumOSVersion</key><string>15.0</string>
+<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+<key>UILaunchScreen</key><dict/>
+<key>UIApplicationSceneManifest</key><dict>
+  <key>UIApplicationSupportsMultipleScenes</key><false/>
+  <key>UISceneConfigurations</key><dict><key>UIWindowSceneSessionRoleApplication</key><array><dict>
+    <key>UISceneConfigurationName</key><string>Default</string>
+    <key>UISceneDelegateClassName</key><string>Scene</string>
+  </dict></array></dict>
+</dict>
+<key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
+</dict></plist>
+
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.second-light.UpdateTest.ss</string>
+</dict>
+</plist>
+== Feather, framework false: ok
+Info.plist 1265 eafc1b62e76202e1
+PlugIns/
+PlugIns/Ext.appex/
+PlugIns/Ext.appex/Info.plist 369 2d0252dd6eb2f2be
+UpdateTest 70952 8e593b37653727be
+note.txt 5 a7937b64b8caa58f
+same.bin 1048576 9b058d0cc6d1ffc7
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>io.github.second-light.UpdateTest</string>
+<key>CFBundleName</key><string>UpdateTest</string>
+<key>CFBundleDisplayName</key><string>UpdateTest</string>
+<key>CFBundleExecutable</key><string>UpdateTest</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+<key>MinimumOSVersion</key><string>15.0</string>
+<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+<key>UILaunchScreen</key><dict/>
+<key>UIApplicationSceneManifest</key><dict>
+  <key>UIApplicationSupportsMultipleScenes</key><false/>
+  <key>UISceneConfigurations</key><dict><key>UIWindowSceneSessionRoleApplication</key><array><dict>
+    <key>UISceneConfigurationName</key><string>Default</string>
+    <key>UISceneDelegateClassName</key><string>Scene</string>
+  </dict></array></dict>
+</dict>
+<key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
+</dict></plist>
+
+== Feather, framework true: ok
+Frameworks/
+Frameworks/SideStoreApp.framework/
+Frameworks/SideStoreApp.framework/Info.plist 273 d23e60cb0e4482b7
+Info.plist 1265 eafc1b62e76202e1
+PlugIns/
+PlugIns/Ext.appex/
+PlugIns/Ext.appex/Info.plist 369 2d0252dd6eb2f2be
+UpdateTest 70952 8e593b37653727be
+note.txt 5 a7937b64b8caa58f
+same.bin 1048576 9b058d0cc6d1ffc7
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>io.github.second-light.UpdateTest</string>
+<key>CFBundleName</key><string>UpdateTest</string>
+<key>CFBundleDisplayName</key><string>UpdateTest</string>
+<key>CFBundleExecutable</key><string>UpdateTest</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+<key>MinimumOSVersion</key><string>15.0</string>
+<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+<key>UILaunchScreen</key><dict/>
+<key>UIApplicationSceneManifest</key><dict>
+  <key>UIApplicationSupportsMultipleScenes</key><false/>
+  <key>UISceneConfigurations</key><dict><key>UIWindowSceneSessionRoleApplication</key><array><dict>
+    <key>UISceneConfigurationName</key><string>Default</string>
+    <key>UISceneDelegateClassName</key><string>Scene</string>
+  </dict></array></dict>
+</dict>
+<key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
+</dict></plist>
+
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.second-light.UpdateTest.ss</string>
+</dict>
+</plist>
+== no p12: ok false

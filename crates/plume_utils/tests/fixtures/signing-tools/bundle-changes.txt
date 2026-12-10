@@ -1,0 +1,74 @@
+no match: ok
+matching: ok
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>new.id.TEAM.ext</string>
+	<key>WKCompanionAppBundleIdentifier</key>
+	<string>new.id.TEAM</string>
+	<key>NSExtension</key>
+	<dict>
+		<key>NSExtensionAttributes</key>
+		<dict>
+			<key>WKAppBundleIdentifier</key>
+			<string>new.id.TEAM.watch</string>
+		</dict>
+	</dict>
+</dict>
+</plist>
+name: ok
+version: ok
+number: ok
+flag: ok
+list: ok
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>com.example.main</string>
+	<key>CFBundleName</key>
+	<string>New Name</string>
+	<key>CFBundleExecutable</key>
+	<string>Main</string>
+	<key>CFBundleShortVersionString</key>
+	<string>2.0</string>
+	<key>CFBundleVersion</key>
+	<string>2.0</string>
+	<key>CFBundleDisplayName</key>
+	<string>New Name</string>
+	<key>Number</key>
+	<integer>5</integer>
+	<key>Flag</key>
+	<false/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<string>b</string>
+	</array>
+</dict>
+</plist>
+read back: name Some("New Name") bundle name Some("New Name") version Some("2.0")
+binary: name Some("Bin")
+binary key: ok
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleExecutable</key>
+	<string>Bin</string>
+	<key>Key</key>
+	<string>value</string>
+</dict>
+</plist>
+array: ok None
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<array>
+	<string>x</string>
+</array>
+</plist>
+broken: error: Plist error: ExpectedEndOfEventStream { found: String } None

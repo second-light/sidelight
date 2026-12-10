@@ -1,0 +1,190 @@
+== no groups: ok
+ensure app ID TEAM123456 "Ext" io.github.second-light.UpdateTest.ext
+find app ID TEAM123456 io.github.second-light.UpdateTest.ext
+profile TEAM123456 AID-io.github.second-light.UpdateTest.ext
+ensure app ID TEAM123456 "UpdateTest" io.github.second-light.UpdateTest
+find app ID TEAM123456 io.github.second-light.UpdateTest
+profile TEAM123456 AID-io.github.second-light.UpdateTest
+profiles kept: 2
+  for Some("*")
+  for Some("*")
+profile in "Ext.appex", as Apple gave it true
+profile in "UpdateTest.app", as Apple gave it true
+ALTAppGroups None, id Some("io.github.second-light.UpdateTest")
+== groups: ok
+ensure app ID TEAM123456 "Ext" io.github.second-light.UpdateTest.ext
+find app ID TEAM123456 io.github.second-light.UpdateTest.ext
+capabilities TEAM123456 io.github.second-light.UpdateTest.ext ["com.apple.security.application-groups", "get-task-allow"]
+ensure group TEAM123456 "group.ext.TEAM123456" group.ext.TEAM123456
+ensure group TEAM123456 "group.io.github.second-light.UpdateTest.ext.TEAM123456" group.io.github.second-light.UpdateTest.ext.TEAM123456
+assign TEAM123456 AID-io.github.second-light.UpdateTest.ext ["GID-group.ext.TEAM123456", "GID-group.io.github.second-light.UpdateTest.ext.TEAM123456"]
+profile TEAM123456 AID-io.github.second-light.UpdateTest.ext
+ensure app ID TEAM123456 "UpdateTest" io.github.second-light.UpdateTest
+find app ID TEAM123456 io.github.second-light.UpdateTest
+capabilities TEAM123456 io.github.second-light.UpdateTest ["com.apple.security.application-groups", "get-task-allow"]
+ensure group TEAM123456 "group.a.TEAM123456" group.a.TEAM123456
+ensure group TEAM123456 "group.c.TEAM123456" group.c.TEAM123456
+ensure group TEAM123456 "group.io.github.second-light.UpdateTest.TEAM123456" group.io.github.second-light.UpdateTest.TEAM123456
+assign TEAM123456 AID-io.github.second-light.UpdateTest ["GID-group.a.TEAM123456", "GID-group.c.TEAM123456", "GID-group.io.github.second-light.UpdateTest.TEAM123456"]
+profile TEAM123456 AID-io.github.second-light.UpdateTest
+profiles kept: 2
+  for Some("*")
+  for Some("*")
+profile in "Ext.appex", as Apple gave it true
+profile in "UpdateTest.app", as Apple gave it true
+ALTAppGroups None, id Some("io.github.second-light.UpdateTest")
+== groups, SideStore: ok
+ensure app ID TEAM123456 "Ext" io.github.second-light.UpdateTest.ext
+find app ID TEAM123456 io.github.second-light.UpdateTest.ext
+capabilities TEAM123456 io.github.second-light.UpdateTest.ext ["com.apple.security.application-groups", "get-task-allow"]
+ensure group TEAM123456 "group.ext.TEAM123456" group.ext.TEAM123456
+ensure group TEAM123456 "group.io.github.second-light.UpdateTest.ext.TEAM123456" group.io.github.second-light.UpdateTest.ext.TEAM123456
+assign TEAM123456 AID-io.github.second-light.UpdateTest.ext ["GID-group.ext.TEAM123456", "GID-group.io.github.second-light.UpdateTest.ext.TEAM123456"]
+profile TEAM123456 AID-io.github.second-light.UpdateTest.ext
+ensure app ID TEAM123456 "UpdateTest" io.github.second-light.UpdateTest
+find app ID TEAM123456 io.github.second-light.UpdateTest
+capabilities TEAM123456 io.github.second-light.UpdateTest ["com.apple.security.application-groups", "get-task-allow"]
+ensure group TEAM123456 "group.a.TEAM123456" group.a.TEAM123456
+ensure group TEAM123456 "group.c.TEAM123456" group.c.TEAM123456
+ensure group TEAM123456 "group.io.github.second-light.UpdateTest.TEAM123456" group.io.github.second-light.UpdateTest.TEAM123456
+assign TEAM123456 AID-io.github.second-light.UpdateTest ["GID-group.a.TEAM123456", "GID-group.c.TEAM123456", "GID-group.io.github.second-light.UpdateTest.TEAM123456"]
+profile TEAM123456 AID-io.github.second-light.UpdateTest
+profiles kept: 2
+  for Some("*")
+  for Some("*")
+profile in "Ext.appex", as Apple gave it true
+profile in "UpdateTest.app", as Apple gave it true
+ALTAppGroups Some(Array([String("group.a.TEAM123456"), String("other.b.TEAM123456"), String("group.c.TEAM123456")])), id Some("io.github.second-light.UpdateTest")
+== groups, AltStore: ok
+ensure app ID TEAM123456 "Ext" io.github.second-light.UpdateTest.ext
+find app ID TEAM123456 io.github.second-light.UpdateTest.ext
+capabilities TEAM123456 io.github.second-light.UpdateTest.ext ["com.apple.security.application-groups", "get-task-allow"]
+ensure group TEAM123456 "group.ext.TEAM123456" group.ext.TEAM123456
+ensure group TEAM123456 "group.io.github.second-light.UpdateTest.ext.TEAM123456" group.io.github.second-light.UpdateTest.ext.TEAM123456
+assign TEAM123456 AID-io.github.second-light.UpdateTest.ext ["GID-group.ext.TEAM123456", "GID-group.io.github.second-light.UpdateTest.ext.TEAM123456"]
+profile TEAM123456 AID-io.github.second-light.UpdateTest.ext
+ensure app ID TEAM123456 "UpdateTest" io.github.second-light.UpdateTest
+find app ID TEAM123456 io.github.second-light.UpdateTest
+capabilities TEAM123456 io.github.second-light.UpdateTest ["com.apple.security.application-groups", "get-task-allow"]
+ensure group TEAM123456 "group.a.TEAM123456" group.a.TEAM123456
+ensure group TEAM123456 "group.c.TEAM123456" group.c.TEAM123456
+ensure group TEAM123456 "group.io.github.second-light.UpdateTest.TEAM123456" group.io.github.second-light.UpdateTest.TEAM123456
+assign TEAM123456 AID-io.github.second-light.UpdateTest ["GID-group.a.TEAM123456", "GID-group.c.TEAM123456", "GID-group.io.github.second-light.UpdateTest.TEAM123456"]
+profile TEAM123456 AID-io.github.second-light.UpdateTest
+profiles kept: 2
+  for Some("*")
+  for Some("*")
+profile in "Ext.appex", as Apple gave it true
+profile in "UpdateTest.app", as Apple gave it true
+ALTAppGroups Some(Array([String("group.a.TEAM123456"), String("other.b.TEAM123456"), String("group.c.TEAM123456")])), id Some("io.github.second-light.UpdateTest")
+== groups, SideStore, refresh: ok
+ensure app ID TEAM123456 "Ext" io.github.second-light.UpdateTest.ext
+find app ID TEAM123456 io.github.second-light.UpdateTest.ext
+capabilities TEAM123456 io.github.second-light.UpdateTest.ext ["com.apple.security.application-groups", "get-task-allow"]
+ensure group TEAM123456 "group.ext" group.ext
+ensure group TEAM123456 "group.io.github.second-light.UpdateTest.ext.TEAM123456" group.io.github.second-light.UpdateTest.ext.TEAM123456
+assign TEAM123456 AID-io.github.second-light.UpdateTest.ext ["GID-group.ext", "GID-group.io.github.second-light.UpdateTest.ext.TEAM123456"]
+profile TEAM123456 AID-io.github.second-light.UpdateTest.ext
+ensure app ID TEAM123456 "UpdateTest" io.github.second-light.UpdateTest
+find app ID TEAM123456 io.github.second-light.UpdateTest
+capabilities TEAM123456 io.github.second-light.UpdateTest ["com.apple.security.application-groups", "get-task-allow"]
+ensure group TEAM123456 "group.a" group.a
+ensure group TEAM123456 "group.c" group.c
+ensure group TEAM123456 "group.io.github.second-light.UpdateTest.TEAM123456" group.io.github.second-light.UpdateTest.TEAM123456
+assign TEAM123456 AID-io.github.second-light.UpdateTest ["GID-group.a", "GID-group.c", "GID-group.io.github.second-light.UpdateTest.TEAM123456"]
+profile TEAM123456 AID-io.github.second-light.UpdateTest
+profiles kept: 2
+  for Some("*")
+  for Some("*")
+profile in "Ext.appex", as Apple gave it true
+profile in "UpdateTest.app", as Apple gave it true
+ALTAppGroups None, id Some("io.github.second-light.UpdateTest")
+== groups named by Apple as asked: ok
+ensure app ID TEAM123456 "Ext" io.github.second-light.UpdateTest.ext
+find app ID TEAM123456 io.github.second-light.UpdateTest.ext
+capabilities TEAM123456 io.github.second-light.UpdateTest.ext ["com.apple.security.application-groups", "get-task-allow"]
+ensure group TEAM123456 "group.ext.TEAM123456" group.ext.TEAM123456
+ensure group TEAM123456 "group.io.github.second-light.UpdateTest.ext.TEAM123456" group.io.github.second-light.UpdateTest.ext.TEAM123456
+assign TEAM123456 AID-io.github.second-light.UpdateTest.ext ["group.ext.TEAM123456", "group.io.github.second-light.UpdateTest.ext.TEAM123456"]
+profile TEAM123456 AID-io.github.second-light.UpdateTest.ext
+ensure app ID TEAM123456 "UpdateTest" io.github.second-light.UpdateTest
+find app ID TEAM123456 io.github.second-light.UpdateTest
+capabilities TEAM123456 io.github.second-light.UpdateTest ["com.apple.security.application-groups", "get-task-allow"]
+ensure group TEAM123456 "group.a.TEAM123456" group.a.TEAM123456
+ensure group TEAM123456 "group.c.TEAM123456" group.c.TEAM123456
+ensure group TEAM123456 "group.io.github.second-light.UpdateTest.TEAM123456" group.io.github.second-light.UpdateTest.TEAM123456
+assign TEAM123456 AID-io.github.second-light.UpdateTest ["group.a.TEAM123456", "group.c.TEAM123456", "group.io.github.second-light.UpdateTest.TEAM123456"]
+profile TEAM123456 AID-io.github.second-light.UpdateTest
+profiles kept: 2
+  for Some("*")
+  for Some("*")
+profile in "Ext.appex", as Apple gave it true
+profile in "UpdateTest.app", as Apple gave it true
+ALTAppGroups None, id Some("io.github.second-light.UpdateTest")
+== own default group listed: ok
+ensure app ID TEAM123456 "Ext" io.github.second-light.UpdateTest.ext
+find app ID TEAM123456 io.github.second-light.UpdateTest.ext
+capabilities TEAM123456 io.github.second-light.UpdateTest.ext ["com.apple.security.application-groups", "get-task-allow"]
+ensure group TEAM123456 "group.ext.TEAM123456" group.ext.TEAM123456
+ensure group TEAM123456 "group.io.github.second-light.UpdateTest.ext.TEAM123456" group.io.github.second-light.UpdateTest.ext.TEAM123456
+assign TEAM123456 AID-io.github.second-light.UpdateTest.ext ["group.ext.TEAM123456", "group.io.github.second-light.UpdateTest.ext.TEAM123456"]
+profile TEAM123456 AID-io.github.second-light.UpdateTest.ext
+ensure app ID TEAM123456 "UpdateTest" io.github.second-light.UpdateTest
+find app ID TEAM123456 io.github.second-light.UpdateTest
+capabilities TEAM123456 io.github.second-light.UpdateTest ["com.apple.security.application-groups", "get-task-allow"]
+ensure group TEAM123456 "group.io.github.second-light.UpdateTest.TEAM123456" group.io.github.second-light.UpdateTest.TEAM123456
+assign TEAM123456 AID-io.github.second-light.UpdateTest ["group.io.github.second-light.UpdateTest.TEAM123456"]
+profile TEAM123456 AID-io.github.second-light.UpdateTest
+profiles kept: 2
+  for Some("*")
+  for Some("*")
+profile in "Ext.appex", as Apple gave it true
+profile in "UpdateTest.app", as Apple gave it true
+ALTAppGroups None, id Some("io.github.second-light.UpdateTest")
+== one profile: ok
+ensure app ID TEAM123456 "UpdateTest" io.github.second-light.UpdateTest
+find app ID TEAM123456 io.github.second-light.UpdateTest
+capabilities TEAM123456 io.github.second-light.UpdateTest ["com.apple.security.application-groups", "get-task-allow"]
+ensure group TEAM123456 "group.a.TEAM123456" group.a.TEAM123456
+ensure group TEAM123456 "group.c.TEAM123456" group.c.TEAM123456
+ensure group TEAM123456 "group.io.github.second-light.UpdateTest.TEAM123456" group.io.github.second-light.UpdateTest.TEAM123456
+assign TEAM123456 AID-io.github.second-light.UpdateTest ["GID-group.a.TEAM123456", "GID-group.c.TEAM123456", "GID-group.io.github.second-light.UpdateTest.TEAM123456"]
+profile TEAM123456 AID-io.github.second-light.UpdateTest
+profiles kept: 1
+  for Some("*")
+profile in "UpdateTest.app", as Apple gave it true
+ALTAppGroups Some(Array([String("group.a.TEAM123456"), String("other.b.TEAM123456"), String("group.c.TEAM123456")])), id Some("io.github.second-light.UpdateTest")
+== no app ID: error: Other error: Failed to get ensured app ID.
+ensure app ID TEAM123456 "Ext" io.github.second-light.UpdateTest.ext
+find app ID TEAM123456 io.github.second-light.UpdateTest.ext
+profiles kept: 0
+ALTAppGroups None, id Some("io.github.second-light.UpdateTest")
+== extension without a program: error: Other error: Failed to get bundle executable name.
+profiles kept: 0
+ALTAppGroups None, id Some("io.github.second-light.UpdateTest")
+== call 1 fails: error: Other error: Apple said no
+ensure app ID TEAM123456 "Ext" io.github.second-light.UpdateTest.ext
+profiles kept: 0
+ALTAppGroups None, id Some("io.github.second-light.UpdateTest")
+== call 4 fails: error: Other error: Apple said no
+ensure app ID TEAM123456 "Ext" io.github.second-light.UpdateTest.ext
+find app ID TEAM123456 io.github.second-light.UpdateTest.ext
+capabilities TEAM123456 io.github.second-light.UpdateTest.ext ["com.apple.security.application-groups", "get-task-allow"]
+ensure group TEAM123456 "group.ext.TEAM123456" group.ext.TEAM123456
+profiles kept: 0
+ALTAppGroups None, id Some("io.github.second-light.UpdateTest")
+== call 6 fails: error: Other error: Apple said no
+ensure app ID TEAM123456 "Ext" io.github.second-light.UpdateTest.ext
+find app ID TEAM123456 io.github.second-light.UpdateTest.ext
+capabilities TEAM123456 io.github.second-light.UpdateTest.ext ["com.apple.security.application-groups", "get-task-allow"]
+ensure group TEAM123456 "group.ext.TEAM123456" group.ext.TEAM123456
+ensure group TEAM123456 "group.io.github.second-light.UpdateTest.ext.TEAM123456" group.io.github.second-light.UpdateTest.ext.TEAM123456
+assign TEAM123456 AID-io.github.second-light.UpdateTest.ext ["GID-group.ext.TEAM123456", "GID-group.io.github.second-light.UpdateTest.ext.TEAM123456"]
+profiles kept: 0
+ALTAppGroups Some(Array([String("group.ext.TEAM123456")])), id Some("io.github.second-light.UpdateTest")
+== ad hoc: ok
+profiles kept: 0
+ALTAppGroups None, id Some("io.github.second-light.UpdateTest")
+== no change: ok
+profiles kept: 0
+ALTAppGroups None, id Some("io.github.second-light.UpdateTest")

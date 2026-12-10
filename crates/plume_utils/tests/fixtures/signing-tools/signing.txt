@@ -1,0 +1,153 @@
+profile for Some("*")
+== ad hoc: ok
+Frameworks/
+Frameworks/F.framework/
+Frameworks/F.framework/F program, entitlements 
+Frameworks/F.framework/Info.plist 292 a1807c9009e10334
+Frameworks/F.framework/_CodeSignature/
+Frameworks/F.framework/_CodeSignature/CodeResources seal
+Frameworks/lib.dylib program, entitlements 
+Info.plist 1265 eafc1b62e76202e1
+PlugIns/
+PlugIns/Ext.appex/
+PlugIns/Ext.appex/Ext program, entitlements 
+PlugIns/Ext.appex/Info.plist 327 11d2d0c2072d1d72
+PlugIns/Ext.appex/_CodeSignature/
+PlugIns/Ext.appex/_CodeSignature/CodeResources seal
+Res.bundle/
+Res.bundle/Info.plist 234 a05b8aea97ba2fba
+Res.bundle/r.txt 1 454349e422f05297
+UpdateTest program, entitlements 
+_CodeSignature/
+_CodeSignature/CodeResources seal
+note.txt 5 a7937b64b8caa58f
+same.bin 1048576 9b058d0cc6d1ffc7
+-- every byte
+Frameworks/
+Frameworks/F.framework/
+Frameworks/F.framework/F 39008 73e35774163cc092
+Frameworks/F.framework/Info.plist 292 a1807c9009e10334
+Frameworks/F.framework/_CodeSignature/
+Frameworks/F.framework/_CodeSignature/CodeResources 1798 9b14b11010f27c3f
+Frameworks/lib.dylib 39008 ee6100c8a8925165
+Info.plist 1265 eafc1b62e76202e1
+PlugIns/
+PlugIns/Ext.appex/
+PlugIns/Ext.appex/Ext 39008 8cde4f14973a8c8a
+PlugIns/Ext.appex/Info.plist 327 11d2d0c2072d1d72
+PlugIns/Ext.appex/_CodeSignature/
+PlugIns/Ext.appex/_CodeSignature/CodeResources 1798 283dd75568b4c884
+Res.bundle/
+Res.bundle/Info.plist 234 a05b8aea97ba2fba
+Res.bundle/r.txt 1 454349e422f05297
+UpdateTest 77104 8208b6d003c6c61d
+_CodeSignature/
+_CodeSignature/CodeResources 4404 ee0c00940a6bd209
+note.txt 5 a7937b64b8caa58f
+same.bin 1048576 9b058d0cc6d1ffc7
+== certificate: ok
+Frameworks/
+Frameworks/F.framework/
+Frameworks/F.framework/F program, entitlements <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"> <plist version="1.0"> <dict/> </plist>
+Frameworks/F.framework/Info.plist 292 a1807c9009e10334
+Frameworks/F.framework/_CodeSignature/
+Frameworks/F.framework/_CodeSignature/CodeResources seal
+Frameworks/lib.dylib program, entitlements <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"> <plist version="1.0"> <dict/> </plist>
+Info.plist 1265 eafc1b62e76202e1
+PlugIns/
+PlugIns/Ext.appex/
+PlugIns/Ext.appex/Ext program, entitlements <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"> <plist version="1.0"> <dict> 	<key>application-identifier</key> 	<string>ABCDE12345.*</string> 	<key>keychain-access-groups</key> 	<array> 		<string>ABCDE12345.*</string> 	</array> 	<key>get-task-allow</key> 	<true/> 	<key>com.apple.developer.team-identifier</key> 	<string>ABCDE12345</string> </dict> </plist>
+PlugIns/Ext.appex/Info.plist 327 11d2d0c2072d1d72
+PlugIns/Ext.appex/_CodeSignature/
+PlugIns/Ext.appex/_CodeSignature/CodeResources seal
+PlugIns/Ext.appex/embedded.mobileprovision 4331 cb6df84f8d201392
+Res.bundle/
+Res.bundle/Info.plist 234 a05b8aea97ba2fba
+Res.bundle/r.txt 1 454349e422f05297
+UpdateTest program, entitlements <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"> <plist version="1.0"> <dict> 	<key>application-identifier</key> 	<string>ABCDE12345.*</string> 	<key>keychain-access-groups</key> 	<array> 		<string>ABCDE12345.*</string> 	</array> 	<key>get-task-allow</key> 	<true/> 	<key>com.apple.developer.team-identifier</key> 	<string>ABCDE12345</string> </dict> </plist>
+_CodeSignature/
+_CodeSignature/CodeResources seal
+embedded.mobileprovision 4331 cb6df84f8d201392
+note.txt 5 a7937b64b8caa58f
+same.bin 1048576 9b058d0cc6d1ffc7
+== certificate, one profile, chosen entitlements: ok
+Frameworks/
+Frameworks/F.framework/
+Frameworks/F.framework/F program, entitlements <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"> <plist version="1.0"> <dict> 	<key>application-identifier</key> 	<string>CHOSEN.id</string> 	<key>get-task-allow</key> 	<true/> </dict> </plist>
+Frameworks/F.framework/Info.plist 292 a1807c9009e10334
+Frameworks/F.framework/_CodeSignature/
+Frameworks/F.framework/_CodeSignature/CodeResources seal
+Frameworks/lib.dylib program, entitlements <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"> <plist version="1.0"> <dict> 	<key>application-identifier</key> 	<string>CHOSEN.id</string> 	<key>get-task-allow</key> 	<true/> </dict> </plist>
+Info.plist 1265 eafc1b62e76202e1
+PlugIns/
+PlugIns/Ext.appex/
+PlugIns/Ext.appex/Ext program, entitlements <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"> <plist version="1.0"> <dict> 	<key>application-identifier</key> 	<string>CHOSEN.id</string> 	<key>get-task-allow</key> 	<true/> </dict> </plist>
+PlugIns/Ext.appex/Info.plist 327 11d2d0c2072d1d72
+PlugIns/Ext.appex/_CodeSignature/
+PlugIns/Ext.appex/_CodeSignature/CodeResources seal
+PlugIns/Ext.appex/embedded.mobileprovision 4331 cb6df84f8d201392
+Res.bundle/
+Res.bundle/Info.plist 234 a05b8aea97ba2fba
+Res.bundle/r.txt 1 454349e422f05297
+UpdateTest program, entitlements <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"> <plist version="1.0"> <dict> 	<key>application-identifier</key> 	<string>CHOSEN.id</string> 	<key>get-task-allow</key> 	<true/> </dict> </plist>
+_CodeSignature/
+_CodeSignature/CodeResources seal
+embedded.mobileprovision 4331 cb6df84f8d201392
+note.txt 5 a7937b64b8caa58f
+same.bin 1048576 9b058d0cc6d1ffc7
+== certificate, chosen entitlements ignored: ok
+Frameworks/
+Frameworks/F.framework/
+Frameworks/F.framework/F program, entitlements <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"> <plist version="1.0"> <dict/> </plist>
+Frameworks/F.framework/Info.plist 292 a1807c9009e10334
+Frameworks/F.framework/_CodeSignature/
+Frameworks/F.framework/_CodeSignature/CodeResources seal
+Frameworks/lib.dylib program, entitlements <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"> <plist version="1.0"> <dict/> </plist>
+Info.plist 1265 eafc1b62e76202e1
+PlugIns/
+PlugIns/Ext.appex/
+PlugIns/Ext.appex/Ext program, entitlements <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"> <plist version="1.0"> <dict> 	<key>application-identifier</key> 	<string>ABCDE12345.*</string> 	<key>keychain-access-groups</key> 	<array> 		<string>ABCDE12345.*</string> 	</array> 	<key>get-task-allow</key> 	<true/> 	<key>com.apple.developer.team-identifier</key> 	<string>ABCDE12345</string> </dict> </plist>
+PlugIns/Ext.appex/Info.plist 327 11d2d0c2072d1d72
+PlugIns/Ext.appex/_CodeSignature/
+PlugIns/Ext.appex/_CodeSignature/CodeResources seal
+PlugIns/Ext.appex/embedded.mobileprovision 4331 cb6df84f8d201392
+Res.bundle/
+Res.bundle/Info.plist 234 a05b8aea97ba2fba
+Res.bundle/r.txt 1 454349e422f05297
+UpdateTest program, entitlements <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"> <plist version="1.0"> <dict> 	<key>application-identifier</key> 	<string>ABCDE12345.*</string> 	<key>keychain-access-groups</key> 	<array> 		<string>ABCDE12345.*</string> 	</array> 	<key>get-task-allow</key> 	<true/> 	<key>com.apple.developer.team-identifier</key> 	<string>ABCDE12345</string> </dict> </plist>
+_CodeSignature/
+_CodeSignature/CodeResources seal
+embedded.mobileprovision 4331 cb6df84f8d201392
+note.txt 5 a7937b64b8caa58f
+same.bin 1048576 9b058d0cc6d1ffc7
+== no change: ok
+Frameworks/
+Frameworks/F.framework/
+Frameworks/F.framework/F program, entitlements 
+Frameworks/F.framework/Info.plist 292 a1807c9009e10334
+Frameworks/lib.dylib program, entitlements 
+Info.plist 1265 eafc1b62e76202e1
+PlugIns/
+PlugIns/Ext.appex/
+PlugIns/Ext.appex/Ext program, entitlements 
+PlugIns/Ext.appex/Info.plist 327 11d2d0c2072d1d72
+Res.bundle/
+Res.bundle/Info.plist 234 a05b8aea97ba2fba
+Res.bundle/r.txt 1 454349e422f05297
+UpdateTest program, entitlements 
+note.txt 5 a7937b64b8caa58f
+same.bin 1048576 9b058d0cc6d1ffc7
+== two profiles: ok
+Info.plist 1265 eafc1b62e76202e1
+PlugIns/
+PlugIns/Ext.appex/
+PlugIns/Ext.appex/Info.plist 369 2d0252dd6eb2f2be
+PlugIns/Ext.appex/_CodeSignature/
+PlugIns/Ext.appex/_CodeSignature/CodeResources seal
+PlugIns/Ext.appex/embedded.mobileprovision 4331 cb6df84f8d201392
+UpdateTest program, entitlements <?xml version="1.0" encoding="UTF-8"?> <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"> <plist version="1.0"> <dict> 	<key>application-identifier</key> 	<string>ABCDE12345.*</string> 	<key>keychain-access-groups</key> 	<array> 		<string>ABCDE12345.*</string> 	</array> 	<key>get-task-allow</key> 	<true/> 	<key>com.apple.developer.team-identifier</key> 	<string>ABCDE12345</string> </dict> </plist>
+_CodeSignature/
+_CodeSignature/CodeResources seal
+embedded.mobileprovision 4331 cb6df84f8d201392
+note.txt 5 a7937b64b8caa58f
+same.bin 1048576 9b058d0cc6d1ffc7

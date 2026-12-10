@@ -47,3 +47,4 @@ windows-sys = { version = "0.59", features = [  # Apple's signature on the downl
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt", "test-util", "io-util", "net"] }
+tar = "0.4"  # Made-up tweaks in the tests

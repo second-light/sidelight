@@ -1,0 +1,12 @@
+cgbi: in 214 211d4b94b778ad28 out 217 3ec63acae6fb26d1 changed 4x8 [0, 0, 0, 0] [60, 50, 40, 255] [32, 64, 128, 128] [128, 255, 255, 100]
+cgbi split: in 253 d6e85023f2dde5ee out 244 e02d970fde4b2fd8 changed 4x8 [0, 0, 0, 0] [60, 50, 40, 255] [32, 64, 128, 128] [128, 255, 255, 100]
+cgbi 16-bit: in 214 fa3f3805f235c6db out 214 fa3f3805f235c6db unchanged doesn't decode
+cgbi rgb: in 214 6335a0ea4bd74080 out 214 6335a0ea4bd74080 unchanged doesn't decode
+cgbi too short: in 214 20bd2ad235b9546d out 214 20bd2ad235b9546d unchanged doesn't decode
+cgbi no end: in 202 bd7975be8bb8a4d3 out 46 f10a03ba4647232c changed doesn't decode
+cgbi short header: in 213 46207ff9c14766cf out 213 46207ff9c14766cf unchanged doesn't decode
+cgbi cut short: in 194 7563b5fa434256cb out 194 7563b5fa434256cb unchanged doesn't decode
+cgbi wide: in 862 e63b77cccf8dd685 out 732 37690fc7230ef8e2 changed 64x3 [185, 255, 255, 121] [54, 103, 67, 156] [94, 255, 221, 233] [18, 0, 100, 201]
+plain png: in 94 00008851e1576256 out 94 00008851e1576256 unchanged 3x2 [7, 0, 7, 200] [47, 0, 7, 200] [87, 0, 7, 200] [7, 30, 7, 200]
+not a png: in 28 227b2bda556d30b6 out 28 227b2bda556d30b6 unchanged doesn't decode
+tiny: in 4 0f4636c78f65d363 out 4 0f4636c78f65d363 unchanged doesn't decode

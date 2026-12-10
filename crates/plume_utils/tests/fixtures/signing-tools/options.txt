@@ -1,0 +1,82 @@
+Default shown "Default", pairing false alt false, file None, single profile false, mode Apple ID
+Antrag shown "Antrag", pairing true alt true, file Some("/Documents/pairingFile.plist"), single profile false, mode Apple ID
+Feather shown "Feather", pairing true alt true, file Some("/Documents/pairingFile.plist"), single profile false, mode Apple ID
+Protokolle shown "Protokolle", pairing true alt true, file Some("/Documents/pairingFile.plist"), single profile false, mode Apple ID
+AltStore shown "AltStore", pairing false alt false, file None, single profile false, mode Apple ID
+SideStore shown "SideStore", pairing true alt true, file Some("/Documents/ALTPairingFile.mobiledevicepairing"), single profile false, mode Apple ID
+LiveContainer shown "LiveContainer", pairing false alt true, file Some("/Documents/SideStore/Documents/ALTPairingFile.mobiledevicepairing"), single profile true, mode Apple ID
+LiveContainerAndSideStore shown "LiveContainer", pairing true alt true, file Some("/Documents/SideStore/Documents/ALTPairingFile.mobiledevicepairing"), single profile true, mode Apple ID
+StikDebug shown "StikDebug", pairing true alt true, file Some("/Documents/pairingFile.plist"), single profile false, mode Apple ID
+SparseBox shown "SparseBox", pairing true alt true, file Some("/Documents/pairingFile.plist"), single profile false, mode Apple ID
+EnsWilde shown "EnsWilde", pairing true alt true, file Some("/Documents/pairingFile.plist"), single profile false, mode Apple ID
+ByeTunes shown "ByeTunes", pairing true alt true, file Some("/Documents/pairing file/pairingFile.plist"), single profile false, mode Apple ID
+StikStore shown "StikStore", pairing true alt true, file Some("/Documents/pairingFile.plist"), single profile false, mode Apple ID
+Reynard shown "Reynard", pairing true alt true, file Some("/Documents/pairingFile.plist"), single profile false, mode Apple ID
+Ksign shown "Ksign", pairing true alt true, file Some("/Documents/pairingFile.plist"), single profile false, mode Apple ID
+AutoCapture shown "Dev Auto Capture", pairing true alt true, file Some("/Documents/rpPairingFile.plist"), single profile false, mode Apple ID
+id None: Default
+  real Default None
+id Some(""): Default
+  real Default Some("")
+id Some("com.kdt.livecontainer"): LiveContainer
+  real LiveContainer Some("com.kdt.livecontainer")
+id Some("com.kdt.livecontainer.ABCDE12345"): LiveContainer
+  real LiveContainer Some("com.kdt.livecontainer.ABCDE12345")
+id Some("thewonderofyou.syslog"): Protokolle
+  real Protokolle Some("thewonderofyou.syslog")
+id Some("thewonderofyou.antrag2"): Antrag
+  real Antrag Some("thewonderofyou.antrag2")
+id Some("thewonderofyou.Feather"): Feather
+  real Feather Some("thewonderofyou.Feather")
+id Some("thewonderofyou.feather"): Default
+  real Default Some("thewonderofyou.feather")
+id Some("com.SideStore.SideStore"): SideStore
+  real SideStore Some("com.SideStore.SideStore")
+id Some("com.rileytestut.AltStore"): AltStore
+  real AltStore Some("com.rileytestut.AltStore")
+id Some("x.com.stik.sj"): StikDebug
+  real StikDebug Some("x.com.stik.sj")
+id Some("com.kdt.SparseBox"): SparseBox
+  real SparseBox Some("com.kdt.SparseBox")
+id Some("com.yangjiii.EnsWilde"): EnsWilde
+  real EnsWilde Some("com.yangjiii.EnsWilde")
+id Some("com.EduAlexxis.MusicManager"): ByeTunes
+  real ByeTunes Some("com.EduAlexxis.MusicManager")
+id Some("me.stik.store"): StikStore
+  real StikStore Some("me.stik.store")
+id Some("app.stik.store"): StikStore
+  real StikStore Some("app.stik.store")
+id Some("com.minh-ton.Reynard"): Reynard
+  real Reynard Some("com.minh-ton.Reynard")
+id Some("nya.asami.ksign"): Ksign
+  real Ksign Some("nya.asami.ksign")
+id Some("com.halfeatentoast.devcapture"): AutoCapture
+  real AutoCapture Some("com.halfeatentoast.devcapture")
+id Some("com.example.other"): Default
+  real Default Some("com.example.other")
+id None name None: Default None
+id None name Some("Live Container"): LiveContainer None
+id Some("com.example") name Some("Side-Store!"): SideStore Some("com.example")
+id Some("com.example") name Some("ALTSTORE"): AltStore Some("com.example")
+id Some("com.example") name Some("My Feather"): Feather Some("com.example")
+id Some("com.example") name Some("Antrag 2"): Antrag Some("com.example")
+id Some("com.example") name Some("Protokolle"): Protokolle Some("com.example")
+id Some("com.example") name Some("Stik Debug"): StikDebug Some("com.example")
+id Some("com.example") name Some("SparseBox"): SparseBox Some("com.example")
+id Some("com.example") name Some("EnsWilde"): EnsWilde Some("com.example")
+id Some("com.example") name Some("Bye Tunes"): ByeTunes Some("com.example")
+id Some("com.example") name Some("StikStore"): StikStore Some("com.example")
+id Some("com.example") name Some("Reynard"): Reynard Some("com.example")
+id Some("com.example") name Some("KSign"): Ksign Some("com.example")
+id Some("com.example") name Some("Dev Auto Capture"): Default Some("com.example")
+id Some("com.example") name Some("devautocapture"): Default Some("com.example")
+id Some("com.example") name Some("Something else"): Default Some("com.example")
+id Some("com.stik.sj") name Some("AltStore"): StikDebug Some("com.stik.sj")
+id None name Some(""): Default None
+mode Pem shown Apple ID
+mode Adhoc shown Adhoc
+mode None shown No Modify
+install Install shown Install
+install Export shown Export
+default: name None id None version None icon None entitlements None tweaks None app Default refresh false mode Pem install Install single false
+default features: false false false false false false false false

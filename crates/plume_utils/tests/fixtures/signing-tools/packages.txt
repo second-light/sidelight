@@ -1,0 +1,34 @@
+== full
+name Some("Shown") executable Some("Pkg") id Some("com.example.pkg") bundle name Some("Pkg") version Some("3.1")
+icon 86 b7afd23907c22e33
+options: app Default single profile false name None
+copy named "stage.ipa"
+bundle "Pkg.app" App
+== ipad and old icons
+name Some("Pkg") executable Some("Pkg") id Some("com.example.pkg") bundle name None version None
+icon 107 4ae6959d3da48599
+options: app Default single profile false name None
+copy named "stage.ipa"
+bundle "Pkg.app" App
+== side store inside
+name None executable None id Some("com.kdt.livecontainer") bundle name None version None
+icon none
+options: app LiveContainerAndSideStore single profile true name None
+copy named "stage.ipa"
+bundle "LC.app" App
+== binary plist
+name Some("AltStore") executable None id Some("com.rileytestut.AltStore.ABC") bundle name Some("AltStore") version None
+icon none
+options: app AltStore single profile false name None
+copy named "stage.ipa"
+bundle "Alt.app" App
+== too deep
+error: Info.plist not found
+== outside payload
+error: Info.plist not found
+== broken plist
+error: Plist error: Io(Error { kind: UnexpectedEof, message: "failed to fill whole buffer" }) (offset 0)
+== not a zip
+error: Zip error: invalid Zip archive: Could not find EOCD
+== missing
+error: I/O error: No such file or directory (os error 2)

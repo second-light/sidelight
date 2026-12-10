@@ -1,0 +1,9 @@
+Payload/UpdateTest.app/ dir true Stored mode Some(16877) 0 e3b0c44298fc1c14
+Payload/UpdateTest.app/same.bin dir false Deflated mode Some(33188) 1048576 9b058d0cc6d1ffc7
+Payload/UpdateTest.app/note.txt dir false Deflated mode Some(33188) 5 a7937b64b8caa58f
+Payload/UpdateTest.app/UpdateTest dir false Deflated mode Some(33188) 70952 8e593b37653727be
+Payload/UpdateTest.app/Sub/ dir true Stored mode Some(16877) 0 e3b0c44298fc1c14
+Payload/UpdateTest.app/Sub/deeper/ dir true Stored mode Some(16877) 0 e3b0c44298fc1c14
+Payload/UpdateTest.app/Sub/deeper/file.txt dir false Deflated mode Some(33188) 4 74611c1d6455b534
+Payload/UpdateTest.app/EmptyDir/ dir true Stored mode Some(16877) 0 e3b0c44298fc1c14
+Payload/UpdateTest.app/Info.plist dir false Deflated mode Some(33188) 1265 eafc1b62e76202e1

@@ -1,0 +1,130 @@
+== every option: ok id now Some("io.github.second-light.UpdateTest.TEAM123456")
+FRIcon60x60@2x.png 989 03b5c40a17d97bac
+FRIcon76x76@2x~ipad.png 1364 d3d362c07d032fdd
+Info.plist 2173 d8a3bde7148d84d2
+PlugIns/
+PlugIns/Ext.appex/
+PlugIns/Ext.appex/Info.plist 391 cfb31ad7636725ee
+UpdateTest 87336 c06a91eb8de22a19
+note.txt 5 a7937b64b8caa58f
+same.bin 1048576 9b058d0cc6d1ffc7
+-- Info.plist
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.second-light.UpdateTest.TEAM123456</string>
+	<key>CFBundleName</key>
+	<string>Renamed</string>
+	<key>CFBundleDisplayName</key>
+	<string>Renamed</string>
+	<key>CFBundleExecutable</key>
+	<string>UpdateTest</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleVersion</key>
+	<string>9.9</string>
+	<key>CFBundleShortVersionString</key>
+	<string>9.9</string>
+	<key>CFBundleSupportedPlatforms</key>
+	<array>
+		<string>iPhoneOS</string>
+	</array>
+	<key>MinimumOSVersion</key>
+	<string>7.0</string>
+	<key>UIDeviceFamily</key>
+	<array>
+		<integer>1</integer>
+		<integer>2</integer>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default</string>
+					<key>UISceneDelegateClassName</key>
+					<string>Scene</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>arm64</string>
+	</array>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>UISupportsDocumentBrowser</key>
+	<true/>
+	<key>UIRequiresFullScreen</key>
+	<true/>
+	<key>GCSupportsGameMode</key>
+	<true/>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<key>CFBundleIcons</key>
+	<dict>
+		<key>CFBundlePrimaryIcon</key>
+		<dict>
+			<key>CFBundleIconFiles</key>
+			<array>
+				<string>FRIcon60x60</string>
+			</array>
+			<key>CFBundleIconName</key>
+			<string>FRIcon</string>
+		</dict>
+	</dict>
+	<key>CFBundleIcons~ipad</key>
+	<dict>
+		<key>CFBundlePrimaryIcon</key>
+		<dict>
+			<key>CFBundleIconFiles</key>
+			<array>
+				<string>FRIcon60x60</string>
+				<string>FRIcon76x76</string>
+			</array>
+			<key>CFBundleIconName</key>
+			<string>FRIcon</string>
+		</dict>
+	</dict>
+	<key>UIDesignRequiresCompatibility</key>
+	<false/>
+</dict>
+</plist>
+-- Ext.appex
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.second-light.UpdateTest.TEAM123456.ext</string>
+	<key>WKCompanionAppBundleIdentifier</key>
+	<string>io.github.second-light.UpdateTest.TEAM123456</string>
+</dict>
+</plist>
+-- libraries /System/Library/Frameworks/UIKit.framework/UIKit, /System/Library/Frameworks/Foundation.framework/Foundation, /usr/lib/libobjc.A.dylib, /usr/lib/libSystem.B.dylib, /System/Library/Frameworks/CoreFoundation.framework/CoreFoundation
+== no change: ok
+== ad hoc: ok id None
+== ad hoc chosen: ok
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>chosen.id.ext</string>
+	<key>WKCompanionAppBundleIdentifier</key>
+	<string>chosen.id</string>
+</dict>
+</plist>
+== no team: ok id None
+== liquid glass, no program: error: Info.plist not found
+== bad icon: error: Image error: Format error decoding Png: Invalid PNG signature.
