@@ -1,7 +1,7 @@
 use iced::Alignment::Center;
 use iced::futures::SinkExt;
 use iced::widget::{
-    Space, button, column, container, image, operation, row, stack, text, text_input,
+    Space, button, column, container, image, operation, row, sensor, stack, text, text_input,
 };
 use iced::{Color, Element, Fill, Padding, Task, padding, window};
 use plume_core::auth::{TwoFactorAction, TwoFactorMethod, TwoFactorRequest};
@@ -12,6 +12,7 @@ use std::sync::mpsc as std_mpsc;
 
 use crate::appearance::{self, INTER_SEMIBOLD, LINE, Look, balance, style};
 use crate::screen::parts::{help, labelled, text_field};
+use crate::screen::plain_error::{said, sign_in_error};
 
 /// The fields' ids, to put the typing in them.
 pub const EMAIL: &str = "login-email";
@@ -20,6 +21,11 @@ const CODE: &str = "login-code";
 const DIGITS: usize = 6;
 /// The heading's words fit this width: the window less its sides and the heading's own.
 const HEAD_W: f32 = 400.0 - 2.0 * 24.0 - 2.0 * 12.0;
+/// The window's height; it grows past this only to fit a long message.
+const HEIGHT: f32 = 360.0 + appearance::TITLE_BAR;
+/// The page's top and bottom padding.
+const TOP: f32 = appearance::PAGE_TOP + 8.0;
+const BOTTOM: f32 = 16.0;
 
 #[derive(Debug, Clone)]
 pub enum Message {
@@ -27,6 +33,7 @@ pub enum Message {
     PasswordChanged(String),
     LoginSubmit,
     LoginCancel,
+    BodySized(iced::Size),
     LoginSuccess(GsaAccount),
     LoginFailed(String),
     TwoFactorCodeChanged(String),
@@ -52,13 +59,14 @@ pub struct LoginWindow {
     two_factor_is_sms: bool,
     trusted_phones: Vec<(u32, String)>,
     two_factor_tx: Option<std_mpsc::Sender<Result<TwoFactorAction, String>>>,
+    height: f32,
 }
 
 impl LoginWindow {
     pub fn new() -> (Self, Task<Message>) {
         // As the main window (on the Mac the page runs under the title bar), but closing it closes it.
         let (id, task) = window::open(window::Settings {
-            size: iced::Size::new(400.0, 360.0 + appearance::TITLE_BAR),
+            size: iced::Size::new(400.0, HEIGHT),
             exit_on_close_request: true,
             ..crate::defaults::default_window_settings()
         });
@@ -76,6 +84,7 @@ impl LoginWindow {
                 two_factor_is_sms: false,
                 trusted_phones: Vec::new(),
                 two_factor_tx: None,
+                height: HEIGHT,
             },
             task.discard().chain(operation::focus(EMAIL)),
         )
@@ -160,6 +169,19 @@ impl LoginWindow {
                 self.two_factor_tx = None;
                 Task::none()
             }
+            // Taller only while the words need it: the body, the two gaps, the buttons and the padding.
+            Message::BodySized(body) => {
+                let height = (TOP + body.height + 2.0 * 12.0 + appearance::MAIN_H + BOTTOM)
+                    .ceil()
+                    .max(HEIGHT);
+                match self.window_id {
+                    Some(id) if height != self.height => {
+                        self.height = height;
+                        window::resize(id, iced::Size::new(400.0, height))
+                    }
+                    _ => Task::none(),
+                }
+            }
             Message::TwoFactorCodeChanged(code) => {
                 self.two_factor_code = otp_digits(&code);
                 self.two_factor_error = None;
@@ -204,13 +226,12 @@ impl LoginWindow {
         } else {
             self.view_login(look)
         };
+        let body = sensor(body)
+            .on_show(Message::BodySized)
+            .on_resize(Message::BodySized);
         let page = column![body, Space::new().height(Fill), actions].spacing(12);
         container(page)
-            .padding(
-                Padding::new(24.0)
-                    .top(appearance::PAGE_TOP + 8.0)
-                    .bottom(16.0),
-            )
+            .padding(Padding::new(24.0).top(TOP).bottom(BOTTOM))
             .width(Fill)
             .height(Fill)
             .style(move |_| container::Style {
@@ -464,7 +485,7 @@ impl LoginWindow {
                                 .map(|p| (p.id, p.last_two_digits.clone()))
                                 .collect();
                             let sms = request.method == TwoFactorMethod::Sms;
-                            let error = request.error;
+                            let error = request.error.as_ref().map(said);
                             let _ =
                                 bridge_tx.send(Message::RequestTwoFactor { sms, phones, error });
 
@@ -486,7 +507,7 @@ impl LoginWindow {
                                 Err(e) => Message::LoginFailed(e.to_string()),
                             }
                         }
-                        Err(e) => Message::LoginFailed(e.to_string()),
+                        Err(e) => Message::LoginFailed(sign_in_error(&e)),
                     };
                     let _ = bridge_tx.send(final_msg);
                 });

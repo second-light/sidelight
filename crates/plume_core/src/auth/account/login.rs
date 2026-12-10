@@ -11,7 +11,7 @@ use crate::auth::account::{check_error, parse_response};
 use crate::auth::anisette_data::AnisetteData;
 use crate::auth::{
     Account, ChallengeRequest, ChallengeRequestBody, GSA_ENDPOINT, InitRequest, InitRequestBody,
-    LoginState, PhoneNumber, RequestHeader, TrustedPhoneNumber, TwoFactorAction, TwoFactorMethod,
+    LoginState, PhoneNumber, RequestHeader, Said, TrustedPhoneNumber, TwoFactorAction, TwoFactorMethod,
     TwoFactorRequest, VerifyBody,
 };
 
@@ -57,8 +57,7 @@ impl Account {
                 }
                 Err(Error::AuthSrpWithMessage(code, em)) if STALE_ANISETTE.contains(&code) => {
                     if reset {
-                        let em = format!("{em} Sidelight has already reset this computer's Anisette data; try again later.");
-                        return Err(Error::AuthSrpWithMessage(code, em));
+                        return Err(Error::StillRefused(code, em));
                     }
                     reset = true;
                     _self = _self.fresh_anisette(&format!("apple {code}")).await?;
@@ -70,15 +69,15 @@ impl Account {
         let mut phones: Vec<TrustedPhoneNumber> = Vec::new();
         // Shown with the next code prompt: why it's asked again. A refused or mistyped code
         // keeps the sign-in going, so the user never has to start again (and get a new code).
-        let mut notice: Option<String> = None;
+        let mut notice: Option<Said> = None;
         let mut accepted = 0;
         let mut refused = 0;
         // A refused code or a dropped connection asks again; anything else (an expired sign-in)
         // ends it, and so does the ninth refusal.
-        let mut again = |e: Error, notice: &mut Option<String>| match e {
+        let mut again = |e: Error, notice: &mut Option<Said>| match e {
             Error::TwoFactor(_) | Error::Reqwest(_) if refused < 8 => {
                 refused += 1;
-                *notice = Some(e.to_string());
+                *notice = Some(Said::of(&e));
                 Ok(())
             }
             e => Err(e),
@@ -94,7 +93,7 @@ impl Account {
                     phones = extras.trusted_phone_numbers;
                 }
             }
-            let ask = |method, notice: &mut Option<String>| {
+            let ask = |method, notice: &mut Option<Said>| {
                 tfa_closure(TwoFactorRequest {
                     method,
                     trusted_phone_numbers: phones.clone(),
@@ -113,7 +112,7 @@ impl Account {
                         if phones.is_empty() {
                             return Err(e);
                         }
-                        notice = Some(format!("{e} Use Send via SMS instead."));
+                        notice = Some(Said::UseSms(Box::new(Said::of(&e))));
                         LoginState::Needs2FAVerification
                     }
                 },
@@ -178,18 +177,16 @@ impl Account {
                     // computer; more codes won't change that, new Anisette data may.
                     if accepted >= 2 && asks_again {
                         if reset {
-                            return Err(Error::TwoFactor(
-                                "Apple accepted the code but keeps asking for a new one, so it isn't recognising this computer, even with new Anisette data. Try again later.".into(),
-                            ));
+                            return Err(Error::TwoFactor(Said::KeepsAsking));
                         }
                         reset = true;
                         accepted = 0;
                         _self = _self.fresh_anisette("asked again after 2 codes").await?;
-                        notice = Some("Apple didn't recognise this computer, so Sidelight gave it new Anisette data. Type the new code Apple sends.".into());
+                        notice = Some(Said::NewAnisette);
                         _self.login_email_pass(&username, &password).await?
                     } else {
                         if asks_again {
-                            notice = Some("Apple accepted the code but asked for a new one. Type the next code it sends.".into());
+                            notice = Some(Said::AskedAgain);
                         }
                         state
                     }
@@ -221,7 +218,7 @@ impl Account {
         &self,
         id: u32,
         phones: &mut Vec<TrustedPhoneNumber>,
-        notice: &mut Option<String>,
+        notice: &mut Option<Said>,
         retry: LoginState,
     ) -> LoginState {
         match self.send_sms_2fa_to_devices(id).await {
@@ -238,7 +235,7 @@ impl Account {
                 retry
             }
             Err(e) => {
-                *notice = Some(e.to_string());
+                *notice = Some(Said::of(&e));
                 retry
             }
         }

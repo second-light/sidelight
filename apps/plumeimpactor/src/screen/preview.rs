@@ -2,7 +2,7 @@
 //! (its numbered screens) with made-up data, so it can be photographed beside it. `SIDELIGHT_PREVIEW_BOARD` = the number,
 //! `SIDELIGHT_PREVIEW_MODE` = `dark` or `light`, `SIDELIGHT_PREVIEW_LONG` = 1 for 40-character names,
 //! `_THREE` = 1 for board 13's 3-app limit, `_PHONES` = how many trusted phones board 19 has, `_TRUST` the Trust line.
-//! Also `_WIFI` (Settings' Wi-Fi row) and `_MENU` (board 14's open menu).
+//! Also `_WIFI` (Settings' Wi-Fi row), `_MENU` (board 14's open menu), `_SAID` (boards 18 and 19's longest messages).
 use iced::Task;
 use iced::theme::Mode;
 use idevice::usbmuxd::{Connection, UsbmuxdDevice};
@@ -300,9 +300,18 @@ impl Sidelight {
                     return Task::none();
                 };
                 let login = move |m: Login| Task::done(Message::LoginWindowMessage(id, m));
+                let said = std::env::var_os("SIDELIGHT_PREVIEW_SAID").is_some();
                 let fill = if board == 18 {
+                    let refused = plume_core::Error::SignInRefused("HTTP 503".into());
+                    let failed = match said {
+                        true => login(Login::LoginFailed(super::plain_error::sign_in_error(
+                            &refused,
+                        ))),
+                        false => Task::none(),
+                    };
                     login(Login::EmailChanged("name@example.com".into()))
                         .chain(login(Login::PasswordChanged("made-up-pw".into())))
+                        .chain(failed)
                         .chain(iced::widget::operation::focus(PASSWORD))
                 } else {
                     let count = std::env::var("SIDELIGHT_PREVIEW_PHONES")
@@ -313,9 +322,15 @@ impl Sidelight {
                     login(Login::RequestTwoFactor {
                         sms: false,
                         phones,
-                        error: None,
+                        error: said.then(|| {
+                            super::plain_error::said(&plume_core::auth::Said::KeepsAsking)
+                        }),
                     })
-                    .chain(login(Login::TwoFactorCodeChanged("4812".into())))
+                    // Typing clears the message, so the board with one shows the code empty.
+                    .chain(match said {
+                        true => Task::none(),
+                        false => login(Login::TwoFactorCodeChanged("4812".into())),
+                    })
                 };
                 open.chain(fill)
                     .chain(wait_before_shot(1500))

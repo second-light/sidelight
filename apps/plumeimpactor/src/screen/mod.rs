@@ -1138,11 +1138,11 @@ impl Sidelight {
                                                 );
                                                 notify_rust::Notification::new()
                                                     .summary("Sidelight")
-                                                    .body(&format!(
-                                                        "Failed to refresh {} for {}: {}",
-                                                        crate::refresh::app_name(app),
-                                                        &refresh_device.name,
-                                                        e
+                                                    .body(&t!(
+                                                        "notice_refresh_failed",
+                                                        app = crate::refresh::app_name(app),
+                                                        phone = refresh_device.name,
+                                                        error = e
                                                     ))
                                                     .show()
                                                     .ok();

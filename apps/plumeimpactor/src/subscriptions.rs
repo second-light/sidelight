@@ -8,6 +8,7 @@ use crate::{
     defaults::get_data_path,
     screen::{Message, general},
 };
+use plume_core::developer::qh::teams::Team;
 use plume_utils::{Bundle, Device, DeviceEvent, PlistInfoTrait};
 
 pub(crate) fn device_listener() -> Subscription<Message> {
@@ -29,7 +30,7 @@ pub(crate) fn device_listener() -> Subscription<Message> {
                         {
                             if let Some(mac_udid) = plume_gestalt::get_udid() {
                                 let _ = tx.unbounded_send(Message::DeviceConnected(Device {
-                                    name: "This Mac".into(),
+                                    name: t!("this_mac").into(),
                                     udid: mac_udid,
                                     device_id: u32::MAX,
                                     usbmuxd_device: None,
@@ -296,7 +297,7 @@ pub(crate) async fn run_installation(
     match options.mode {
         SignerMode::Pem => {
             let Some(account) = account else {
-                return Err("GSA account is required for PEM signing".to_string());
+                return Err(t!("error_sign_in_first").to_string());
             };
 
             send(t!("progress_account").to_string(), 20);
@@ -312,24 +313,7 @@ pub(crate) async fn run_installation(
 
             let teams_response = session.qh_list_teams().await.map_err(|e| e.to_string())?;
 
-            if teams_response.teams.is_empty() {
-                return Err("No teams available for this account".to_string());
-            }
-
-            let team_id = account.team_id();
-
-            if !team_id.is_empty() && !teams_response.teams.iter().any(|t| &t.team_id == team_id) {
-                return Err(format!(
-                    "Stored team ID '{}' not found in available teams. Please update your team selection in Settings.",
-                    team_id
-                ));
-            }
-
-            let team_id = if team_id.is_empty() {
-                &teams_response.teams[0].team_id
-            } else {
-                team_id
-            };
+            let team_id = team_to_use(&teams_response.teams, account.team_id())?;
 
             let mut on_certificate_reset = || {
                 send(t!("cert_reset_message").to_string(), 20);
@@ -374,7 +358,7 @@ pub(crate) async fn run_installation(
                         &t!("other_id_title"),
                         &message,
                     ) {
-                        return Err("Installation cancelled".to_string());
+                        return Err(t!("error_install_cancelled").to_string());
                     }
                 }
             }
@@ -471,7 +455,7 @@ pub(crate) async fn run_installation(
                         .map_err(|e| e.to_string())?;
                 }
             } else {
-                return Err("No device connected for installation".to_string());
+                return Err(t!("error_no_device").to_string());
             }
         }
         SignerInstallMode::Export => {
@@ -596,24 +580,7 @@ pub(crate) async fn export_certificate(account: plume_store::GsaAccount) -> Resu
 
     let teams_response = session.qh_list_teams().await.map_err(|e| e.to_string())?;
 
-    if teams_response.teams.is_empty() {
-        return Err("No teams available for this account".to_string());
-    }
-
-    let team_id = account.team_id();
-
-    if !team_id.is_empty() && !teams_response.teams.iter().any(|t| &t.team_id == team_id) {
-        return Err(format!(
-            "Stored team ID '{}' not found in available teams. Please update your team selection in Settings.",
-            team_id
-        ));
-    }
-
-    let team_id = if team_id.is_empty() {
-        &teams_response.teams[0].team_id
-    } else {
-        team_id
-    };
+    let team_id = team_to_use(&teams_response.teams, account.team_id())?;
 
     let mut on_certificate_reset = crate::certificate_reset::confirm;
     let identity = CertificateIdentity::new_with_session(
@@ -680,4 +647,17 @@ pub(crate) async fn fetch_teams(
             id: t.team_id,
         })
         .collect())
+}
+
+/// The team to sign with: the one chosen in Settings, else Apple's first.
+fn team_to_use<'a>(teams: &'a [Team], chosen: &'a String) -> Result<&'a String, String> {
+    if teams.is_empty() {
+        Err(t!("error_no_teams").to_string())
+    } else if chosen.is_empty() {
+        Ok(&teams[0].team_id)
+    } else if teams.iter().any(|t| &t.team_id == chosen) {
+        Ok(chosen)
+    } else {
+        Err(t!("error_team_gone", team = chosen).to_string())
+    }
 }

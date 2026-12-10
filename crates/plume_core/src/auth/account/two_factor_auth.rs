@@ -4,7 +4,7 @@ use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde::Deserialize;
 
 use crate::auth::{
-    Account, AuthenticationExtras, LoginState, PhoneNumber, TrustedPhoneNumber, VerifyBody,
+    Account, AuthenticationExtras, LoginState, PhoneNumber, Said, TrustedPhoneNumber, VerifyBody,
     VerifyCode,
 };
 
@@ -13,9 +13,9 @@ pub enum SmsSent {
     /// Sent, or already on its way: ask for it.
     Yes(VerifyBody),
     /// Not sent again, but the last code sent still works (Apple's -22979 and -22981): ask for it.
-    UseLastCode(VerifyBody, String),
+    UseLastCode(VerifyBody, Said),
     /// Not sent: why, and the account's numbers if Apple listed them.
-    No(String, Vec<TrustedPhoneNumber>),
+    No(Said, Vec<TrustedPhoneNumber>),
 }
 
 /// A code check Apple refused because the sign-in itself has run out: start again.
@@ -54,11 +54,11 @@ struct SecurityCode {
 }
 
 impl ServiceError {
-    fn text(&self) -> String {
+    fn said(&self) -> Said {
         match (self.title.is_empty(), self.message.is_empty()) {
-            (false, false) => format!("{} {}", self.title, self.message),
-            (true, false) => self.message.clone(),
-            _ => format!("Apple error {}", self.code),
+            (false, false) => Said::Apple(format!("{} {}", self.title, self.message)),
+            (true, false) => Said::Apple(self.message.clone()),
+            _ => Said::AppleCode(self.code.clone()),
         }
     }
 }
@@ -72,33 +72,24 @@ fn sms_answer(status: u16, text: &str, body: VerifyBody) -> SmsSent {
     let answer: CodeAnswer = serde_json::from_str(text).unwrap_or_default();
     if let Some(error) = answer.service_errors.first() {
         return match error.code.as_str() {
-            "-22979" | "-22981" => SmsSent::UseLastCode(body, error.text()),
-            _ => SmsSent::No(error.text(), answer.trusted_phone_numbers),
+            "-22979" | "-22981" => SmsSent::UseLastCode(body, error.said()),
+            _ => SmsSent::No(error.said(), answer.trusted_phone_numbers),
         };
     }
     let id = body.phone_number.id;
     match &answer.security_code {
-        Some(code) if code.too_many_codes_sent => SmsSent::UseLastCode(
-            body,
-            "Apple won't send more codes for now. Type the last code you received.".into(),
-        ),
+        Some(code) if code.too_many_codes_sent => SmsSent::UseLastCode(body, Said::NoMoreCodes),
         Some(code)
             if code.too_many_codes_validated
                 || code.security_code_locked
                 || code.security_code_cooldown =>
         {
-            SmsSent::No(
-                "Apple has paused codes for this account after too many tries. Wait a while, then try again.".into(),
-                answer.trusted_phone_numbers,
-            )
+            SmsSent::No(Said::CodesPaused, answer.trusted_phone_numbers)
         }
         Some(_) if status == 412 && answer.mode == "sms" && answer.kind == "verification" => {
             let listed = |id| answer.trusted_phone_numbers.iter().any(|p| p.id == id);
             if !answer.trusted_phone_numbers.is_empty() && !listed(id) {
-                return SmsSent::No(
-                    "Apple can't text that number. Choose another.".into(),
-                    answer.trusted_phone_numbers,
-                );
+                return SmsSent::No(Said::CantTextNumber, answer.trusted_phone_numbers);
             }
             // The code goes to the phone Apple's open challenge names
             let mut body = body;
@@ -107,10 +98,7 @@ fn sms_answer(status: u16, text: &str, body: VerifyBody) -> SmsSent {
             }
             SmsSent::Yes(body)
         }
-        _ => SmsSent::No(
-            format!("Apple didn't send the text (HTTP {status})."),
-            answer.trusted_phone_numbers,
-        ),
+        _ => SmsSent::No(Said::TextNotSent(status), answer.trusted_phone_numbers),
     }
 }
 
@@ -125,7 +113,7 @@ fn digits(code: &str) -> Result<String, Error> {
         })
         .collect();
     if code.is_empty() {
-        return Err(Error::TwoFactor("Type the code Apple sent.".into()));
+        return Err(Error::TwoFactor(Said::TypeTheCode));
     }
     Ok(code)
 }
@@ -144,10 +132,7 @@ impl Account {
         let status_code = res.status();
 
         if !status_code.is_success() {
-            return Err(Error::TwoFactor(format!(
-                "Apple couldn't send the code to your devices (HTTP {}).",
-                status_code.as_u16()
-            )));
+            return Err(Error::TwoFactor(Said::NotSentToDevices(status_code.as_u16())));
         }
 
         Ok(LoginState::Needs2FAVerification)
@@ -206,14 +191,14 @@ impl Account {
             return Err(e);
         }
         let res: plist::Dictionary = plist::from_bytes(res.text().await?.as_bytes()).map_err(|_| {
-            Error::TwoFactor(format!("Apple gave no answer to the code (HTTP {status})."))
+            Error::TwoFactor(Said::NoAnswer(status))
         })?;
         if !(200..300).contains(&status) && res.get("Status").is_none() && res.get("ec").is_none() {
-            return Err(Error::TwoFactor(format!("Apple didn't accept the code (HTTP {status}).")));
+            return Err(Error::TwoFactor(Said::NotAccepted(status)));
         }
 
         super::check_error(&res).map_err(|e| match e {
-            Error::AuthSrpWithMessage(_, message) => Error::TwoFactor(message),
+            Error::AuthSrpWithMessage(_, message) => Error::TwoFactor(Said::Apple(message)),
             e => e,
         })?;
 
@@ -243,8 +228,8 @@ impl Account {
             let answer: CodeAnswer =
                 serde_json::from_str(&res.text().await.unwrap_or_default()).unwrap_or_default();
             return Err(Error::TwoFactor(match answer.service_errors.first() {
-                Some(error) => error.text(),
-                None => format!("Apple didn't accept the code (HTTP {}).", status.as_u16()),
+                Some(error) => error.said(),
+                None => Said::NotAccepted(status.as_u16()),
             }));
         }
 

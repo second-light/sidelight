@@ -23,18 +23,17 @@ pub(crate) fn auto_start_enabled() -> bool {
 
 pub(crate) fn set_auto_start_enabled(enabled: bool) -> Result<(), String> {
     if enabled && translocated() {
-        return Err(
-            "Move Sidelight into the Applications folder first, then tick Launch on Startup again."
-                .into(),
-        );
+        return Err(rust_i18n::t!("startup_move_first").into());
     }
-    let launcher = build_auto_launcher()?;
-
-    if enabled {
-        launcher.enable().map_err(|e| e.to_string())
-    } else {
-        launcher.disable().map_err(|e| e.to_string())
-    }
+    let done = build_auto_launcher().and_then(|launcher| {
+        let done = if enabled {
+            launcher.enable()
+        } else {
+            launcher.disable()
+        };
+        done.map_err(|e| e.to_string())
+    });
+    done.map_err(|e| rust_i18n::t!("startup_failed", error = e).into())
 }
 
 /// Points the start-at-login entry at this copy when the copy it names is gone (moved or

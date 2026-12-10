@@ -45,12 +45,15 @@ pub enum Error {
     ExtraStep(String),
     /// A code step Apple refused, in its own words where it gave them
     #[error("{0}")]
-    TwoFactor(String),
+    TwoFactor(auth::Said),
     #[error("The sign-in has expired. Sign in again for a new code.")]
     SignInExpired,
     /// Apple turned this computer away at the first sign-in step, on every route tried
-    #[error("Apple refused the sign-in at its first step ({0}), through every anisette server and Mac identity tried. Try again later, or update Sidelight.")]
+    #[error("Apple refused the sign-in at its first step ({0}), through every Anisette server and Mac identity tried. Try again later, or update Sidelight.")]
     SignInRefused(String),
+    /// Apple refused the password step again after Sidelight had reset the Anisette data: its code and words
+    #[error("{1} Sidelight has already reset this computer's Anisette data; try again later.")]
+    StillRefused(i64, String),
     #[error("Failed to parse")]
     Parse, // TODO: better parsing errors
     #[error("I/O error: {0}")]

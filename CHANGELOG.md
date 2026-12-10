@@ -30,9 +30,10 @@ The first release of Sidelight, built on Impactor 2.7.3.
   sign-in moves on to the next and remembers the one that worked. ([apple-changes.md](docs/apple-changes.md))
 - **plumesign `check` commands** for spotting changes on Apple's side early: the first sign-in step route by route,
   the routes in a data folder, and a test profile on a device. ([apple-changes.md](docs/apple-changes.md))
-- New text on Sidelight's screens and in Settings is translated into all 15 of its languages. Auto Refresh's
-  notifications and tray-menu lines, the "Installed with another Apple ID" and Launch on Startup messages, the
-  sign-in's messages and some error messages are in English only.
+- Everything Sidelight says is translated into all 15 of its languages: its screens and Settings, Auto Refresh's
+  notifications and tray menu, the sign-in's messages, and its own error messages. Technical details after an error
+  (from Apple, the device, or the code underneath) stay as they came, so they can be looked up and reported; log lines
+  and plumesign stay in English.
 
 ### Changed
 - **A new name, Sidelight, starting again at version 1.0.0,** with its own app ID (`io.github.second-light.Sidelight`)

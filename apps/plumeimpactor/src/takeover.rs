@@ -16,13 +16,9 @@ pub(crate) fn take_over_from_impactor() -> Result<bool, String> {
         return Ok(false);
     }
     if impactor_running(&base.join(OLD_FOLDER)) {
-        return Err("Impactor is still running. Quit it from its menu bar or tray icon, then open Sidelight \
-                    again, so Sidelight can bring over its settings."
-            .into());
+        return Err(rust_i18n::t!("takeover_impactor_running").into());
     }
-    move_folder(&base).map_err(|e| {
-        format!("Sidelight couldn't bring over Impactor's settings ({e}). Quit Impactor, then open Sidelight again.")
-    })?;
+    move_folder(&base).map_err(|e| rust_i18n::t!("takeover_failed", error = e).to_string())?;
     log::info!("Brought over Impactor's settings");
     if remove_old_start_at_login() {
         if let Err(e) = crate::startup::set_auto_start_enabled(true) {

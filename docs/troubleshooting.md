@@ -160,7 +160,7 @@ These all came from the sign-in in 2.7.3 and are fixed here ([sign-in.md](sign-i
   check with 401 or 403).
 - What to do: start the sign-in again from the email screen; a new code is sent.
 
-### "Apple refused the sign-in at its first step (...), through every anisette server and Mac identity tried."
+### "Apple refused the sign-in at its first step (...), through every Anisette server and Mac identity tried."
 - Cause: Apple turned the computer away before the password step on every route Sidelight knows. Usually a change on
   Apple's side, or every anisette server down at once.
 - What to do: try again later, and check for a newer Sidelight ([apple-changes.md](apple-changes.md)).
@@ -367,7 +367,6 @@ Wi-Fi, never on mobile data alone. Another phone's Personal Hotspot counts as Wi
 - A remote pairing the phone refuses once is moved to the Bin (the Recycle Bin on Windows), so even a passing
   refusal costs one plug-in on the cable.
 - Refresh from anywhere isn't packaged for Linux, though Settings shows its switch there.
-- Most of Auto Refresh's notifications are in English, whatever the language setting.
 - A phone unplugged in the instant Sidelight connects to Apple's device service can stay listed until the service
   restarts.
 - Signing in with the local anisette provider, which runs only when Apple's Android library has been put in the data

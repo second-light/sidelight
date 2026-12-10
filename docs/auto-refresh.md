@@ -112,7 +112,6 @@ A finished refresh reads `accounts.json` again and changes only its own app's sc
 - Old profiles are never removed from the phone. Each renewal adds one, so a phone renewed weekly gathers about 50 a year for each app; an iPad used for testing held 64. No failure from it has been seen.
 - Each app keeps a full signed copy in `refresh_store`.
 - The renewal tests used a paid developer team. A free Apple ID's profile has not been tested on the profiles-only route; if a phone refuses it, the fallback signs the app again with only the changed files.
-- The checker's notices and the menu's "runs out in" lines are in English only.
 
 ## How it was tested
 

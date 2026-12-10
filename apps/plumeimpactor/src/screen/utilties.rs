@@ -106,7 +106,7 @@ impl UtilitiesScreen {
                     self.loading = true;
                     Task::done(Message::AppsLoaded(
                         String::new(),
-                        Err("No device connected".to_string()),
+                        Err(t!("error_no_device").to_string()),
                     ))
                 }
             }

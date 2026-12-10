@@ -21,17 +21,20 @@ pub fn already_renewed(on_device: Option<DateTime<Utc>>, ours: DateTime<Utc>) ->
     on_device.is_some_and(|theirs| theirs > ours)
 }
 
-/// The end of the "running out" notice: what the user can do so the phone is reached.
+/// The end of the "running out" notice: how the phone can be reached (no space before it in Chinese and Japanese).
 pub fn reach_advice(is_mac: bool, remote_on: bool, device: &str) -> String {
     if is_mac {
-        String::new()
-    } else if remote_on {
-        " Join any Wi-Fi with Tailscale on, or plug it in.".to_string()
-    } else {
-        format!(
-            " Unlock {device} on the same Wi-Fi as this computer, or plug it in, so Sidelight can refresh it."
-        )
+        return String::new();
     }
+    let advice = match remote_on {
+        true => rust_i18n::t!("notice_reach_tailscale"),
+        false => rust_i18n::t!("notice_reach_same_wifi", phone = device),
+    };
+    let gap = match rust_i18n::locale().get(..2) {
+        Some("zh" | "ja") => "",
+        _ => " ",
+    };
+    format!("{gap}{advice}")
 }
 
 /// Reaches a phone through Tailscale: finds it, opens the tunnel and gives a `Device` that uses it,

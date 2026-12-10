@@ -96,7 +96,7 @@ impl RefreshDaemon {
                     log::error!("Refresh daemon error: {}", e);
                     notify_rust::Notification::new()
                         .summary("Sidelight")
-                        .body(&format!("Failed to refresh: {}", e))
+                        .body(&t!("notice_refresh_error", error = e))
                         .show()
                         .ok();
                 }
@@ -203,9 +203,7 @@ impl RefreshDaemon {
                             self.refresh_app(&store, refresh_device, app, &device, Some(direct)),
                         )
                         .await
-                        .unwrap_or_else(|_| {
-                            Err("it took more than 30 minutes through Tailscale".into())
-                        }),
+                        .unwrap_or_else(|_| Err(t!("reason_resign_too_slow").into())),
                     };
                     match result {
                         Ok(()) => {
@@ -236,16 +234,18 @@ impl RefreshDaemon {
                                 .insert(app.path.clone(), (Instant::now() + wait, wait));
                             let minutes = wait.as_secs() / 60;
                             let again = if minutes < 60 {
-                                format!("{minutes} minutes")
+                                t!("time_minutes", count = minutes).to_string()
                             } else {
                                 time_left(chrono::Duration::minutes(minutes as i64))
                             };
                             self.notice(
                                 &app.path,
-                                &format!(
-                                    "Couldn't refresh {} on {}: {e}. Trying again in {again}.",
-                                    app_name(app),
-                                    refresh_device.name
+                                &t!(
+                                    "notice_refresh_failed_again",
+                                    app = app_name(app),
+                                    phone = refresh_device.name,
+                                    error = e.trim_end_matches('.'),
+                                    time = again
                                 ),
                             );
                         }
@@ -274,17 +274,19 @@ impl RefreshDaemon {
         if left > chrono::Duration::days(2) {
             return;
         }
-        let device = &refresh_device.name;
+        let (app_name, phone) = (app_name(app), &refresh_device.name);
         let state = if left <= chrono::Duration::zero() {
-            "has run out and won't open until it's refreshed".to_string()
+            t!("notice_run_out", app = app_name, phone = phone)
         } else {
-            format!("stops opening in {}", time_left(left))
+            t!(
+                "notice_running_out",
+                app = app_name,
+                phone = phone,
+                time = time_left(left)
+            )
         };
-        let reach = crate::remote::reach::reach_advice(refresh_device.is_mac, remote_on, device);
-        self.notice(
-            &app.path,
-            &format!("{} on {device} {state}.{reach}", app_name(app)),
-        );
+        let reach = crate::remote::reach::reach_advice(refresh_device.is_mac, remote_on, phone);
+        self.notice(&app.path, &format!("{state}{reach}"));
     }
 
     /// Keeps the computer awake between passes while an app on a phone is due and not renewed,
@@ -412,18 +414,18 @@ impl RefreshDaemon {
         if !self.retry_at.lock().unwrap().contains_key(&app.path) {
             notify_rust::Notification::new()
                 .summary("Sidelight")
-                .body(&format!(
-                    "Started refreshing {} for {}",
-                    app_name(app),
-                    &refresh_device.name
+                .body(&t!(
+                    "notice_refreshing",
+                    app = app_name(app),
+                    phone = refresh_device.name
                 ))
                 .show()
                 .ok();
         }
 
-        let account = store
-            .get_account(&refresh_device.account)
-            .ok_or_else(|| format!("Account {} not found", refresh_device.account))?;
+        let account = store.get_account(&refresh_device.account).ok_or_else(|| {
+            t!("error_account_gone", account = refresh_device.account).to_string()
+        })?;
 
         let session = DeveloperSession::new(
             account.adsid().clone(),
@@ -439,7 +441,7 @@ impl RefreshDaemon {
             .map_err(|e| format!("Failed to list teams: {}", e))?;
 
         if teams_response.teams.is_empty() {
-            return Err("No teams available for this account".to_string());
+            return Err(t!("error_no_teams").to_string());
         }
 
         let team_id = if account.team_id().is_empty() {
@@ -520,9 +522,7 @@ impl RefreshDaemon {
                 None => profiles.await?,
                 Some(_) => tokio::time::timeout(REMOTE_PROFILE_LIMIT, profiles)
                     .await
-                    .map_err(|_| {
-                        "new profiles took more than 5 minutes through Tailscale".to_string()
-                    })??,
+                    .map_err(|_| t!("reason_profiles_too_slow").to_string())??,
             }
         } else {
             None
@@ -539,11 +539,12 @@ impl RefreshDaemon {
                 let kept = plume_utils::app_version(&app.path)
                     .map_err(|e| format!("Failed to read the kept copy: {}", e))?;
                 if *on_device != kept {
-                    return Err(format!(
-                        "the device has {}, but the copy kept for refreshing is {}. Install it again with Auto Refresh ticked",
-                        shown_version(on_device),
-                        shown_version(&kept)
-                    ));
+                    return Err(t!(
+                        "reason_versions_differ",
+                        installed = shown_version(on_device),
+                        kept = shown_version(&kept)
+                    )
+                    .to_string());
                 }
             }
             let max_send = remote.map(crate::remote::reach::send_limit);
@@ -551,7 +552,9 @@ impl RefreshDaemon {
                 .await
                 .map_err(|e| match &refused {
                     Some(_) if e == FULL_INSTALL => e,
-                    Some(reason) => format!("{reason}; signing it again also failed: {e}"),
+                    Some(reason) => {
+                        t!("reason_signing_again_failed", reason = reason, error = e).to_string()
+                    }
                     None => e,
                 })?;
         }
@@ -563,10 +566,10 @@ impl RefreshDaemon {
 
         notify_rust::Notification::new()
             .summary("Sidelight")
-            .body(&format!(
-                "Successfully refreshed {} for {}",
-                app_name(app),
-                &refresh_device.name
+            .body(&t!(
+                "notice_refreshed",
+                app = app_name(app),
+                phone = refresh_device.name
             ))
             .show()
             .ok();
@@ -890,20 +893,15 @@ pub(crate) fn keeps_awake(
     paired && !waits_for_local && app.scheduled_refresh <= now && runs_out(app) > now
 }
 
-/// "3 days", "20 hours" or "less than an hour", in `lang`.
-pub(crate) fn time_left_in(left: chrono::Duration, lang: &str) -> String {
+/// "3 days", "20 hours" or "less than an hour", in the app's language.
+pub(crate) fn time_left(left: chrono::Duration) -> String {
     match left.num_hours() {
-        h if h >= 48 => t!("time_days", locale = lang, count = (h + 12) / 24),
-        h if h >= 2 => t!("time_hours", locale = lang, count = h),
-        1 => t!("time_an_hour", locale = lang),
-        _ => t!("time_under_an_hour", locale = lang),
+        h if h >= 48 => t!("time_days", count = (h + 12) / 24),
+        h if h >= 2 => t!("time_hours", count = h),
+        1 => t!("time_an_hour"),
+        _ => t!("time_under_an_hour"),
     }
     .to_string()
-}
-
-/// For the notices, still in English.
-pub(crate) fn time_left(left: chrono::Duration) -> String {
-    time_left_in(left, "en")
 }
 
 pub fn spawn_refresh_daemon() -> (thread::JoinHandle<()>, ConnectedDevices) {

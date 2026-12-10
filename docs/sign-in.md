@@ -212,7 +212,6 @@ round count only between 1 and 1,000,000.
 - If Apple refuses the push to the account's devices and lists no phone numbers, the sign-in ends.
 - The `s2k_fo` handling matches other clients (pyicloud, isideload) but has not been confirmed with an account Apple
   puts on that scheme.
-- The new sign-in messages are in English only; they are not yet in `locales/`.
 - The local anisette provider (`adi_proxy.rs`, `store_services_core.rs`) still unwraps Apple's answers. It runs only
   when Apple's Android library has been placed in the data folder by hand.
 
@@ -242,6 +241,11 @@ round count only between 1 and 1,000,000.
   `verify_2fa`, `verify_sms_2fa`, `build_2fa_headers`, tests.
 - `crates/plume_core/src/auth/account/token.rs`: the app token, with the identity's user agent.
 - `crates/plume_core/src/auth/mod.rs`: `TwoFactorRequest`, `TrustedPhoneNumber`.
-- `crates/plume_core/src/lib.rs`: `Error::TwoFactor`, `Error::SignInExpired`, `Error::SignInRefused`, `client()`.
-- `apps/plumeimpactor/src/screen/windows/login_window.rs`: the sign-in window, `RequestTwoFactor`, `LoginFailed`.
+- `crates/plume_core/src/auth/said.rs`: `Said`, every sentence the code step shows, in English for plumesign and the log.
+- `crates/plume_core/src/lib.rs`: `Error::TwoFactor`, `Error::SignInExpired`, `Error::SignInRefused`,
+  `Error::StillRefused`, `client()`.
+- `apps/plumeimpactor/src/screen/plain_error.rs`: `said` and `sign_in_error`, the same sentences in the app's language
+  (the `login_*` lines of `locales/`; a test checks the English matches `said.rs` word for word).
+- `apps/plumeimpactor/src/screen/windows/login_window.rs`: the sign-in window, `RequestTwoFactor`, `LoginFailed`;
+  `BodySized` makes the window taller while a long message needs it, so Cancel and Next always stay in view.
 - `apps/plumesign/src/commands/account.rs`: `plumesign account login`.

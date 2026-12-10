@@ -50,7 +50,7 @@ fn trim(path: &Path) {
 pub fn outcome(e: &Error) -> String {
     match e {
         Error::AuthSrpWithMessage(0, _) => "stopped in Sidelight".into(),
-        Error::AuthSrpWithMessage(code, _) => format!("apple {code}"),
+        Error::AuthSrpWithMessage(code, _) | Error::StillRefused(code, _) => format!("apple {code}"),
         Error::DeveloperApi { result_code, http_code, .. } => {
             format!("apple {result_code} (http {})", http_code.unwrap_or(0))
         }

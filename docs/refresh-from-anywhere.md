@@ -266,7 +266,7 @@ In testing, 1,100 lines of log held no login link, and a set-up from nothing lef
 - On Windows the helper must sit beside Sidelight's program: the installer and the portable zip put it there; a lone portable `.exe` can't start it. Linux shows the switch, but no helper is built for Linux, so Settings shows "Not working".
 - When the helper can't start, Settings says only "Sidelight's Tailscale helper isn't running"; the reason is in the log.
 - idevice reports every pair-verify refusal the same way, so a refusal that would have passed on a second try is treated as a forgotten pairing and costs one plug-in by cable. The same goes for a refusal from another phone of the same model that is the only one on the account while this phone is off Tailscale.
-- The " · away" mark isn't cleared when the phone comes home with nothing due. " · away", the advice lines and the running-out notices are in English only.
+- The " · away" mark isn't cleared when the phone comes home with nothing due.
 - idevice logs "Body length is 24676, but received bytes is 16374" on every tunnel: the service list's reply arrives in more than one piece. All 84 services are read, so it is harmless.
 - `accounts.json` is read and written by Settings, the checker and the pairing threads without a lock, and not atomically.
 - Not tested: a free Apple ID's profile through the tunnel (the tests used a paid developer team), a door that has moved off 49152 (it stayed there across a restart of the iPad), and another VPN on the phone.

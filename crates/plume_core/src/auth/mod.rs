@@ -1,5 +1,8 @@
 pub mod account;
 pub mod anisette_data;
+mod said;
+
+pub use said::Said;
 
 use omnisette::AnisetteConfiguration;
 use reqwest::Client;
@@ -167,7 +170,7 @@ pub struct TwoFactorRequest {
     pub method: TwoFactorMethod,
     pub trusted_phone_numbers: Vec<TrustedPhoneNumber>,
     /// Why the code is asked for again (Apple's own words where it gave them), if it is
-    pub error: Option<String>,
+    pub error: Option<Said>,
 }
 
 /// How the caller chose to respond to a 2FA prompt

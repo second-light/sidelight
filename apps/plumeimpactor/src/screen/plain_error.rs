@@ -1,4 +1,5 @@
 //! Apple's own error words, in plain words where Sidelight knows what they mean.
+use plume_core::auth::Said;
 use rust_i18n::t;
 
 /// What the failed screen shows: its title, the words in the box, and any apps it names (bundle IDs).
@@ -46,6 +47,38 @@ pub fn plain_error(raw: &str) -> PlainError {
         title,
         body: t!("progress_three_apps").to_string(),
         apps,
+    }
+}
+
+/// The sign-in's words at the code step, in the person's language (Apple's own and technical words as they came).
+pub fn said(words: &Said) -> String {
+    match words {
+        Said::Apple(words) | Said::Other(words) => words.clone(),
+        Said::AppleCode(code) => t!("login_apple_error", code = code).to_string(),
+        Said::TypeTheCode => t!("login_type_code").to_string(),
+        Said::NoMoreCodes => t!("login_no_more_codes").to_string(),
+        Said::CodesPaused => t!("login_codes_paused").to_string(),
+        Said::CantTextNumber => t!("login_cant_text").to_string(),
+        Said::TextNotSent(code) => t!("login_text_not_sent", code = code).to_string(),
+        Said::NotSentToDevices(code) => t!("login_not_sent_to_devices", code = code).to_string(),
+        Said::NoAnswer(code) => t!("login_no_answer", code = code).to_string(),
+        Said::NotAccepted(code) => t!("login_not_accepted", code = code).to_string(),
+        Said::KeepsAsking => t!("login_keeps_asking").to_string(),
+        Said::NewAnisette => t!("login_new_anisette").to_string(),
+        Said::AskedAgain => t!("login_asked_again").to_string(),
+        Said::UseSms(why) => t!("login_use_sms", why = said(why)).to_string(),
+    }
+}
+
+/// Why a sign-in failed, in the person's language where the words are Sidelight's own.
+pub fn sign_in_error(e: &plume_core::Error) -> String {
+    use plume_core::Error;
+    match e {
+        Error::TwoFactor(words) => said(words),
+        Error::SignInExpired => t!("login_expired").to_string(),
+        Error::SignInRefused(why) => t!("login_refused", why = why).to_string(),
+        Error::StillRefused(_, apple) => t!("login_still_refused", apple = apple).to_string(),
+        e => e.to_string(),
     }
 }
 
@@ -104,6 +137,38 @@ mod tests {
                     .body
                     .starts_with("This device doesn't trust this computer yet.")
             );
+        }
+    }
+
+    #[test]
+    fn sign_in_words_in_english_match_plumesigns() {
+        use plume_core::Error;
+        let all = [
+            Said::Apple("Apple's own words.".into()),
+            Said::AppleCode("-22981".into()),
+            Said::TypeTheCode,
+            Said::NoMoreCodes,
+            Said::CodesPaused,
+            Said::CantTextNumber,
+            Said::TextNotSent(412),
+            Said::NotSentToDevices(500),
+            Said::NoAnswer(502),
+            Said::NotAccepted(400),
+            Said::KeepsAsking,
+            Said::NewAnisette,
+            Said::AskedAgain,
+            Said::UseSms(Box::new(Said::NotSentToDevices(500))),
+            Said::Other("error sending request".into()),
+        ];
+        for words in all {
+            assert_eq!(said(&words), words.to_string());
+        }
+        for e in [
+            Error::SignInExpired,
+            Error::SignInRefused("HTTP 503".into()),
+            Error::StillRefused(-22410, "Apple's own words.".into()),
+        ] {
+            assert_eq!(sign_in_error(&e), e.to_string());
         }
     }
 
