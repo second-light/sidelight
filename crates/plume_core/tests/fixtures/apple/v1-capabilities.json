@@ -1,0 +1,81 @@
+{
+  "data": [
+    {
+      "type": "capabilities",
+      "id": "APP_GROUPS",
+      "attributes": {
+        "name": "App_Groups",
+        "description": "",
+        "entitlements": [
+          {
+            "key": "COM.APPLE.SECURITY.APPLICATION-GROUPS",
+            "profileKey": "com.apple.security.application-groups",
+            "name": "com.apple.security.application-groups",
+            "valueType": "BOOLEAN"
+          }
+        ],
+        "supportsWildcard": false,
+        "responseId": "00000000-0000-4000-9000-000000000098"
+      }
+    },
+    {
+      "type": "capabilities",
+      "id": "ICLOUD",
+      "attributes": {
+        "name": "Icloud",
+        "description": "",
+        "entitlements": [
+          {
+            "key": "COM.APPLE.DEVELOPER.ICLOUD-SERVICES",
+            "profileKey": "com.apple.developer.icloud-services",
+            "name": "com.apple.developer.icloud-services",
+            "valueType": "BOOLEAN"
+          },
+          {
+            "key": "COM.APPLE.DEVELOPER.ICLOUD-CONTAINER-IDENTIFIERS",
+            "profileKey": "com.apple.developer.icloud-container-identifiers",
+            "name": "com.apple.developer.icloud-container-identifiers",
+            "valueType": "BOOLEAN"
+          }
+        ],
+        "supportsWildcard": false,
+        "responseId": "00000000-0000-4000-9000-000000000098"
+      }
+    },
+    {
+      "type": "capabilities",
+      "id": "PUSH_NOTIFICATIONS",
+      "attributes": {
+        "name": "Push_Notifications",
+        "description": "",
+        "entitlements": [
+          {
+            "key": "APS-ENVIRONMENT",
+            "profileKey": "aps-environment",
+            "name": "aps-environment",
+            "valueType": "BOOLEAN"
+          }
+        ],
+        "supportsWildcard": true,
+        "responseId": "00000000-0000-4000-9000-000000000098"
+      }
+    },
+    {
+      "type": "capabilities",
+      "id": "GAME_CENTER",
+      "attributes": {
+        "name": "Game_Center",
+        "description": "",
+        "entitlements": null,
+        "supportsWildcard": true,
+        "responseId": "00000000-0000-4000-9000-000000000098"
+      }
+    }
+  ],
+  "meta": {
+    "paging": {
+      "total": 4,
+      "limit": 1000
+    }
+  }
+}

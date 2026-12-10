@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>creationTimestamp</key>
+	<string>2026-12-10T09:00:09Z</string>
+	<key>protocolVersion</key>
+	<string>QH65B2</string>
+	<key>requestId</key>
+	<string>00000000-0000-4000-8000-000000000009</string>
+	<key>requestUrl</key>
+	<string>https://developerservices2.apple.com:443//services/QH65B2/ios/deleteAppId.action</string>
+	<key>responseId</key>
+	<string>00000000-0000-4000-9000-000000000009</string>
+	<key>resultCode</key>
+	<integer>0</integer>
+	<key>userLocale</key>
+	<string>en_US</string>
+</dict>
+</plist>

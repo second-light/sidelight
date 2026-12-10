@@ -1,0 +1,41 @@
+DevicesResponse {
+    devices: [
+        Device {
+            device_id: "DEV0000001",
+            name: "Test iPhone",
+            device_number: "00008000-0000000000000001",
+            device_platform: "ios",
+            status: "c",
+            device_class: "iphone",
+            expiration_date: None,
+        },
+        Device {
+            device_id: "DEV0000002",
+            name: "Test iPad",
+            device_number: "00008000-0000000000000002",
+            device_platform: "ios",
+            status: "c",
+            device_class: "ipad",
+            expiration_date: Some(
+                2027-12-10T09:00:00Z,
+            ),
+        },
+    ],
+    meta: QHResponseMeta {
+        creation_timestamp: "2026-12-10T09:00:13Z",
+        user_string: None,
+        result_string: None,
+        result_code: 0,
+        http_code: None,
+        user_locale: "en_US",
+        protocol_version: "QH65B2",
+        request_id: Some(
+            "00000000-0000-4000-8000-000000000013",
+        ),
+        result_url: None,
+        response_id: "00000000-0000-4000-9000-000000000013",
+        page_number: None,
+        page_size: None,
+        total_records: None,
+    },
+}

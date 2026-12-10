@@ -1,0 +1,42 @@
+ProfilesResponse {
+    provisioning_profile: Profile {
+        provisioning_profile_id: "PP00000001",
+        name: "iOS Team Provisioning Profile: io.github.second-light.UpdateTest.ABCDE12345",
+        status: "Active",
+        _type: "iOS Development",
+        distribution_method: "limited",
+        pro_pro_platorm: Some(
+            "ios",
+        ),
+        uuid: "00000000-0000-4000-8000-000000000001",
+        date_expire: 2026-12-17T09:00:00Z,
+        managing_app: Some(
+            "Xcode",
+        ),
+        app_id_id: "APPID00001",
+        encoded_profile: <4331 bytes, sha256 cb6df84f8d201392abbcb4fcbebfeaedc2768968464b75bda412bd64bbacf168>,
+        filename: "iOS_Team_Provisioning_Profile_.mobileprovision",
+        is_template_profile: false,
+        is_team_profile: true,
+        is_free_provisioning_profile: Some(
+            true,
+        ),
+    },
+    meta: QHResponseMeta {
+        creation_timestamp: "2026-12-10T09:00:15Z",
+        user_string: None,
+        result_string: None,
+        result_code: 0,
+        http_code: None,
+        user_locale: "en_US",
+        protocol_version: "QH65B2",
+        request_id: Some(
+            "00000000-0000-4000-8000-000000000015",
+        ),
+        result_url: None,
+        response_id: "00000000-0000-4000-9000-000000000015",
+        page_number: None,
+        page_size: None,
+        total_records: None,
+    },
+}

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>creationTimestamp</key>
+	<string>2026-12-10T09:00:02Z</string>
+	<key>developer</key>
+	<dict>
+		<key>developerId</key>
+		<string>DV00000001</string>
+		<key>developerStatus</key>
+		<string>active</string>
+		<key>dsFirstName</key>
+		<string>Test</string>
+		<key>dsLastName</key>
+		<string>Person</string>
+		<key>email</key>
+		<string>name@example.com</string>
+		<key>firstName</key>
+		<string>Test</string>
+		<key>lastName</key>
+		<string>Person</string>
+		<key>personId</key>
+		<string>1000000001</string>
+	</dict>
+	<key>protocolVersion</key>
+	<string>QH65B2</string>
+	<key>requestId</key>
+	<string>00000000-0000-4000-8000-000000000002</string>
+	<key>requestUrl</key>
+	<string>https://developerservices2.apple.com:443//services/QH65B2/viewDeveloper.action</string>
+	<key>responseId</key>
+	<string>00000000-0000-4000-9000-000000000002</string>
+	<key>resultCode</key>
+	<integer>0</integer>
+	<key>userLocale</key>
+	<string>en_US</string>
+</dict>
+</plist>

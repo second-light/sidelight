@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>certificates</key>
+	<array>
+		<dict>
+			<key>certContent</key>
+			<data>
+			MIIDkDCCAngCCQDHi/48QqZg0DANBgkqhkiG9w0BAQsFADCBiDEa
+			MBgGCgmSJomT8ixkAQEMCkFCQ0RFMTIzNDUxNDAyBgNVBAMMK0Fw
+			cGxlIERldmVsb3BtZW50OiBUZXN0IFBlcnNvbiAoRkdISUo2Nzg5
+			MCkxEzARBgNVBAsMCkFCQ0RFMTIzNDUxEjAQBgNVBAoMCVRlc3Qg
+			VGVhbTELMAkGA1UEBhMCR0IwIBcNMjYxMjEwMDg1MjI2WhgPMjEy
+			NjExMTYwODUyMjZaMIGIMRowGAYKCZImiZPyLGQBAQwKQUJDREUx
+			MjM0NTE0MDIGA1UEAwwrQXBwbGUgRGV2ZWxvcG1lbnQ6IFRlc3Qg
+			UGVyc29uIChGR0hJSjY3ODkwKTETMBEGA1UECwwKQUJDREUxMjM0
+			NTESMBAGA1UECgwJVGVzdCBUZWFtMQswCQYDVQQGEwJHQjCCASIw
+			DQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBALO7crGvBqpzPmAn
+			DcKlMQSMqthyCzKNRJ4psEWauv5QBhG027R2U6QTGzx9FV8uDtSK
+			6uWwiKtiFIy4cxv5EoeG4FtAJp/p3+m403dif6zDGHCKtl/LZmOY
+			ixPGCxzXyN9qqq637KO7TuhxB6JSqWrAtYYpKGrAtoIKtTWk4LJt
+			DTPOfE5liZ+nynGBM8bq+fBLX4zEntsyF1iNZr4CkbELt6wsWX9F
+			3hzlQ58XaER9Ipk2X+uTUUaz9dPTQh+L7YFseYluLxCmtqkn27lK
+			YT3P+haYRq90yHD3GPhx19HS7DURPYKQR/2ZzC4gLsNwvEsw61bz
+			4NmT4kJAb8hTvccCAwEAATANBgkqhkiG9w0BAQsFAAOCAQEABsOR
+			giB52djjtHalj8WC5nVwskYCFrZYup4fkv9ApCzDOyRWnFzQ2iCC
+			xGfhaW6PhmKYNQ5y+nRTxUZKpNcwhUSgYawb/6GnXMK7/PbN9m01
+			APj43E7aMoPLrL6jOQY8S2L2QTn/wauESwR5djT6mBEWnbk436DY
+			hPzNbgjPwYz1u3pG5m4XhtssDq+TgaalYxlvEQ6H6rrCOstKlVdG
+			lAh1g44oh8+KNp6fay5S8bEXNdq1iF52NvDvguDYes0NhbSMemy2
+			qxZVoAqIcCexJsYqv3sw3LXrGGgT3m+xFaQ2RfBses3czy0jhZXE
+			HkMmst6yMYkzY/GHJQRspOQndQ==
+			</data>
+			<key>certType</key>
+			<dict>
+				<key>certificateTypeDisplayId</key>
+				<string>5QPB9NHCEI</string>
+				<key>daysOverlap</key>
+				<integer>364</integer>
+				<key>distributionMethod</key>
+				<string>development</string>
+				<key>maxActive</key>
+				<integer>2</integer>
+				<key>name</key>
+				<string>Apple Development</string>
+				<key>ownerType</key>
+				<string>teamMember</string>
+				<key>permissionType</key>
+				<string>development</string>
+				<key>platform</key>
+				<string>ios</string>
+			</dict>
+			<key>certificateId</key>
+			<string>CERT000001</string>
+			<key>certificatePlatform</key>
+			<string>ios</string>
+			<key>expirationDate</key>
+			<date>2027-12-10T09:00:00Z</date>
+			<key>machineId</key>
+			<string>00000000-0000-4000-A000-000000000001</string>
+			<key>machineName</key>
+			<string>AltStore</string>
+			<key>name</key>
+			<string>Apple Development: Test Person</string>
+			<key>serialNumber</key>
+			<string>1A2B3C4D5E6F7081</string>
+			<key>status</key>
+			<string>Issued</string>
+			<key>statusCode</key>
+			<integer>0</integer>
+		</dict>
+		<dict>
+			<key>certificateId</key>
+			<string>CERT000002</string>
+			<key>certificatePlatform</key>
+			<string>ios</string>
+			<key>expirationDate</key>
+			<date>2027-06-01T00:00:00Z</date>
+			<key>machineName</key>
+			<string>Test Mac</string>
+			<key>name</key>
+			<string>Apple Development: Test Person</string>
+			<key>serialNumber</key>
+			<string>0102030405060708</string>
+			<key>status</key>
+			<string>Issued</string>
+			<key>statusCode</key>
+			<integer>0</integer>
+		</dict>
+	</array>
+	<key>creationTimestamp</key>
+	<string>2026-12-10T09:00:03Z</string>
+	<key>protocolVersion</key>
+	<string>QH65B2</string>
+	<key>requestId</key>
+	<string>00000000-0000-4000-8000-000000000003</string>
+	<key>requestUrl</key>
+	<string>https://developerservices2.apple.com:443//services/QH65B2/ios/listAllDevelopmentCerts.action</string>
+	<key>responseId</key>
+	<string>00000000-0000-4000-9000-000000000003</string>
+	<key>resultCode</key>
+	<integer>0</integer>
+	<key>userLocale</key>
+	<string>en_US</string>
+</dict>
+</plist>

@@ -1,0 +1,11 @@
+(
+    "Developer API error 9401 (HTTP Some(409)): An App ID with Identifier 'com.example.taken' is not available. Please enter a different string. [URL: https://developerservices2.apple.com/services/v1/bundleIds]",
+    DeveloperApi {
+        url: "https://developerservices2.apple.com/services/v1/bundleIds",
+        result_code: 9401,
+        http_code: Some(
+            409,
+        ),
+        message: "An App ID with Identifier 'com.example.taken' is not available. Please enter a different string.",
+    },
+)

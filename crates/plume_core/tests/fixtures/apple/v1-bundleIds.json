@@ -1,0 +1,45 @@
+{
+  "data": [
+    {
+      "type": "bundleIds",
+      "id": "BUNDLE0001",
+      "attributes": {
+        "identifier": "io.github.second-light.UpdateTest.ABCDE12345",
+        "seedId": "ABCDE12345",
+        "hasExclusiveManagedCapabilities": false,
+        "name": "UpdateTest",
+        "bundleType": "bundle",
+        "wildcard": false,
+        "platform": "IOS",
+        "entitlementGroupName": null,
+        "deploymentDataNotice": null,
+        "responseId": "00000000-0000-4000-9000-000000000099"
+      },
+      "relationships": {
+        "bundleIdCapabilities": {
+          "meta": {
+            "paging": {
+              "total": 0,
+              "limit": 2147483647
+            }
+          },
+          "links": {
+            "self": "https://developerservices2.apple.com/services/v1/bundleIds/BUNDLE0001/relationships/bundleIdCapabilities"
+          }
+        }
+      },
+      "links": {
+        "self": "https://developerservices2.apple.com/services/v1/bundleIds/BUNDLE0001"
+      }
+    }
+  ],
+  "links": {
+    "self": "https://developerservices2.apple.com/services/v1/bundleIds?limit=1000"
+  },
+  "meta": {
+    "paging": {
+      "total": 1,
+      "limit": 1000
+    }
+  }
+}

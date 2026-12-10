@@ -1,0 +1,15 @@
+{
+  "errors": [
+    {
+      "id": "00000000-0000-4000-9000-000000000097",
+      "status": "409",
+      "code": "ENTITY_ERROR.ATTRIBUTE.INVALID",
+      "title": "An attribute in the provided entity has invalid value",
+      "detail": "An App ID with Identifier 'com.example.taken' is not available. Please enter a different string.",
+      "resultCode": 9401,
+      "source": {
+        "pointer": "/data/attributes/identifier"
+      }
+    }
+  ]
+}

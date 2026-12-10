@@ -1,0 +1,13 @@
+AppIDResponse {
+    data: AppID {
+        id: "BUNDLE0001",
+        attributes: AppIDAttributes {
+            identifier: "io.github.second-light.UpdateTest.ABCDE12345",
+            seed_id: "ABCDE12345",
+            has_exclusive_managed_capabilities: false,
+            name: "UpdateTest",
+            bundle_type: "bundle",
+            wildcard: false,
+        },
+    },
+}

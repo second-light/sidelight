@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>creationTimestamp</key>
+	<string>2026-12-10T09:00:13Z</string>
+	<key>devices</key>
+	<array>
+		<dict>
+			<key>deviceClass</key>
+			<string>iphone</string>
+			<key>deviceId</key>
+			<string>DEV0000001</string>
+			<key>deviceNumber</key>
+			<string>00008000-0000000000000001</string>
+			<key>devicePlatform</key>
+			<string>ios</string>
+			<key>model</key>
+			<string>Test model</string>
+			<key>name</key>
+			<string>Test iPhone</string>
+			<key>status</key>
+			<string>c</string>
+		</dict>
+		<dict>
+			<key>deviceClass</key>
+			<string>ipad</string>
+			<key>deviceId</key>
+			<string>DEV0000002</string>
+			<key>deviceNumber</key>
+			<string>00008000-0000000000000002</string>
+			<key>devicePlatform</key>
+			<string>ios</string>
+			<key>expirationDate</key>
+			<date>2027-12-10T09:00:00Z</date>
+			<key>model</key>
+			<string>Test model</string>
+			<key>name</key>
+			<string>Test iPad</string>
+			<key>status</key>
+			<string>c</string>
+		</dict>
+	</array>
+	<key>protocolVersion</key>
+	<string>QH65B2</string>
+	<key>requestId</key>
+	<string>00000000-0000-4000-8000-000000000013</string>
+	<key>requestUrl</key>
+	<string>https://developerservices2.apple.com:443//services/QH65B2/ios/listDevices.action</string>
+	<key>responseId</key>
+	<string>00000000-0000-4000-9000-000000000013</string>
+	<key>resultCode</key>
+	<integer>0</integer>
+	<key>userLocale</key>
+	<string>en_US</string>
+</dict>
+</plist>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>applicationGroup</key>
+	<dict>
+		<key>applicationGroup</key>
+		<string>GRP0000002</string>
+		<key>identifier</key>
+		<string>group.com.example.game.ABCDE12345</string>
+		<key>name</key>
+		<string>groupcomexamplegameABCDE</string>
+		<key>prefix</key>
+		<string>ABCDE12345</string>
+		<key>status</key>
+		<string>current</string>
+	</dict>
+	<key>creationTimestamp</key>
+	<string>2026-12-10T09:00:11Z</string>
+	<key>protocolVersion</key>
+	<string>QH65B2</string>
+	<key>requestId</key>
+	<string>00000000-0000-4000-8000-000000000011</string>
+	<key>requestUrl</key>
+	<string>https://developerservices2.apple.com:443//services/QH65B2/ios/addApplicationGroup.action</string>
+	<key>responseId</key>
+	<string>00000000-0000-4000-9000-000000000011</string>
+	<key>resultCode</key>
+	<integer>0</integer>
+	<key>userLocale</key>
+	<string>en_US</string>
+</dict>
+</plist>

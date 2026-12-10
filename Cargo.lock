@@ -5728,6 +5728,7 @@ dependencies = [
  "goblin",
  "hex",
  "hmac 0.13.0",
+ "http",
  "log",
  "omnisette",
  "p12-keystore",

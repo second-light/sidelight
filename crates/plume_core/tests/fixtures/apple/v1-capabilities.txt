@@ -1,0 +1,53 @@
+CapabilitiesResponse {
+    data: [
+        Capability {
+            id: "APP_GROUPS",
+            attributes: CapabilityAttributes {
+                entitlements: Some(
+                    [
+                        CapabilityEntitlement {
+                            profile_key: "com.apple.security.application-groups",
+                        },
+                    ],
+                ),
+                supports_wildcard: false,
+            },
+        },
+        Capability {
+            id: "ICLOUD",
+            attributes: CapabilityAttributes {
+                entitlements: Some(
+                    [
+                        CapabilityEntitlement {
+                            profile_key: "com.apple.developer.icloud-services",
+                        },
+                        CapabilityEntitlement {
+                            profile_key: "com.apple.developer.icloud-container-identifiers",
+                        },
+                    ],
+                ),
+                supports_wildcard: false,
+            },
+        },
+        Capability {
+            id: "PUSH_NOTIFICATIONS",
+            attributes: CapabilityAttributes {
+                entitlements: Some(
+                    [
+                        CapabilityEntitlement {
+                            profile_key: "aps-environment",
+                        },
+                    ],
+                ),
+                supports_wildcard: true,
+            },
+        },
+        Capability {
+            id: "GAME_CENTER",
+            attributes: CapabilityAttributes {
+                entitlements: None,
+                supports_wildcard: true,
+            },
+        },
+    ],
+}

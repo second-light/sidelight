@@ -1,0 +1,11 @@
+(
+    "Developer API error 9401 (HTTP Some(200)): Your maximum App ID limit has been reached. You may create up to 10 App IDs every 7 days. [URL: https://developerservices2.apple.com/services/QH65B2/ios/addAppId.action]",
+    DeveloperApi {
+        url: "https://developerservices2.apple.com/services/QH65B2/ios/addAppId.action",
+        result_code: 9401,
+        http_code: Some(
+            200,
+        ),
+        message: "Your maximum App ID limit has been reached. You may create up to 10 App IDs every 7 days.",
+    },
+)

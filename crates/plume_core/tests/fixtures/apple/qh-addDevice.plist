@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>creationTimestamp</key>
+	<string>2026-12-10T09:00:14Z</string>
+	<key>device</key>
+	<dict>
+		<key>deviceClass</key>
+		<string>iphone</string>
+		<key>deviceId</key>
+		<string>DEV0000003</string>
+		<key>deviceNumber</key>
+		<string>00008000-0000000000000003</string>
+		<key>devicePlatform</key>
+		<string>ios</string>
+		<key>model</key>
+		<string>Test model</string>
+		<key>name</key>
+		<string>Test iPhone 2</string>
+		<key>status</key>
+		<string>c</string>
+	</dict>
+	<key>protocolVersion</key>
+	<string>QH65B2</string>
+	<key>requestId</key>
+	<string>00000000-0000-4000-8000-000000000014</string>
+	<key>requestUrl</key>
+	<string>https://developerservices2.apple.com:443//services/QH65B2/ios/addDevice.action</string>
+	<key>responseId</key>
+	<string>00000000-0000-4000-9000-000000000014</string>
+	<key>resultCode</key>
+	<integer>0</integer>
+	<key>userLocale</key>
+	<string>en_US</string>
+</dict>
+</plist>

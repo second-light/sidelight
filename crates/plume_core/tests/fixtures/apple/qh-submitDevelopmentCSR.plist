@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>certRequest</key>
+	<dict>
+		<key>certRequestId</key>
+		<string>CR00000001</string>
+		<key>certRequestStatusCode</key>
+		<integer>4</integer>
+		<key>certificateId</key>
+		<string>CERT000003</string>
+		<key>certificateStatusCode</key>
+		<integer>0</integer>
+		<key>certificateType</key>
+		<dict>
+			<key>certificateTypeDisplayId</key>
+			<string>5QPB9NHCEI</string>
+			<key>daysOverlap</key>
+			<integer>364</integer>
+			<key>distributionMethod</key>
+			<string>development</string>
+			<key>maxActive</key>
+			<integer>2</integer>
+			<key>name</key>
+			<string>Apple Development</string>
+			<key>ownerType</key>
+			<string>teamMember</string>
+			<key>permissionType</key>
+			<string>development</string>
+			<key>platform</key>
+			<string>ios</string>
+		</dict>
+		<key>certificateTypeDisplayId</key>
+		<string>5QPB9NHCEI</string>
+		<key>csrPlatform</key>
+		<string>ios</string>
+		<key>dateCreated</key>
+		<date>2026-12-10T09:00:00Z</date>
+		<key>dateRequested</key>
+		<date>2026-12-10T09:00:00Z</date>
+		<key>dateRequestedString</key>
+		<string>Dec 10, 2026</string>
+		<key>machineId</key>
+		<string>00000000-0000-4000-A000-000000000003</string>
+		<key>machineName</key>
+		<string>AltStore</string>
+		<key>name</key>
+		<string>Apple Development: Test Person</string>
+		<key>ownerId</key>
+		<string>TM00000001</string>
+		<key>ownerName</key>
+		<string>Test Person</string>
+		<key>ownerType</key>
+		<string>teamMember</string>
+		<key>serialNum</key>
+		<string>2B3C4D5E6F708192</string>
+		<key>serialNumDecimal</key>
+		<string>3115958498281603474</string>
+		<key>statusCode</key>
+		<integer>4</integer>
+		<key>statusString</key>
+		<string>Approved</string>
+		<key>typeString</key>
+		<string>Apple Development</string>
+	</dict>
+	<key>creationTimestamp</key>
+	<string>2026-12-10T09:00:04Z</string>
+	<key>protocolVersion</key>
+	<string>QH65B2</string>
+	<key>requestId</key>
+	<string>00000000-0000-4000-8000-000000000004</string>
+	<key>requestUrl</key>
+	<string>https://developerservices2.apple.com:443//services/QH65B2/ios/submitDevelopmentCSR.action</string>
+	<key>responseId</key>
+	<string>00000000-0000-4000-9000-000000000004</string>
+	<key>resultCode</key>
+	<integer>0</integer>
+	<key>userLocale</key>
+	<string>en_US</string>
+</dict>
+</plist>
