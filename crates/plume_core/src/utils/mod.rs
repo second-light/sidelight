@@ -1,0 +1,9 @@
+//! The files a signing reads and changes: Mach-O programs, the signing identity and provisioning profiles.
+
+mod certificate;
+mod macho;
+mod provision;
+
+pub use certificate::CertificateIdentity;
+pub use macho::{MachO, MachOExt};
+pub use provision::MobileProvision;
