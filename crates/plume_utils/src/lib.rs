@@ -75,12 +75,33 @@ pub enum Error {
     NeedsFullInstall(u64),
 }
 
+/// The names and numbers an app gives in its Info.plist.
 pub trait PlistInfoTrait {
-    fn get_name(&self) -> Option<String>;
-    fn get_executable(&self) -> Option<String>;
-    fn get_bundle_identifier(&self) -> Option<String>;
-    fn get_bundle_name(&self) -> Option<String>;
-    fn get_version(&self) -> Option<String>;
+    /// One string from the top level of the Info.plist.
+    fn info_string(&self, key: &str) -> Option<String>;
+
+    /// The name shown under the icon: the display name, else the bundle name, else the program's name.
+    fn get_name(&self) -> Option<String> {
+        self.info_string("CFBundleDisplayName")
+            .or_else(|| self.info_string("CFBundleName"))
+            .or_else(|| self.get_executable())
+    }
+
+    fn get_executable(&self) -> Option<String> {
+        self.info_string("CFBundleExecutable")
+    }
+
+    fn get_bundle_identifier(&self) -> Option<String> {
+        self.info_string("CFBundleIdentifier")
+    }
+
+    fn get_bundle_name(&self) -> Option<String> {
+        self.info_string("CFBundleName")
+    }
+
+    fn get_version(&self) -> Option<String> {
+        self.info_string("CFBundleShortVersionString")
+    }
 }
 
 pub async fn copy_dir_recursively(src: &Path, dst: &Path) -> Result<(), Error> {

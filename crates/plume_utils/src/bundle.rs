@@ -123,34 +123,12 @@ impl Bundle {
         }
         Ok(())
     }
-
-    fn info_string(&self, key: &str) -> Option<String> {
-        let info = Value::from_file(&self.info_plist_path).ok()?;
-        Some(info.as_dictionary()?.get(key)?.as_string()?.to_owned())
-    }
 }
 
 impl PlistInfoTrait for Bundle {
-    fn get_name(&self) -> Option<String> {
-        self.info_string("CFBundleDisplayName")
-            .or_else(|| self.info_string("CFBundleName"))
-            .or_else(|| self.get_executable())
-    }
-
-    fn get_executable(&self) -> Option<String> {
-        self.info_string("CFBundleExecutable")
-    }
-
-    fn get_bundle_identifier(&self) -> Option<String> {
-        self.info_string("CFBundleIdentifier")
-    }
-
-    fn get_bundle_name(&self) -> Option<String> {
-        self.info_string("CFBundleName")
-    }
-
-    fn get_version(&self) -> Option<String> {
-        self.info_string("CFBundleShortVersionString")
+    fn info_string(&self, key: &str) -> Option<String> {
+        let info = Value::from_file(&self.info_plist_path).ok()?;
+        Some(info.as_dictionary()?.get(key)?.as_string()?.to_owned())
     }
 }
 
