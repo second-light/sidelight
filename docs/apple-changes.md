@@ -45,7 +45,7 @@ agent that goes with it (`Route` and `Identity` in `crates/plume_core/src/routes
 2. `AnisetteData::first_answering` takes the first candidate whose anisette server gives data. A server that doesn't
    answer, or fails to set the computer up, is passed over and noted in the result log.
 3. The password step's first request (SRP init) goes to Apple. If Apple answers with any HTTP error status, or with
-   something that isn't its usual plist (in practice a web page), `email_pass` returns `Error::SignInRefused`, and
+   something that isn't its usual plist (in practice a web page), `password_step` returns `Error::SignInRefused`, and
    `login_with_anisette` starts the step again through the next candidate whose server answers.
 4. When no candidate is left, the user sees: "Apple refused the sign-in at its first step (HTTP 503), through every
    anisette server and Mac identity tried. Try again later, or update Sidelight."

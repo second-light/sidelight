@@ -86,7 +86,7 @@ account. The old Mac gets through this step too and only fails later, at the cod
 The user agent now travels with the anisette data. `AnisetteData::with_route`
 (`crates/plume_core/src/auth/anisette_data.rs`) takes it out of the provider's headers into
 `AnisetteData::user_agent`, and it goes on the password step (`login.rs`), the app token (`token.rs`) and every code
-request (`build_2fa_headers` in `two_factor_auth.rs`). In 2.7.3 those sent hard-coded strings:
+request (`code_headers` in `two_factor_auth.rs`). In 2.7.3 those sent hard-coded strings:
 `akd/1.0 CFNetwork/978.0.7 Darwin/18.7.0` for the first two and `Xcode` for the codes. The old `akd` string remains
 only as the fallback for a provider that gives no user agent.
 
@@ -200,8 +200,8 @@ during setup"), and every request has limits:
 Apple chooses how the password enters the SRP exchange and names it in its first answer (`sp`). With `s2k` the
 password's SHA-256 hash goes into PBKDF2 as bytes; with `s2k_fo` it goes in as hex text. 2.7.3 offered both schemes but
 always used the bytes, so for an account Apple puts on `s2k_fo` the proof was wrong and Apple answered "incorrect
-password" to the right password. `email_pass` now follows `sp`, as pyicloud and isideload do. Sidelight accepts Apple's
-round count only between 1 and 1,000,000.
+password" to the right password. `password_step` now follows `sp`, as pyicloud and isideload do. Sidelight accepts
+Apple's round count only between 1 and 1,000,000.
 
 ## Limits and known issues
 
@@ -236,9 +236,9 @@ round count only between 1 and 1,000,000.
   `first_answering`.
 - `crates/plume_core/src/auth/account/login.rs`: `login`, `login_with_anisette` (the code loop), `STALE_ANISETTE` and
   `fresh_anisette` (the reset by itself), `text_code`,
-  `login_email_pass` and `email_pass` (the password step, `s2k_fo`).
+  `login_email_pass` and `password_step` (the password step, `s2k_fo`).
 - `crates/plume_core/src/auth/account/two_factor_auth.rs`: `SmsSent`, `sms_answer`, `digits`, `expired`,
-  `verify_2fa`, `verify_sms_2fa`, `build_2fa_headers`, tests.
+  `verify_2fa`, `verify_sms_2fa`, `code_headers`, tests.
 - `crates/plume_core/src/auth/account/token.rs`: the app token, with the identity's user agent.
 - `crates/plume_core/src/auth/mod.rs`: `TwoFactorRequest`, `TrustedPhoneNumber`.
 - `crates/plume_core/src/auth/said.rs`: `Said`, every sentence the code step shows, in English for plumesign and the log.
