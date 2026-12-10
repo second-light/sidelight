@@ -34,6 +34,8 @@ The first release of Sidelight, built on Impactor 2.7.3.
   notifications and tray menu, the sign-in's messages, and its own error messages. Technical details after an error
   (from Apple, the device, or the code underneath) stay as they came, so they can be looked up and reported; log lines
   and sidelight-cli stay in English.
+- **Chinese and Japanese messages in even lines.** Their lines break between characters, as those languages are
+  written, while names such as "Apple ID" stay together on one line.
 - **Apple's block on an Apple ID's signing, said plainly.** When iOS refuses an install or a refresh with 0xe8008024
   ("The provisioning profile is banned") or 0xe8008018, Sidelight says in plain words that Apple has stopped that
   Apple ID signing apps, and that signing in with a different Apple ID lets you carry on. Auto Refresh then stops asking Apple for
@@ -121,6 +123,7 @@ The first release of Sidelight, built on Impactor 2.7.3.
 
 ### Dependencies
 - `jktcp` (the tunnel's TCP stack) raised from 0.1.2 to 0.1.8. New Rust crates: `tokio-socks`, `qrcode`, `trash`, `objc2-event-kit`,
-  `windows-registry`, `unicode-width`, and chrono's `unstable-locales` feature.
+  `windows-registry`, `unicode-width`, `unicode-linebreak` (already used inside cosmic-text), and chrono's
+  `unstable-locales` feature.
 - New Go helper `sidelight-tailnet`, built on Tailscale's `tsnet` (BSD-3-Clause). The licences of all its modules are
   in `tools/sidelight-tailnet/THIRD_PARTY_LICENSES.txt`.
