@@ -68,7 +68,7 @@ impl LoginWindow {
         let (id, task) = window::open(window::Settings {
             size: iced::Size::new(400.0, HEIGHT),
             exit_on_close_request: true,
-            ..crate::defaults::default_window_settings()
+            ..crate::defaults::main_window()
         });
 
         (

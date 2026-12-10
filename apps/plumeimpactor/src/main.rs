@@ -1,0 +1,131 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+rust_i18n::i18n!("../../locales", fallback = "en");
+
+mod appearance;
+mod awake;
+mod background;
+mod certificate_reset;
+mod defaults;
+mod install;
+mod macos_app;
+mod motion;
+mod refresh;
+mod relaunch;
+#[cfg(target_os = "macos")]
+mod reminders;
+mod remote;
+mod screen;
+mod startup;
+mod subscriptions;
+mod takeover;
+mod tray;
+
+pub const APP_NAME: &str = "Sidelight";
+
+fn main() -> iced::Result {
+    plume_utils::log_mask::init_logging("error");
+    rustls::crypto::ring::default_provider()
+        .install_default()
+        .ok();
+    match current_locale::current_locale() {
+        Ok(locale) => {
+            log::info!("Language: {locale}");
+            rust_i18n::set_locale(&locale);
+        }
+        Err(e) => log::info!("Language not found, English it is: {e}"),
+    }
+
+    // Notifications as Sidelight, found by its bundle ID. (2.7.3 also looked the app up by name first, through
+    // AppleScript, and threw the answer away; macOS asks "Where is ...?" and start-up waits when the name isn't known.)
+    #[cfg(target_os = "macos")]
+    notify_rust::set_application(defaults::APP_ID).ok();
+
+    // Before anything makes the data folder: bring over Impactor's, the first time.
+    if let Err(e) = takeover::take_over_from_impactor() {
+        log::error!("{e}");
+        notify_rust::Notification::new()
+            .summary(APP_NAME)
+            .body(&e)
+            .show()
+            .ok();
+        return Ok(());
+    }
+
+    // Held until Sidelight quits. A second start wakes the first and goes.
+    let _only_copy = match single_instance::SingleInstance::new(&relaunch::lock_name()) {
+        Ok(lock) if lock.is_single() => Some(lock),
+        Ok(_) => {
+            if let Err(e) = relaunch::wake_running_copy() {
+                log::warn!("Couldn't wake the Sidelight already running: {e}");
+            }
+            log::info!("Sidelight is already running, so this copy quits.");
+            return Ok(());
+        }
+        Err(e) => {
+            log::warn!("No single-instance lock: {e}");
+            None
+        }
+    };
+
+    // The tray's menus on Linux need GTK.
+    #[cfg(target_os = "linux")]
+    gtk::init().expect("GTK init failed");
+
+    startup::keep_auto_start_current();
+    // Work folders left by a run that was quit or crashed, now and every hour.
+    std::thread::spawn(|| {
+        loop {
+            plume_utils::remove_left_stages();
+            std::thread::sleep(std::time::Duration::from_secs(60 * 60));
+        }
+    });
+
+    // Refresh from anywhere: the Tailscale helper runs while the switch is on.
+    let store = plume_store::AccountStore::load_sync(&Some(
+        defaults::get_data_path().join("accounts.json"),
+    ));
+    for device in store.iter().flat_map(|s| s.refreshes().values()) {
+        plume_utils::log_mask::hide(&device.name);
+    }
+    if store.is_ok_and(|s| s.remote_refresh()) {
+        std::thread::spawn(|| remote::apply_switch(remote::Switched::AtLaunch));
+    }
+
+    let (_refresher, connected) = refresh::spawn_refresh_daemon();
+    screen::set_refresh_daemon_devices(connected);
+
+    #[cfg(target_os = "linux")]
+    choose_renderer();
+
+    iced::daemon(
+        screen::Sidelight::new,
+        screen::Sidelight::update,
+        screen::Sidelight::view,
+    )
+    .subscription(screen::Sidelight::subscription)
+    .title(APP_NAME)
+    .theme(|app: &screen::Sidelight, _| app.look().theme())
+    .settings(defaults::app_settings())
+    .run()
+}
+
+/// Linux graphics without half-precision shaders (or none found) draw with iced's software renderer instead.
+#[cfg(target_os = "linux")]
+fn choose_renderer() {
+    let options = wgpu::RequestAdapterOptions {
+        power_preference: wgpu::PowerPreference::LowPower,
+        compatible_surface: None,
+        force_fallback_adapter: false,
+    };
+    let adapter =
+        iced::futures::executor::block_on(wgpu::Instance::default().request_adapter(&options));
+    let reason = match adapter {
+        Ok(found) if found.features().contains(wgpu::Features::SHADER_F16) => return,
+        Ok(_) => "No FP16 support".to_string(),
+        Err(e) => format!("No adapter found: {e}"),
+    };
+    log::warn!("{reason}, falling back to tiny-skia");
+    // Set before iced starts any thread that reads the environment.
+    unsafe { std::env::set_var("ICED_BACKEND", "tiny-skia") };
+}

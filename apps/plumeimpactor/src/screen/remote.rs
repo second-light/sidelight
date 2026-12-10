@@ -436,19 +436,7 @@ where
     F: std::future::Future<Output = T> + 'static,
     T: Send + 'static,
 {
-    let (tx, rx) = futures::channel::oneshot::channel();
-    std::thread::spawn(move || {
-        match tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-        {
-            Ok(rt) => {
-                let _ = tx.send(rt.block_on(work()));
-            }
-            Err(e) => log::error!("Refresh from anywhere: {e}"),
-        }
-    });
-    Task::future(async move { rx.await.ok() }).and_then(move |out| Task::done(done(out)))
+    crate::background::task(crate::background::Threads::One, work, done)
 }
 
 /// The helper's state for the log, never the sign-in link itself.

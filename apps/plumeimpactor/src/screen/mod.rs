@@ -28,7 +28,7 @@ use plume_store::AccountStore;
 use plume_utils::{Device, SignerOptions, on_cable};
 
 use crate::subscriptions;
-use crate::tray::ImpactorTray;
+use crate::tray::Tray;
 use crate::{appearance, defaults};
 use windows::login_window;
 
@@ -203,7 +203,7 @@ pub struct Sidelight {
     wifi: std::collections::BTreeMap<String, wifi::Wifi>,
     /// Since when Apple's device service hasn't answered; `None` while it answers (the listener says when that changes).
     service_silent_since: Option<std::time::Instant>,
-    tray: Option<ImpactorTray>,
+    tray: Option<Tray>,
     main_window: Option<window::Id>,
     account_store: Option<AccountStore>,
     login_windows: std::collections::HashMap<window::Id, login_window::LoginWindow>,
@@ -231,18 +231,17 @@ enum ImpactorScreen {
 
 impl Sidelight {
     pub fn new() -> (Self, Task<Message>) {
-        let mut tray = ImpactorTray::new();
         let store = Self::init_account_store_sync();
-        tray.update_refresh_apps(&store);
+        let tray = Tray::new(&store);
         let selected_locale = store.locale().map(str::to_string);
         if let Some(code) = &selected_locale {
             rust_i18n::set_locale(code);
         }
-        let start_in_tray = crate::startup::start_in_tray_from_args();
+        let start_in_tray = crate::startup::starts_in_tray();
         let (main_window, open_task) = if start_in_tray {
             (None, Task::none())
         } else {
-            let (id, open_task) = window::open(defaults::default_window_settings());
+            let (id, open_task) = window::open(defaults::main_window());
             (
                 Some(id),
                 open_task
@@ -257,8 +256,8 @@ impl Sidelight {
             Some(id) if previewing => Task::batch([open_task, Self::preview_task(id)]),
             _ => open_task,
         };
-        crate::macos_app::set_main_window_visible(true);
-        crate::macos_app::reset_activation_state();
+        crate::macos_app::show_in_dock(true);
+        crate::macos_app::note_front();
 
         (
             Self {
@@ -635,7 +634,7 @@ impl Sidelight {
             Message::TrayIconClicked => Task::done(Message::ShowWindow),
             Message::TrayMenuClicked(id) => {
                 if let Some(tray) = &self.tray {
-                    if let Some(action) = tray.get_action(&id) {
+                    if let Some(action) = tray.action(&id) {
                         match action {
                             crate::tray::TrayAction::Show => Task::done(Message::ShowWindow),
                             crate::tray::TrayAction::Quit => Task::done(Message::Quit),
@@ -666,7 +665,7 @@ impl Sidelight {
             }
             #[cfg(target_os = "macos")]
             Message::MacOsActivationTick => {
-                if self.main_window.is_none() && crate::macos_app::activation_reopen_requested() {
+                if self.main_window.is_none() && crate::macos_app::came_to_front() {
                     Task::done(Message::RelaunchRequested)
                 } else {
                     Task::none()
@@ -696,11 +695,11 @@ impl Sidelight {
                 Task::none()
             }
             Message::ShowWindow => {
-                crate::macos_app::set_main_window_visible(true);
+                crate::macos_app::show_in_dock(true);
                 if let Some(id) = self.main_window {
                     window::gain_focus(id)
                 } else {
-                    let (id, open_task) = window::open(defaults::default_window_settings());
+                    let (id, open_task) = window::open(defaults::main_window());
                     self.main_window = Some(id);
                     open_task
                         .then(window::scale_factor)
@@ -711,7 +710,7 @@ impl Sidelight {
                 if let Some(id) = self.main_window {
                     self.cancel_pending_certificate_resets();
                     self.main_window = None;
-                    crate::macos_app::set_main_window_visible(false);
+                    crate::macos_app::show_in_dock(false);
                     self.let_go_of_package();
                     window::close(id)
                 } else {
@@ -822,7 +821,7 @@ impl Sidelight {
                                         .unwrap();
 
                                     let _ = rt.block_on(async move {
-                                        crate::subscriptions::export_certificate(account).await
+                                        crate::install::export_certificate(account).await
                                     });
                                 });
                             }
@@ -857,7 +856,7 @@ impl Sidelight {
                                 return marked;
                             };
                             remote::on_thread(
-                                move || async move { crate::subscriptions::fetch_teams(&account).await },
+                                move || async move { crate::install::fetch_teams(&account).await },
                                 // A failure isn't kept, so the teams are asked for again next time.
                                 move |teams| {
                                     Message::SettingsScreen(match teams {
@@ -1216,12 +1215,10 @@ impl Sidelight {
                 if let Some(store) = &self.account_store {
                     match &mut self.tray {
                         Some(existing_tray) => {
-                            existing_tray.update_refresh_apps(&store);
+                            existing_tray.update(&store);
                         }
                         None => {
-                            let mut new_tray = ImpactorTray::new();
-                            new_tray.update_refresh_apps(&store);
-                            self.tray = Some(new_tray);
+                            self.tray = Some(Tray::new(&store));
                         }
                     }
                 }
@@ -1285,30 +1282,31 @@ impl Sidelight {
         let device_subscription = if preview::board().is_some() {
             Subscription::none()
         } else {
-            subscriptions::device_listener()
+            subscriptions::devices()
         };
 
-        let tray_subscription = subscriptions::tray_subscription();
+        let tray_subscription = subscriptions::tray();
 
         let hover_subscription = if let ImpactorScreen::Main(_) = self.current_screen {
-            subscriptions::file_hover_subscription()
+            subscriptions::dropped_files()
         } else {
             Subscription::none()
         };
 
-        let progress_subscription =
-            if let ImpactorScreen::Progress(ref progress) = self.current_screen {
-                subscriptions::installation_progress_listener(progress.progress_rx.clone()).map(
-                    |(status, progress_val)| {
-                        Message::ProgressScreen(progress::Message::InstallationProgress(
-                            status,
-                            progress_val,
-                        ))
-                    },
-                )
-            } else {
-                Subscription::none()
-            };
+        let progress_subscription = if let ImpactorScreen::Progress(progress::ProgressScreen {
+            progress_rx: Some(steps),
+            ..
+        }) = &self.current_screen
+        {
+            subscriptions::install_progress(steps.clone()).map(|(status, progress_val)| {
+                Message::ProgressScreen(progress::Message::InstallationProgress(
+                    status,
+                    progress_val,
+                ))
+            })
+        } else {
+            Subscription::none()
+        };
 
         let tab_subscription = event::listen_with(|event, status, _window| match (event, status) {
             (
@@ -1348,9 +1346,9 @@ impl Sidelight {
             _ => Subscription::none(),
         };
 
-        let tray_menu_refresh_subscription = subscriptions::tray_menu_refresh_subscription();
-        let certificate_reset_subscription = subscriptions::certificate_reset_subscription();
-        let relaunch_subscription = subscriptions::relaunch_subscription();
+        let tray_menu_refresh_subscription = subscriptions::tray_times();
+        let certificate_reset_subscription = subscriptions::questions();
+        let relaunch_subscription = subscriptions::later_starts();
 
         let close_subscription = iced::event::listen_with(|event, _status, id| match event {
             iced::Event::Window(window::Event::CloseRequested) => Some(Message::HideWindow),
@@ -1579,28 +1577,22 @@ impl Sidelight {
                 self.installer_screen = Some(installer);
             }
 
-            std::thread::spawn(move || {
-                let rt = tokio::runtime::Runtime::new().unwrap();
-                let tx_error = tx.clone();
-                rt.block_on(async move {
-                    match subscriptions::run_installation(
-                        &package,
-                        device.as_ref(),
-                        &options,
-                        account.as_ref(),
-                        store.as_mut(),
-                        &tx,
-                    )
-                    .await
-                    {
-                        Ok(_) => {
-                            let _ = tx.send((t!("progress_complete").to_string(), 100));
-                        }
-                        Err(e) => {
-                            let _ = tx_error.send((format!("Error: {}", e), -1));
-                        }
-                    }
-                });
+            // The install's result arrives as its last step, so the answer itself isn't kept.
+            let _ = crate::background::run(crate::background::Threads::Many, move || async move {
+                let last = match crate::install::run_installation(
+                    &package,
+                    device.as_ref(),
+                    &options,
+                    account.as_ref(),
+                    store.as_mut(),
+                    &tx,
+                )
+                .await
+                {
+                    Ok(()) => (t!("progress_complete").to_string(), 100),
+                    Err(e) => (format!("Error: {e}"), -1),
+                };
+                let _ = tx.send(last);
             });
 
             Task::none()
