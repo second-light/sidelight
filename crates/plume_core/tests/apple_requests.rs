@@ -477,7 +477,9 @@ fn check(name: &str, text: &str) {
     }
     let want = std::fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
     if let Some((i, (w, g))) = want.lines().zip(text.lines()).enumerate().find(|(_, (w, g))| w != g) {
-        panic!("{name} went differently, line {}:\n  recorded {w}\n  now      {g}", i + 1);
+        // What happened next too (requests, answers and notes; not headers), since an error shows only in a later note
+        let next: Vec<&str> = text.lines().skip(i + 1).filter(|l| !l.starts_with("  ")).take(30).collect();
+        panic!("{name} went differently, line {}:\n  recorded {w}\n  now      {g}\nthen:\n{}", i + 1, next.join("\n"));
     }
     assert_eq!(want.lines().count(), text.lines().count(), "{name}: a different number of lines");
 }
