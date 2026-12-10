@@ -23,6 +23,8 @@ pub(crate) fn set_auto_start_enabled(enabled: bool) -> Result<(), String> {
     }
     let done = launcher().and_then(|entry| {
         let done = if enabled {
+            #[cfg(target_os = "macos")]
+            agents_folder(&home()?)?;
             entry.enable()
         } else {
             entry.disable()
@@ -71,6 +73,21 @@ fn switch_on_once(
         enable()?;
     }
     std::fs::write(mark, b"").map_err(|e| e.to_string())
+}
+
+/// The launch agent's folder, made when missing: a new account's home has none, and the library
+/// writes the file without making it.
+#[cfg(target_os = "macos")]
+fn agents_folder(home: &Path) -> Result<(), String> {
+    let folder = home.join("Library/LaunchAgents");
+    std::fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))
+}
+
+#[cfg(target_os = "macos")]
+fn home() -> Result<PathBuf, String> {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .ok_or_else(|| "HOME is not set".into())
 }
 
 /// The program the start-at-login entry runs, if there is one.
@@ -229,6 +246,37 @@ mod tests {
             Some(PathBuf::from(r"C:\old place\Sidelight.exe"))
         );
         assert_eq!(unquoted(r"C:\Sidelight.exe", false), None);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn agents_folder_is_made_when_missing() {
+        let home = std::env::temp_dir().join(format!("sidelight-agents-{}", std::process::id()));
+        std::fs::remove_dir_all(&home).ok();
+        std::fs::create_dir_all(&home).unwrap();
+        agents_folder(&home).unwrap();
+        assert!(home.join("Library/LaunchAgents").is_dir());
+        agents_folder(&home).unwrap(); // already there
+        std::fs::remove_dir_all(&home).ok();
+    }
+
+    /// The whole switch in a home with no `Library` folder. Sets `HOME`, so run it alone:
+    /// `cargo test -p sidelight startup_in_a_new_home -- --ignored --test-threads=1`.
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore]
+    fn startup_in_a_new_home() {
+        let home = std::env::temp_dir().join(format!("sidelight-home-{}", std::process::id()));
+        std::fs::remove_dir_all(&home).ok();
+        std::fs::create_dir_all(&home).unwrap();
+        unsafe { std::env::set_var("HOME", &home) };
+        let agent = home.join(format!("Library/LaunchAgents/{}.plist", crate::APP_NAME));
+        set_auto_start_enabled(true).unwrap();
+        assert!(agent.is_file() && auto_start_enabled());
+        assert_eq!(entry_target(), Some(this_program().unwrap()));
+        set_auto_start_enabled(false).unwrap();
+        assert!(!agent.exists() && !auto_start_enabled());
+        std::fs::remove_dir_all(&home).ok();
     }
 
     #[test]
