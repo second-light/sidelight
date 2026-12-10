@@ -17,7 +17,7 @@ setting on, if it isn't already, and Settings' This device shows a Wi-Fi row:
 | Ready without the cable | The setting is on, or the phone is on Wi-Fi now. On the same Wi-Fi, it shows in the device menu marked Wi-Fi. |
 | Checking… | Just trusted; the setting is being read. |
 | Not set up yet | On the cable, not trusting the computer yet. It sets itself up once it does. |
-| Couldn't switch it on | The phone didn't answer (why is in the log). Unplug it and plug it in again to try again. |
+| Couldn't switch it on | The phone didn't answer in three tries, 20 seconds each, 15 seconds apart (why is in the log). Unplug it and plug it in again to try again. |
 
 The phone keeps the setting, so every computer it trusts finds it over Wi-Fi from then on. Away from home,
 [refresh from anywhere](refresh-from-anywhere.md) is the way, not this.
@@ -34,7 +34,9 @@ like):
 
 It is remembered between launches (`newer_pairing_files` in the settings file), and the file sent by itself after an
 app is installed follows it too. With it on, that file is sent on a thread of its own, so an install never waits for
-a Trust tap; no answer within 3 minutes ends it, with a line in the log.
+a Trust tap. It waits for any pairing refresh from anywhere is making for the same phone, so the phone is asked to
+Trust once. If the newer file can't be made (iOS before 17.4, Don't Trust, or no answer within 3 minutes), the app
+gets the computer's own pairing record instead, as before; both outcomes go in the log.
 
 ## How it works
 
@@ -57,6 +59,12 @@ In a build made with `SIDELIGHT_TEST_SWITCHES` set at compile time, `SIDELIGHT_P
 - Apple's device service lists a phone over Wi-Fi only while both are on the same network.
 - On Windows a phone with the setting on has at times been missing from the list over Wi-Fi while another was listed;
   the cause isn't known yet.
+- On Linux, usbmuxd lists phones over Wi-Fi only with a Wi-Fi helper such as netmuxd; the row can say "Ready without
+  the cable" while the device menu never shows the phone over Wi-Fi.
+- The setting is switched on each time the phone trusts the computer on the cable, so turning it off in Finder or
+  iTunes lasts only until the phone is next plugged in here.
+- Each answer is kept for the plug-in it came from: one from a cable that has since been pulled, or plugged in again,
+  is left out.
 
 ## How it was tested
 - Unit tests: only a true answer is on, no value is off and a locked phone is an error (`only_true_is_on`,

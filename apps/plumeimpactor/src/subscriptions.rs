@@ -526,6 +526,10 @@ pub(crate) async fn run_installation(
             .map_err(|e| e.to_string())?;
 
         if let (Some(dev), Some(account), Some(store)) = (&device, &account, store.as_mut()) {
+            // As saved now, so a switch turned in Settings during the install stays as it was set.
+            if let Ok(saved) = plume_store::AccountStore::load_sync(&store.path()) {
+                **store = saved;
+            }
             if let Ok(scheduled_refresh) = crate::refresh::refresh_time(&dest_path) {
                 let refresh_app = plume_store::RefreshApp {
                     name: package_file.get_name(),

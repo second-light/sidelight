@@ -132,6 +132,10 @@ the reason. If Apple answers the same way after the reset, the sign-in ends with
 was already done. Signing in is the only time it happens: Auto Refresh and refresh from anywhere never reset anything.
 Settings' Reset Anisette Data still resets every route.
 
+The identity belongs to the computer, not to one Apple ID: other Apple IDs saved in Sidelight use the same one, so
+after a reset they may be asked to sign in again (Auto Refresh says so for an app on that account), as after the
+button.
+
 ### Text messages
 
 `send_sms_2fa_to_devices` asks Apple to text a code, and `sms_answer` (`two_factor_auth.rs`) reads the answer:

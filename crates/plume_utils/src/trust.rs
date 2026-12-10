@@ -4,9 +4,9 @@
 
 use std::time::Duration;
 
-use idevice::{IdeviceError, IdeviceService};
 use idevice::lockdown::LockdownClient;
 use idevice::usbmuxd::{UsbmuxdAddr, UsbmuxdDevice};
+use idevice::{IdeviceError, IdeviceService};
 
 use crate::device::INSTALLATION_LABEL;
 use crate::{Device, Error, on_cable};
@@ -36,8 +36,10 @@ pub enum Seen {
 pub const RAISES: bool = cfg!(windows);
 /// How often the watch looks again.
 const EVERY: Duration = Duration::from_secs(2);
-/// Failed looks in a row before the watch stops (a phone that doesn't answer).
+/// Failed looks in a row before the watch slows down.
 const FAILS: u32 = 30;
+/// Then how often it looks.
+const SLOW: Duration = Duration::from_secs(30);
 
 impl Device {
     fn cable(&self) -> Result<&UsbmuxdDevice, Error> {
@@ -127,11 +129,21 @@ pub async fn watch(device: &Device, mut report: impl FnMut(Seen)) {
                 log::debug!("Trust of {}: {e}", device.name);
                 fails += 1;
                 if fails >= FAILS {
-                    return;
+                    log::warn!(
+                        "Trust of {}: no answer, looking every 30 seconds",
+                        device.name
+                    );
+                    break;
                 }
             }
         }
         tokio::time::sleep(EVERY).await;
+    }
+    while device.listed().await {
+        if let Ok(Trust::Trusted) = device.trust().await {
+            return tell(Seen::Trusted);
+        }
+        tokio::time::sleep(SLOW).await;
     }
 }
 

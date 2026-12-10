@@ -148,7 +148,8 @@ pub fn newer_pairing_files() -> bool {
 }
 
 /// The pairing file sent to `app` after it's installed: this computer's own record, or, with the switch on, the newer
-/// kind (this file) on a thread of its own, as the phone may ask to Trust first and the install shouldn't wait.
+/// kind (this file) on a thread of its own, as the phone may ask to Trust first and the install shouldn't wait. If the
+/// newer kind can't be made (iOS before 17.4, no Trust), the app gets this computer's record as before.
 pub async fn send_pairing_file(device: &Device, app: String, path: String) {
     if !newer_pairing_files() {
         let _ = device.install_pairing_record(&app, &path).await;
@@ -162,16 +163,55 @@ pub async fn send_pairing_file(device: &Device, app: String, path: String) {
         else {
             return;
         };
-        let send = device.install_remote_pairing_record(&app, &path, get_data_path());
-        match rt.block_on(tokio::time::timeout(TRUST_WAIT, send)) {
-            Ok(Ok(())) => log::info!("Pairing file: the newer kind sent to {app}"),
-            Ok(Err(e)) => log::warn!("Pairing file: the newer kind for {app} failed: {e}"),
-            Err(_) => log::warn!(
-                "Pairing file: no Trust from {} within 3 minutes",
-                device.name
-            ),
-        }
+        rt.block_on(async {
+            let newer = tokio::time::timeout(TRUST_WAIT, async {
+                // After any pairing already running for this phone, so it's asked to Trust once.
+                let _held = loop {
+                    if let Some(held) = hold(&device.udid) {
+                        break held;
+                    }
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                };
+                device
+                    .install_remote_pairing_record(&app, &path, get_data_path())
+                    .await
+            });
+            match newer.await {
+                Ok(Ok(())) => {
+                    make_private(&pairing_path(&device.udid));
+                    log::info!("Pairing file: the newer kind sent to {app}");
+                    // Refresh from anywhere's own pairing, if it gave way to this one.
+                    pair_in_background(device);
+                    return;
+                }
+                Ok(Err(e)) => log::warn!("Pairing file: the newer kind for {app} failed: {e}"),
+                Err(_) => log::warn!("Pairing file: no Trust from {} in 3 minutes", device.name),
+            }
+            if let Err(e) = device.install_pairing_record(&app, &path).await {
+                log::warn!("Pairing file: this computer's record for {app} failed too: {e}");
+            }
+        });
     });
+}
+
+/// One pairing at a time for each phone, held until dropped; `None` while another runs.
+struct Held(String);
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        hub()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .pairing
+            .remove(&self.0);
+    }
+}
+
+fn hold(udid: &str) -> Option<Held> {
+    let mut hub = hub().lock().unwrap_or_else(|e| e.into_inner());
+    hub.pairing
+        .insert(udid.to_string())
+        .then(|| Held(udid.to_string()))
 }
 
 /// The phone's remote pairing file, made by Utilities or by `pair_phone`.
@@ -187,25 +227,9 @@ pub async fn pair_phone(device: &Device) {
         return;
     }
     let udid = device.udid.clone();
-    if !hub()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .pairing
-        .insert(udid.clone())
-    {
+    let Some(_held) = hold(&udid) else {
         return;
-    }
-    struct Done(String);
-    impl Drop for Done {
-        fn drop(&mut self) {
-            hub()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .pairing
-                .remove(&self.0);
-        }
-    }
-    let _done = Done(udid.clone());
+    };
 
     if !pairing_path(&udid).exists() {
         let text = t!("remote_trust_notice", phone = device.name).to_string();

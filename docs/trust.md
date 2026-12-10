@@ -58,8 +58,8 @@ Pairing works only over a cable: over Wi-Fi a phone refuses to be asked ("this r
 over Wi-Fi only once it already trusts the computer. The watch runs for phones on the cable only, and `Device::pair`
 refuses any other.
 
-A watch that can't reach the phone (30 failed looks in a row, about a minute) stops without a word; the next time the
-phone is plugged in it starts again. When the device service restarts, each phone it lists again gets a new watch.
+A watch that can't reach the phone (30 failed looks in a row, about a minute) slows down: it looks every 30 seconds,
+without raising the Trust box, until the phone trusts the computer or is unplugged; the log says when it slows. When the device service restarts, each phone it lists again gets a new watch.
 
 ### Previewing the line
 In a build made with `SIDELIGHT_TEST_SWITCHES` set at compile time, `SIDELIGHT_PREVIEW_TRUST` = `waiting` or `refused`

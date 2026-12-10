@@ -58,8 +58,8 @@ The first release of Sidelight, built on Impactor 2.7.3.
 - **Ready without the cable.** Once a phone on the cable trusts the computer, Sidelight switches on the phone's own
   setting for being found over Wi-Fi (Finder's "Show this iPhone when on Wi-Fi"), and Settings' This device says
   whether the phone can be used without the cable. Use Remote Pairing is now **Give apps the newer pairing file**: it
-  is remembered between launches, and the pairing file sent after an install follows it too.
-  ([without-the-cable.md](docs/without-the-cable.md))
+  is remembered between launches, and the pairing file sent after an install follows it too, with the older kind
+  sent instead where the newer one can't be made. ([without-the-cable.md](docs/without-the-cable.md))
 
 ### Fixed
 - **Sign-in loop.** The verification code never arrived, or the code box kept coming back, and accounts that only get

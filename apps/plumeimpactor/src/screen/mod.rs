@@ -117,8 +117,8 @@ pub enum Message {
     DeviceServiceWaited,
     /// How a phone on the cable (by its number) stands with trusting this computer.
     Trust(u32, plume_utils::trust::Seen),
-    /// How a phone's "find me over Wi-Fi" setting stands (by its UDID).
-    Wifi(String, wifi::Wifi),
+    /// How a phone's "find me over Wi-Fi" setting stands, by the number it had on the cable when checked.
+    Wifi(u32, wifi::Wifi),
     // Navigation
     NavigateToScreen(ImpactorScreenType),
     NextScreen,
@@ -463,9 +463,10 @@ impl Sidelight {
                 };
                 Task::batch([check, apps])
             }
-            Message::Wifi(udid, state) => {
-                if self.devices.iter().any(|d| d.udid == udid) {
-                    self.wifi.insert(udid, state);
+            // An answer from a plug-in that has gone (unplugged, or plugged in again since) is left out.
+            Message::Wifi(id, state) => {
+                if let Some(device) = self.devices.iter().find(|d| d.device_id == id) {
+                    self.wifi.insert(device.udid.clone(), state);
                 }
                 Task::none()
             }

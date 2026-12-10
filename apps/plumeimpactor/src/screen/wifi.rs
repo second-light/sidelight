@@ -1,6 +1,8 @@
 //! Settings' Wi-Fi row in This device: whether the phone can be used without the cable. Once a phone on the cable
 //! trusts this computer, its "find me over Wi-Fi" setting is switched on (`plume_utils::wifi`).
 
+use std::time::Duration;
+
 use iced::widget::row;
 use iced::{Alignment::Center, Element};
 use plume_utils::Device;
@@ -19,24 +21,33 @@ pub enum Wifi {
     Failed,
 }
 
-/// Switches the phone's setting on, telling the app how it went.
+const TRIES: u32 = 3;
+const LIMIT: Duration = Duration::from_secs(20);
+const PAUSE: Duration = Duration::from_secs(15);
+
+/// Switches the phone's setting on, telling the app how it went. A locked or busy phone may answer later: three tries,
+/// each given 20 seconds.
 pub fn check(device: Device) -> iced::Task<Message> {
-    let udid = device.udid.clone();
+    let id = device.device_id;
     super::remote::on_thread(
         move || async move {
-            match device.show_on_wifi().await {
-                Ok(switched) => {
-                    let how = if switched { " (switched on)" } else { "" };
-                    log::info!("Wi-Fi of {}: on{how}", device.name);
-                    Wifi::Ready
+            for attempt in 1..=TRIES {
+                match tokio::time::timeout(LIMIT, device.show_on_wifi()).await {
+                    Ok(Ok(switched)) => {
+                        let how = if switched { " (switched on)" } else { "" };
+                        log::info!("Wi-Fi of {}: on{how}", device.name);
+                        return Wifi::Ready;
+                    }
+                    Ok(Err(e)) => log::warn!("Wi-Fi of {} (try {attempt}): {e}", device.name),
+                    Err(_) => log::warn!("Wi-Fi of {} (try {attempt}): no answer", device.name),
                 }
-                Err(e) => {
-                    log::warn!("Wi-Fi of {}: {e}", device.name);
-                    Wifi::Failed
+                if attempt < TRIES {
+                    tokio::time::sleep(PAUSE).await;
                 }
             }
+            Wifi::Failed
         },
-        move |state| Message::Wifi(udid.clone(), state),
+        move |state| Message::Wifi(id, state),
     )
 }
 
