@@ -1,0 +1,29 @@
+{
+  "selected_account": "name@example.com",
+  "accounts": {
+    "name@example.com": {
+      "email": "name@example.com",
+      "first_name": "Test",
+      "adsid": "000000-00-00000000-0000-4000-8000-000000000001",
+      "xcode_gs_token": "made-up-xcode-token",
+      "team_id": "ABCDE12345"
+    }
+  },
+  "refreshes": {
+    "00008000-0000000000000001": {
+      "udid": "00008000-0000000000000001",
+      "name": "Test iPhone",
+      "account": "name@example.com",
+      "apps": [
+        {
+          "path": "/home/test/.config/PlumeImpactor/refresh_store/Game.app",
+          "name": "Game",
+          "bundle_id": "com.example.game",
+          "scheduled_refresh": "2026-12-15T09:00:00Z"
+        }
+      ],
+      "is_mac": false
+    }
+  },
+  "locale": null
+}

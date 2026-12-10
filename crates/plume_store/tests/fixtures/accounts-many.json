@@ -1,0 +1,98 @@
+{
+  "selected_account": "name@example.com",
+  "accounts": {
+    "name@example.com": {
+      "email": "name@example.com",
+      "first_name": "Test",
+      "adsid": "000000-00-00000000-0000-4000-8000-000000000001",
+      "xcode_gs_token": "made-up-xcode-token",
+      "team_id": "ABCDE12345"
+    },
+    "name.two@example.com": {
+      "email": "name.two@example.com",
+      "first_name": "Test",
+      "adsid": "000000-00-00000000-0000-4000-8000-000000000001",
+      "xcode_gs_token": "made-up-xcode-token",
+      "team_id": "KLMNO24680"
+    }
+  },
+  "refreshes": {
+    "00008000-0000000000000001": {
+      "udid": "00008000-0000000000000001",
+      "name": "Test iPhone",
+      "account": "name@example.com",
+      "apps": [
+        {
+          "path": "/home/test/.config/Sidelight/refresh_store/Game.app",
+          "name": "Game",
+          "bundle_id": "com.example.game",
+          "scheduled_refresh": "2026-12-15T09:00:00Z",
+          "resign_owed": false
+        },
+        {
+          "path": "/home/test/.config/Sidelight/refresh_store/Reader.app",
+          "name": "Reader",
+          "bundle_id": "com.example.reader",
+          "scheduled_refresh": "2026-12-16T09:00:00Z",
+          "resign_owed": true
+        }
+      ],
+      "is_mac": false,
+      "remote": {
+        "address": "100.64.0.9",
+        "name": "test-iphone",
+        "port": 49170,
+        "last_reached": "2026-12-10T06:00:00Z",
+        "typed_name": "Test-iPhone"
+      }
+    },
+    "00008000-0000000000000002": {
+      "udid": "00008000-0000000000000002",
+      "name": "Test iPad",
+      "account": "name.two@example.com",
+      "apps": [
+        {
+          "path": "/home/test/.config/Sidelight/refresh_store/Tool.app",
+          "name": "Tool",
+          "bundle_id": "com.example.tool",
+          "scheduled_refresh": "2026-12-20T09:00:00Z",
+          "resign_owed": false
+        }
+      ],
+      "is_mac": false,
+      "remote": {
+        "address": null,
+        "name": null,
+        "port": null,
+        "last_reached": null,
+        "typed_name": null
+      }
+    },
+    "00008000-0000000000000003": {
+      "udid": "00008000-0000000000000003",
+      "name": "My Mac",
+      "account": "name@example.com",
+      "apps": [
+        {
+          "path": "/home/test/.config/Sidelight/refresh_store/Tool.app",
+          "name": "Tool",
+          "bundle_id": "com.example.tool",
+          "scheduled_refresh": "2026-12-20T09:00:00Z",
+          "resign_owed": false
+        }
+      ],
+      "is_mac": true,
+      "remote": {
+        "address": null,
+        "name": null,
+        "port": null,
+        "last_reached": null,
+        "typed_name": null
+      }
+    }
+  },
+  "locale": "de",
+  "remote_refresh": true,
+  "remind_on_phone": false,
+  "newer_pairing_files": true
+}
