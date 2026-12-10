@@ -147,8 +147,10 @@ fn serve(config: Arc<rustls::ServerConfig>, tcp: TcpStream) {
     while let Some(request) = read_request(&mut stream) {
         let close = request.headers.iter().any(|(n, v)| n.eq_ignore_ascii_case("connection") && v == "close");
         let (status, kind, body) = answer(&request);
-        let head =
-            format!("HTTP/1.1 {status} Answer\r\nContent-Type: {kind}\r\nContent-Length: {}\r\n\r\n", body.len());
+        // A server that closes says so, as Apple's does: else the client may reuse the connection while it closes
+        let ending = if close { "Connection: close\r\n" } else { "" };
+        let length = format!("Content-Length: {}\r\n", body.len());
+        let head = format!("HTTP/1.1 {status} Answer\r\nContent-Type: {kind}\r\n{length}{ending}\r\n");
         let out = stream.get_mut();
         let sent = out.write_all(head.as_bytes()).and_then(|_| out.write_all(&body)).and_then(|_| out.flush());
         if sent.is_err() || close {
