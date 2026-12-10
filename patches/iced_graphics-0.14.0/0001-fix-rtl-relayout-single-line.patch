@@ -1,0 +1,26 @@
+From 39d4b226 Mon Sep 17 00:00:00 2001
+Subject: [PATCH] Fix RTL relayout being skipped for single-line text
+
+iced's own fix (iced-rs/iced 39d4b226, 26 March 2026), not yet in a 0.14
+release. Without it a one-line right-to-left label with an alignment set
+stays laid out across all the width it was offered, so it is drawn to
+the right of its place: in Arabic, a button's word lands on the next
+button. Drop this copy once an iced_graphics release carries the fix.
+
+---
+ src/text.rs | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/text.rs b/src/text.rs
+index 35ff24f..9a48a9a 100644
+--- a/src/text.rs
++++ b/src/text.rs
+@@ -237,7 +237,7 @@ pub fn align(
+ 
+             needs_relayout = true;
+         } else if let Some(line) = buffer.lines.first_mut() {
+-            needs_relayout = line.set_align(None);
++            needs_relayout |= line.set_align(None);
+         }
+     }
+ 

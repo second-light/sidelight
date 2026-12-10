@@ -77,3 +77,5 @@ serde_json = { version = "1" }
 
 [patch.crates-io]
 apple-codesign = { path = "3rdparty/apple-codesign-0.29.0" }
+cosmic-text = { path = "3rdparty/cosmic-text-0.15.0" }
+iced_graphics = { path = "3rdparty/iced_graphics-0.14.0" }

@@ -129,4 +129,55 @@ mod tests {
         assert!(wider.chars().count() > cut.chars().count(), "{wider}");
         assert_eq!(fit("", 10.0, size, font), "");
     }
+
+    /// Right-to-left words are drawn inside their own measured width, however much room they are offered, and wrapped
+    /// lines of Arabic with English names in them stay inside the room they are given (3rdparty: iced_graphics and
+    /// cosmic-text; without them Arabic button words were drawn on the next button and sentences ran off the window).
+    #[test]
+    fn right_to_left_text_stays_in_its_place() {
+        use iced::advanced::graphics::text::Paragraph;
+        use iced::advanced::text::{self, Paragraph as _};
+        let reset = "يحتاج Sidelight إلى إعادة تعيين شهادتك. ستتوقف التطبيقات المثبّتة عبر SideStore أو AltStore عن العمل.";
+        for (content, room) in [
+            ("إلغاء", 600.0),
+            ("استيراد Sidelight", 600.0),
+            ("التحقق المُرسَل إلى جهازك:", 600.0),
+            (reset, 339.0),
+            (reset, 200.0),
+        ] {
+            for align_x in [
+                text::Alignment::Default,
+                text::Alignment::Left,
+                text::Alignment::Center,
+                text::Alignment::Right,
+            ] {
+                let paragraph = Paragraph::with_text(text::Text {
+                    content,
+                    bounds: iced::Size::new(room, f32::INFINITY),
+                    size: 13.0.into(),
+                    line_height: text::LineHeight::Relative(1.45),
+                    font: INTER,
+                    align_x,
+                    align_y: iced::alignment::Vertical::Top,
+                    shaping: text::Shaping::Advanced,
+                    wrapping: text::Wrapping::Word,
+                });
+                let width = paragraph.min_bounds().width;
+                assert!(
+                    width <= room,
+                    "{content} ({align_x:?}): {width} wide in {room}"
+                );
+                for run in paragraph.buffer().layout_runs() {
+                    for glyph in run.glyphs {
+                        assert!(
+                            glyph.x >= -0.5 && glyph.x + glyph.w <= width + 0.5,
+                            "{content} ({align_x:?}): a letter at {} to {} outside 0 to {width}",
+                            glyph.x,
+                            glyph.x + glyph.w
+                        );
+                    }
+                }
+            }
+        }
+    }
 }

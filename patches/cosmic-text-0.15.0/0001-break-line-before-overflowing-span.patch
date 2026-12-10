@@ -1,0 +1,44 @@
+Subject: [PATCH] Break the line when a span's first word does not fit
+
+A line of mixed direction (Arabic with English names in it) is made of
+several spans, one per direction. Word wrapping broke a line only when
+the word that did not fit had earlier words in its own span, so a span
+whose first word overflowed a line already holding other spans stayed
+on that line: Arabic sentences naming SideStore or AltStore ran past
+the window's edge. Fixed upstream inside the Ellipsize rewrite (0.18,
+pop-os/cosmic-text#467); this is the narrow form of it for 0.15, and
+gives the same lines as 0.19. Drop this copy once iced uses 0.18 or later.
+
+The copy in 3rdparty leaves out the files the build never reads (fonts,
+screenshots, sample, scripts, .github, .gitattributes).
+
+---
+ src/shape.rs | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/src/shape.rs b/src/shape.rs
+index ff654b1..f689cd4 100644
+--- a/src/shape.rs
++++ b/src/shape.rs
+@@ -1354,6 +1354,10 @@ impl ShapeLine {
+                                 visual_lines.push(current_visual_line);
+                                 current_visual_line = cached_visual_lines.pop().unwrap_or_default();
+                                 number_of_blanks = 0;
++                            } else if !word.blank && !current_visual_line.ranges.is_empty() {
++                                // The line already holds earlier spans: this word starts the next one.
++                                visual_lines.push(current_visual_line);
++                                current_visual_line = cached_visual_lines.pop().unwrap_or_default();
+                             }
+ 
+                             if word.blank {
+@@ -1475,6 +1479,10 @@ impl ShapeLine {
+                                 visual_lines.push(current_visual_line);
+                                 current_visual_line = cached_visual_lines.pop().unwrap_or_default();
+                                 number_of_blanks = 0;
++                            } else if !word.blank && !current_visual_line.ranges.is_empty() {
++                                // The line already holds earlier spans: this word starts the next one.
++                                visual_lines.push(current_visual_line);
++                                current_visual_line = cached_visual_lines.pop().unwrap_or_default();
+                             }
+ 
+                             if word.blank {
