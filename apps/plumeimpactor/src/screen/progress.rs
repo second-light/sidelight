@@ -14,7 +14,8 @@ use super::package::{icon_picture, icon_shadow};
 use super::parts::{main_button, words};
 use super::plain_error::{PlainError, percent_text, plain_error};
 use crate::appearance::{
-    self, INTER, INTER_MEDIUM, INTER_SEMIBOLD, Look, Symbol, balance, style, symbol_stroke, text_width,
+    self, INTER, INTER_MEDIUM, INTER_SEMIBOLD, Look, Symbol, balance, style, symbol_stroke,
+    text_width,
 };
 
 type ProgressReceiver = Arc<Mutex<mpsc::Receiver<(String, i32)>>>;
@@ -104,7 +105,10 @@ impl ProgressScreen {
 
     /// The device as the device menu names it ("This Mac", or iPhone or iPad when it gave no name).
     fn device_name(&self) -> String {
-        self.device.as_ref().map(super::top_bar::name).unwrap_or_default()
+        self.device
+            .as_ref()
+            .map(super::top_bar::name)
+            .unwrap_or_default()
     }
 
     /// The failed state; when the words name apps, asks the device what it calls them.
@@ -165,7 +169,10 @@ impl ProgressScreen {
             INTER,
         );
         column![
-            gap_below(icon_shadow(icon_picture(look, self.icon.clone(), ICON, 1.0), ICON, 0.25), 10.0),
+            gap_below(
+                icon_shadow(icon_picture(look, self.icon.clone(), ICON, 1.0), ICON, 0.25),
+                10.0
+            ),
             words(
                 t!("progress_installing", app = self.app),
                 appearance::TEXT_TITLE,
@@ -175,7 +182,8 @@ impl ProgressScreen {
             words(t!("progress_on", device = device), 12.5, look.dim),
             container(bar).padding(padding::top(14).bottom(4)),
             words(step, 12.5, look.dim),
-            container(centred(note, appearance::TEXT_HELP, 1.4, look.dim, INTER)).padding(padding::top(10)),
+            container(centred(note, appearance::TEXT_HELP, 1.4, look.dim, INTER))
+                .padding(padding::top(10)),
         ]
     }
 
@@ -223,7 +231,9 @@ impl ProgressScreen {
     /// Back, which waits while the app is installing.
     fn back(&self, look: Look) -> Element<'_, Message> {
         let back = (!self.is_installing).then_some(Message::Back);
-        main_button(look, Symbol::Back, t!("back").into(), false, back).width(Fill).into()
+        main_button(look, Symbol::Back, t!("back").into(), false, back)
+            .width(Fill)
+            .into()
     }
 }
 

@@ -109,10 +109,15 @@ impl UtilitiesScreen {
                     )
                 } else {
                     self.loading = true;
-                    Task::done(Message::AppsLoaded(String::new(), Err("No device connected".to_string())))
+                    Task::done(Message::AppsLoaded(
+                        String::new(),
+                        Err("No device connected".to_string()),
+                    ))
                 }
             }
-            Message::AppsLoaded(udid, _) | Message::PairResult(udid, _) | Message::InstallPairingResult(udid, ..)
+            Message::AppsLoaded(udid, _)
+            | Message::PairResult(udid, _)
+            | Message::InstallPairingResult(udid, ..)
                 if !self.is_chosen(&udid) =>
             {
                 Task::none()
@@ -275,7 +280,11 @@ mod tests {
 
     #[test]
     fn this_mac_shows_no_error() {
-        assert!(UtilitiesScreen::new(Some(device("mac", true))).status_message.is_none());
+        assert!(
+            UtilitiesScreen::new(Some(device("mac", true)))
+                .status_message
+                .is_none()
+        );
     }
 
     #[test]
@@ -286,7 +295,11 @@ mod tests {
         let app = SignerAppReal::from_bundle_identifier(Some("com.example.one"));
         let _ = screen.update(Message::AppsLoaded("iphone".into(), Ok(vec![app.clone()])));
         let _ = screen.update(Message::PairResult("iphone".into(), Ok(())));
-        let _ = screen.update(Message::InstallPairingResult("iphone".into(), "com.example.one".into(), Ok(())));
+        let _ = screen.update(Message::InstallPairingResult(
+            "iphone".into(),
+            "com.example.one".into(),
+            Ok(()),
+        ));
         assert!(screen.installed_apps.is_empty() && screen.loading && screen.trust_loading);
         assert!(screen.status_message.is_none() && screen.app_status(&app).is_none());
         let _ = screen.update(Message::AppsLoaded("ipad".into(), Ok(vec![app])));
@@ -298,7 +311,10 @@ mod tests {
     fn no_device_ends_the_loading() {
         let mut screen = UtilitiesScreen::new(None);
         screen.loading = true;
-        let _ = screen.update(Message::AppsLoaded(String::new(), Err("No device connected".into())));
+        let _ = screen.update(Message::AppsLoaded(
+            String::new(),
+            Err("No device connected".into()),
+        ));
         assert!(!screen.loading);
     }
 }

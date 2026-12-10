@@ -8,6 +8,7 @@ use crate::refresh::spawn_refresh_daemon;
 use single_instance::SingleInstance;
 
 mod appearance;
+mod awake;
 mod certificate_reset;
 mod defaults;
 mod macos_app;
@@ -16,7 +17,6 @@ mod refresh;
 mod relaunch;
 #[cfg(target_os = "macos")]
 mod reminders;
-mod awake;
 mod remote;
 mod screen;
 mod startup;
@@ -46,7 +46,11 @@ fn main() -> iced::Result {
     // Before anything makes the data folder: bring over Impactor's, the first time.
     if let Err(e) = takeover::take_over_from_impactor() {
         log::error!("{e}");
-        notify_rust::Notification::new().summary(APP_NAME).body(&e).show().ok();
+        notify_rust::Notification::new()
+            .summary(APP_NAME)
+            .body(&e)
+            .show()
+            .ok();
         return Ok(());
     }
 
@@ -77,13 +81,17 @@ fn main() -> iced::Result {
     // For notifications on macOS.
     crate::startup::keep_auto_start_current();
     // Work folders left by a run that was quit or crashed, now and every hour.
-    std::thread::spawn(|| loop {
-        plume_utils::remove_left_stages();
-        std::thread::sleep(std::time::Duration::from_secs(60 * 60));
+    std::thread::spawn(|| {
+        loop {
+            plume_utils::remove_left_stages();
+            std::thread::sleep(std::time::Duration::from_secs(60 * 60));
+        }
     });
 
     // Refresh from anywhere: the Tailscale helper runs while the switch is on.
-    let store = plume_store::AccountStore::load_sync(&Some(defaults::get_data_path().join("accounts.json")));
+    let store = plume_store::AccountStore::load_sync(&Some(
+        defaults::get_data_path().join("accounts.json"),
+    ));
     for device in store.iter().flat_map(|s| s.refreshes().values()) {
         plume_utils::log_mask::hide(&device.name);
     }

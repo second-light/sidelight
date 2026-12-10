@@ -10,7 +10,10 @@ use plume_store::AccountStore;
 use plume_utils::Device;
 use rust_i18n::t;
 
-use super::parts::{group, headed, in_group, line, menu, menu_item, menu_row, page_list, select, setting, small, words};
+use super::parts::{
+    group, headed, in_group, line, menu, menu_item, menu_row, page_list, select, setting, small,
+    words,
+};
 use super::remote::RemoteSection;
 use super::utilties::{self, UtilitiesScreen};
 use crate::appearance::{
@@ -113,9 +116,9 @@ impl SettingsScreen {
         match &self.device.device {
             // A preview's device is made up: its apps come from preview.rs.
             _ if super::preview::board().is_some() => Task::none(),
-            Some(device) if !device.is_mac => Task::done(Message::Device(
-                utilties::Message::RefreshApps,
-            )),
+            Some(device) if !device.is_mac => {
+                Task::done(Message::Device(utilties::Message::RefreshApps))
+            }
             _ => Task::none(),
         }
     }
@@ -200,7 +203,9 @@ impl SettingsScreen {
                 if let Some(url) = self.remote.login_link()
                     && open::that(&url).is_err()
                 {
-                    log::warn!("Refresh from anywhere: couldn't open the browser for the Tailscale sign-in");
+                    log::warn!(
+                        "Refresh from anywhere: couldn't open the browser for the Tailscale sign-in"
+                    );
                 }
                 Task::none()
             }
@@ -213,7 +218,11 @@ impl SettingsScreen {
                 if let Err(e) = result {
                     log::warn!("Refresh from anywhere: sign-out: {e}");
                     let text = t!("remote_sign_out_failed", error = e).to_string();
-                    notify_rust::Notification::new().summary("Sidelight").body(&text).show().ok();
+                    notify_rust::Notification::new()
+                        .summary("Sidelight")
+                        .body(&text)
+                        .show()
+                        .ok();
                 }
                 Task::done(Message::PollRemote)
             }
@@ -229,7 +238,9 @@ impl SettingsScreen {
 
     /// Asks for the chosen Apple ID's teams, if they haven't been read yet.
     pub fn fetch_teams(&self, store: Option<&AccountStore>) -> Task<Message> {
-        store.and_then(|s| self.wants_teams(s)).map_or(Task::none(), |email| Task::done(Message::FetchTeams(email)))
+        store
+            .and_then(|s| self.wants_teams(s))
+            .map_or(Task::none(), |email| Task::done(Message::FetchTeams(email)))
     }
 
     pub fn view<'a>(
@@ -252,15 +263,33 @@ impl SettingsScreen {
         if self.device.device.as_ref().is_some_and(|d| !d.is_mac) {
             page = page.push(self.pairing_files(look));
         }
-        let reset = small(look, t!("settings_reset").into(), Some(Symbol::Refresh), Some(Message::ResetAnisetteData));
-        let version = words(t!("settings_version", version = env!("CARGO_PKG_VERSION")), appearance::TEXT_HELP, look.dim);
+        let reset = small(
+            look,
+            t!("settings_reset").into(),
+            Some(Symbol::Refresh),
+            Some(Message::ResetAnisetteData),
+        );
+        let version = words(
+            t!("settings_version", version = env!("CARGO_PKG_VERSION")),
+            appearance::TEXT_HELP,
+            look.dim,
+        );
         page = page
             .push(group(
                 look,
                 t!("settings_troubleshooting"),
-                setting(look, t!("settings_reset_adi"), Some(t!("settings_reset_adi_help").into()), reset),
+                setting(
+                    look,
+                    t!("settings_reset_adi"),
+                    Some(t!("settings_reset_adi_help").into()),
+                    reset,
+                ),
             ))
-            .push(container(version).center_x(Fill).padding(padding::top(2).bottom(4)));
+            .push(
+                container(version)
+                    .center_x(Fill)
+                    .padding(padding::top(2).bottom(4)),
+            );
         page_list(look, SCROLL, page, 1.0, 1.0)
     }
 
@@ -279,9 +308,12 @@ impl SettingsScreen {
             }
             let on = chosen == Some(email);
             let pick = button(
-                row![radio(look, on), words(email.as_str(), appearance::TEXT, look.text)]
-                    .spacing(10)
-                    .align_y(Center),
+                row![
+                    radio(look, on),
+                    words(email.as_str(), appearance::TEXT, look.text)
+                ]
+                .spacing(10)
+                .align_y(Center),
             )
             .width(Fill)
             .padding(0)
@@ -303,27 +335,63 @@ impl SettingsScreen {
             ));
             body = body.push(container(row).padding([0, 12]).center_y(42));
         }
-        let add = small(look, t!("settings_add_account").into(), Some(Symbol::Plus), Some(Message::ShowLogin));
-        body = body.push(line(look)).push(container(add).padding(in_group(9.0, 12.0)));
+        let add = small(
+            look,
+            t!("settings_add_account").into(),
+            Some(Symbol::Plus),
+            Some(Message::ShowLogin),
+        );
+        body = body
+            .push(line(look))
+            .push(container(add).padding(in_group(9.0, 12.0)));
         group(look, t!("apple_id"), body)
     }
 
-    fn team_picker(&self, look: Look, email: &str, team_id: &str, teams: &[Team]) -> Element<'static, Message> {
+    fn team_picker(
+        &self,
+        look: Look,
+        email: &str,
+        team_id: &str,
+        teams: &[Team],
+    ) -> Element<'static, Message> {
         let open = self.menu == Some(Menu::Team);
-        let current = teams.iter().find(|t| t.id == team_id).map_or(team_id.to_string(), |t| t.name.clone());
+        let current = teams
+            .iter()
+            .find(|t| t.id == team_id)
+            .map_or(team_id.to_string(), |t| t.name.clone());
         let rows = || {
             teams.iter().map(|team| {
                 let choose = Message::SelectTeam(email.to_string(), team.id.clone());
-                menu_row(look, team.name.clone(), Some(team.id.clone()), team.id == team_id, choose)
+                menu_row(
+                    look,
+                    team.name.clone(),
+                    Some(team.id.clone()),
+                    team.id == team_id,
+                    choose,
+                )
             })
         };
         let toggle = Message::Menu((!open).then_some(Menu::Team));
-        select(look, open, current, Shrink, toggle, Message::Menu(None), || menu(look, 250.0, rows()))
+        select(
+            look,
+            open,
+            current,
+            Shrink,
+            toggle,
+            Message::Menu(None),
+            || menu(look, 250.0, rows()),
+        )
     }
 
-    fn general<'a>(&'a self, look: Look, locale: &'a Option<String>, any_auto_refresh: bool) -> Element<'a, Message> {
+    fn general<'a>(
+        &'a self,
+        look: Look,
+        locale: &'a Option<String>,
+        any_auto_refresh: bool,
+    ) -> Element<'a, Message> {
         // Auto Refresh switched it on, and renews only while Sidelight runs.
-        let note = (self.auto_start && any_auto_refresh).then(|| t!("settings_startup_note").to_string());
+        let note =
+            (self.auto_start && any_auto_refresh).then(|| t!("settings_startup_note").to_string());
         let startup = switch(look, self.auto_start, Message::ToggleAutoStart);
         group(
             look,
@@ -331,7 +399,12 @@ impl SettingsScreen {
             column![
                 setting(look, t!("settings_launch_on_startup"), note, startup),
                 line(look),
-                setting(look, t!("settings_language"), None, self.language(look, locale)),
+                setting(
+                    look,
+                    t!("settings_language"),
+                    None,
+                    self.language(look, locale)
+                ),
             ],
         )
     }
@@ -342,12 +415,17 @@ impl SettingsScreen {
             Some(code) => t!("_language_name", locale = code).to_string(),
         };
         let list = || {
-            let mut codes: Vec<String> = rust_i18n::available_locales!().into_iter().map(|s| s.to_string()).collect();
+            let mut codes: Vec<String> = rust_i18n::available_locales!()
+                .into_iter()
+                .map(|s| s.to_string())
+                .collect();
             codes.sort();
-            let rows = std::iter::once(None).chain(codes.into_iter().map(Some)).map(|code| {
-                let chosen = &code == locale;
-                menu_row(look, name(&code), None, chosen, Message::SelectLocale(code))
-            });
+            let rows = std::iter::once(None)
+                .chain(codes.into_iter().map(Some))
+                .map(|code| {
+                    let chosen = &code == locale;
+                    menu_row(look, name(&code), None, chosen, Message::SelectLocale(code))
+                });
             let list = scrollable(column(rows).spacing(2))
                 .direction(scrollable::Direction::Vertical(style::scrollbar()))
                 .style(move |_, status| style::scroll(look, status, 1.0, 1.0))
@@ -356,7 +434,15 @@ impl SettingsScreen {
         };
         let open = self.menu == Some(Menu::Language);
         let toggle = Message::Menu((!open).then_some(Menu::Language));
-        let field = select(look, open, name(locale), Fill, toggle, Message::Menu(None), list);
+        let field = select(
+            look,
+            open,
+            name(locale),
+            Fill,
+            toggle,
+            Message::Menu(None),
+            list,
+        );
         container(field).width(LANGUAGE_W).into()
     }
 
@@ -368,10 +454,15 @@ impl SettingsScreen {
             return group(look, t!("settings_this_device"), none);
         };
         let name = words(device.name.clone(), appearance::TEXT, look.text);
-        let udid = button(text(device.udid.clone()).size(11.5).font(HACK).color(look.text))
-            .padding(0)
-            .style(move |_, status| style::bare(look, status))
-            .on_press(Message::CopyUdid);
+        let udid = button(
+            text(device.udid.clone())
+                .size(11.5)
+                .font(HACK)
+                .color(look.text),
+        )
+        .padding(0)
+        .style(move |_, status| style::bare(look, status))
+        .on_press(Message::CopyUdid);
         let mut body = column![
             setting(look, t!("settings_device_name"), None, name),
             line(look),
@@ -379,15 +470,29 @@ impl SettingsScreen {
         ];
         if !device.is_mac {
             let busy = utilities.trust_loading;
-            let label = if busy { t!("utilities_pairing") } else { t!("utilities_trust_device") };
+            let label = if busy {
+                t!("utilities_pairing")
+            } else {
+                t!("utilities_trust_device")
+            };
             let trust = Message::Device(utilties::Message::Trust);
-            let trust = small(look, label.into(), Some(Symbol::Shield), (!busy).then_some(trust));
-            body = body
-                .push(line(look))
-                .push(setting(look, t!("settings_trust"), Some(t!("settings_trust_help").into()), trust));
+            let trust = small(
+                look,
+                label.into(),
+                Some(Symbol::Shield),
+                (!busy).then_some(trust),
+            );
+            body = body.push(line(look)).push(setting(
+                look,
+                t!("settings_trust"),
+                Some(t!("settings_trust_help").into()),
+                trust,
+            ));
         }
         if let Some(status) = &utilities.status_message {
-            body = body.push(line(look)).push(note_row(status.text.clone(), status.color(look)));
+            body = body
+                .push(line(look))
+                .push(note_row(status.text.clone(), status.color(look)));
         }
         group(look, t!("settings_this_device"), body)
     }
@@ -396,14 +501,28 @@ impl SettingsScreen {
     fn pairing_files(&self, look: Look) -> Element<'_, Message> {
         let utilities = &self.device;
         let busy = utilities.loading;
-        let label = if busy { t!("utilities_loading") } else { t!("utilities_refresh_installed_apps") };
+        let label = if busy {
+            t!("utilities_loading")
+        } else {
+            t!("utilities_refresh_installed_apps")
+        };
         let again = Message::Device(utilties::Message::RefreshApps);
-        let refresh = small(look, label.into(), Some(Symbol::Refresh), (!busy).then_some(again));
+        let refresh = small(
+            look,
+            label.into(),
+            Some(Symbol::Refresh),
+            (!busy).then_some(again),
+        );
         let remote = switch(look, utilities.rppairing_enabled, |on| {
             Message::Device(utilties::Message::ToggleRPPairing(on))
         });
         let help = Some(t!("settings_remote_pairing_help").into());
-        let mut body = column![setting(look, t!("utilities_use_remote_pairing"), help, remote)];
+        let mut body = column![setting(
+            look,
+            t!("utilities_use_remote_pairing"),
+            help,
+            remote
+        )];
         for (i, app) in utilities.installed_apps.iter().enumerate() {
             if i > 0 {
                 body = body.push(line(look));
@@ -415,35 +534,65 @@ impl SettingsScreen {
             ]
             .spacing(2);
             if let Some(status) = utilities.app_status(app) {
-                names = names.push(words(status.text.clone(), appearance::TEXT_HELP, status.color(look)));
+                names = names.push(words(
+                    status.text.clone(),
+                    appearance::TEXT_HELP,
+                    status.color(look),
+                ));
             }
             let install = Message::Device(utilties::Message::InstallPairingFile(app.clone()));
-            let install = small(look, t!("utilities_install_pairing").into(), None, Some(install));
+            let install = small(
+                look,
+                t!("utilities_install_pairing").into(),
+                None,
+                Some(install),
+            );
             let row = row![names.width(Fill), install].spacing(12).align_y(Center);
             body = body.push(container(row).padding([9, 12]));
         }
-        headed(look, t!("settings_pairing_files"), Some(refresh), false, body)
+        headed(
+            look,
+            t!("settings_pairing_files"),
+            Some(refresh),
+            false,
+            body,
+        )
     }
 }
 
 /// A line of words in a group: what a step answered, or that there is nothing to show.
 fn note_row(words_: String, color: Color) -> Element<'static, Message> {
-    container(words(words_, appearance::TEXT_HELP, color)).padding([11, 12]).width(Fill).into()
+    container(words(words_, appearance::TEXT_HELP, color))
+        .padding([11, 12])
+        .width(Fill)
+        .into()
 }
 
 /// An Apple ID's menu: Export P12…, then Remove Account in red.
 fn account_menu(look: Look, index: usize) -> Element<'static, Message> {
     let item = |mark: Symbol, label: String, ink: Color, message: Message| {
-        let inside = row![symbol(mark, 14.0, ink), words(label, appearance::TEXT, ink)].spacing(8).align_y(Center);
+        let inside = row![symbol(mark, 14.0, ink), words(label, appearance::TEXT, ink)]
+            .spacing(8)
+            .align_y(Center);
         menu_item(look, false, inside, message)
     };
     menu(
         look,
         ACCOUNT_MENU_W,
         [
-            item(Symbol::Share, t!("settings_export_p12").into(), look.text, Message::ExportP12(index)),
+            item(
+                Symbol::Share,
+                t!("settings_export_p12").into(),
+                look.text,
+                Message::ExportP12(index),
+            ),
             container(line(look)).padding([2, 6]).into(),
-            item(Symbol::Minus, t!("settings_remove_account").into(), look.red, Message::RemoveAccount(index)),
+            item(
+                Symbol::Minus,
+                t!("settings_remove_account").into(),
+                look.red,
+                Message::RemoveAccount(index),
+            ),
         ],
     )
 }
@@ -453,14 +602,23 @@ mod tests {
     use super::*;
 
     fn team(name: &str, id: &str) -> Team {
-        Team { name: name.into(), id: id.into() }
+        Team {
+            name: name.into(),
+            id: id.into(),
+        }
     }
 
     #[test]
     fn teams_are_asked_once_and_again_after_a_failure() {
         let email = "name@example.com".to_string();
         let mut store = AccountStore::default();
-        let account = plume_store::GsaAccount::new(email.clone(), "N".into(), "a".into(), "t".into(), String::new());
+        let account = plume_store::GsaAccount::new(
+            email.clone(),
+            "N".into(),
+            "a".into(),
+            "t".into(),
+            String::new(),
+        );
         store.accounts_add_sync(account).unwrap();
         let mut screen = SettingsScreen::new(None);
         assert_eq!(screen.wants_teams(&store), Some(email.clone()));
@@ -468,14 +626,21 @@ mod tests {
         assert_eq!(screen.wants_teams(&store), None);
         let _ = screen.update(Message::TeamsFailed(email.clone()));
         assert_eq!(screen.wants_teams(&store), Some(email.clone()));
-        let _ = screen.update(Message::TeamsLoaded(email, vec![team("Personal Team", "A1B2C3D4E5")]));
+        let _ = screen.update(Message::TeamsLoaded(
+            email,
+            vec![team("Personal Team", "A1B2C3D4E5")],
+        ));
         assert_eq!(screen.wants_teams(&store), None);
     }
 
     #[test]
     fn account_menu_closes_after_a_choice() {
         let mut screen = SettingsScreen::new(None);
-        for choice in [Message::ExportP12(0), Message::RemoveAccount(0), Message::SelectLocale(None)] {
+        for choice in [
+            Message::ExportP12(0),
+            Message::RemoveAccount(0),
+            Message::SelectLocale(None),
+        ] {
             let _ = screen.update(Message::Menu(Some(Menu::Account(0))));
             assert_eq!(screen.menu, Some(Menu::Account(0)));
             screen.close_menu_after(&choice);

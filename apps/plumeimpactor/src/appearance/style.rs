@@ -115,13 +115,24 @@ pub(crate) fn menu_row(look: Look, chosen: bool, status: button::Status) -> butt
 }
 
 /// A field you choose from on `fill`, ringed in the accent while its menu is open.
-pub(crate) fn select(look: Look, open: bool, fill: Color, radius: f32, status: button::Status) -> button::Style {
+pub(crate) fn select(
+    look: Look,
+    open: bool,
+    fill: Color,
+    radius: f32,
+    status: button::Status,
+) -> button::Style {
     let fill = match status {
         button::Status::Hovered => look.hover(fill),
         button::Status::Pressed => look.press(fill),
         _ => fill,
     };
-    plain(look, fill, if open { look.accent } else { look.line }, radius)
+    plain(
+        look,
+        fill,
+        if open { look.accent } else { look.line },
+        radius,
+    )
 }
 
 /// A control with nothing round it (a tick box's row, the app's icon, More options).

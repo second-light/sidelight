@@ -13,11 +13,12 @@ use rust_i18n::t;
 use tiny_skia::{FillRule, Mask, Path, PathBuilder, Transform};
 
 use super::parts::{
-    group, gutter, in_group, labelled, line, main_button, menu, menu_row, note, page_list, select, setting, small,
-    text_field, words,
+    group, gutter, in_group, labelled, line, main_button, menu, menu_row, note, page_list, select,
+    setting, small, text_field, words,
 };
 use crate::appearance::{
-    self, GAP, INTER_SEMIBOLD, Look, Symbol, nudge, shift, standby, style, switch, symbol, symbol_stroke, tick,
+    self, GAP, INTER_SEMIBOLD, Look, Symbol, nudge, shift, standby, style, switch, symbol,
+    symbol_stroke, tick,
 };
 use crate::motion::{self, Direction, Parts};
 
@@ -406,7 +407,11 @@ impl PackageScreen {
     /// The options the app is installed with: a field left empty keeps the app's own name, bundle ID or version.
     pub fn install_options(&self) -> SignerOptions {
         let mut options = self.options.clone();
-        for field in [&mut options.custom_name, &mut options.custom_identifier, &mut options.custom_version] {
+        for field in [
+            &mut options.custom_name,
+            &mut options.custom_identifier,
+            &mut options.custom_version,
+        ] {
             if field.as_deref().is_some_and(|v| v.trim().is_empty()) {
                 *field = None;
             }
@@ -421,7 +426,10 @@ impl PackageScreen {
             .custom_name
             .or_else(|| self.selected_package.as_ref().and_then(|p| p.get_name()))
             .unwrap_or_default();
-        let icon = self.custom_icon_handle.clone().or(self.package_icon_handle.clone());
+        let icon = self
+            .custom_icon_handle
+            .clone()
+            .or(self.package_icon_handle.clone());
         (name, icon)
     }
 
@@ -434,7 +442,10 @@ impl PackageScreen {
         badge: f32,
         hang: Vector,
     ) -> Element<'static, Message> {
-        let handle = self.custom_icon_handle.clone().or(self.package_icon_handle.clone());
+        let handle = self
+            .custom_icon_handle
+            .clone()
+            .or(self.package_icon_handle.clone());
         let picture = icon_picture(look, handle, size, alpha);
         let pencil = container(symbol_stroke(Symbol::Pencil, 10.0, 2.2, look.text))
             .center(badge)
@@ -464,16 +475,23 @@ impl PackageScreen {
     ) -> Element<'_, Message> {
         let look = look.fade(alpha);
         let [name, id, version] = self.fields(pkg);
-        let icon = icon_shadow(self.icon(look, alpha, 76.0, 24.0, Vector::new(6.0, 6.0)), 76.0, 0.22 * alpha);
-        let name_field = appearance::field_ring(look, text_input("", &name)
-            .on_input(Message::UpdateCustomName)
-            .size(15)
-            .font(INTER_SEMIBOLD)
-            .line_height(LineHeight::Absolute(18.0.into()))
-            .align_x(Center)
-            .padding([9, 11])
-            .width(260)
-            .style(move |_, status| style::field(look, status)));
+        let icon = icon_shadow(
+            self.icon(look, alpha, 76.0, 24.0, Vector::new(6.0, 6.0)),
+            76.0,
+            0.22 * alpha,
+        );
+        let name_field = appearance::field_ring(
+            look,
+            text_input("", &name)
+                .on_input(Message::UpdateCustomName)
+                .size(15)
+                .font(INTER_SEMIBOLD)
+                .line_height(LineHeight::Absolute(18.0.into()))
+                .align_x(Center)
+                .padding([9, 11])
+                .width(260)
+                .style(move |_, status| style::field(look, status)),
+        );
         let ident = column![
             container(icon).padding(padding::bottom(4)),
             name_field,
@@ -614,7 +632,8 @@ impl PackageScreen {
         .spacing(8)
         .align_y(Center)
         .padding(in_group(8.0, 0.0));
-        let note = container(note(look, t!("options_entitlements_warn"))).padding(in_group(6.0, 10.0));
+        let note =
+            container(note(look, t!("options_entitlements_warn"))).padding(in_group(6.0, 10.0));
         group(look, t!("options_entitlements"), column![row, note])
     }
 
@@ -622,7 +641,8 @@ impl PackageScreen {
         let tweaks = self.options.tweaks.as_deref().unwrap_or_default();
         let mut body = Column::new();
         if tweaks.is_empty() {
-            body = body.push(container(note(look, t!("options_no_tweaks"))).padding(in_group(10.0, 4.0)));
+            body = body
+                .push(container(note(look, t!("options_no_tweaks"))).padding(in_group(10.0, 4.0)));
         }
         for (i, tweak) in tweaks.iter().enumerate() {
             let name = tweak
@@ -730,26 +750,63 @@ impl PackageScreen {
         };
         let chosen_mode = self.options.install_mode;
         let modes = move || {
-            [SignerInstallMode::Install, SignerInstallMode::Export]
-                .map(|m| menu_row(look, mode(m).into(), None, m == chosen_mode, Message::UpdateInstallMode(m)))
+            [SignerInstallMode::Install, SignerInstallMode::Export].map(|m| {
+                menu_row(
+                    look,
+                    mode(m).into(),
+                    None,
+                    m == chosen_mode,
+                    Message::UpdateInstallMode(m),
+                )
+            })
         };
         let signings = [
-            (SignerMode::Pem, t!("signing_apple_id"), t!("signing_apple_id_help")),
-            (SignerMode::Adhoc, t!("signing_none"), t!("signing_none_help")),
-            (SignerMode::None, t!("signing_keep"), t!("signing_keep_help")),
+            (
+                SignerMode::Pem,
+                t!("signing_apple_id"),
+                t!("signing_apple_id_help"),
+            ),
+            (
+                SignerMode::Adhoc,
+                t!("signing_none"),
+                t!("signing_none_help"),
+            ),
+            (
+                SignerMode::None,
+                t!("signing_keep"),
+                t!("signing_keep_help"),
+            ),
         ];
         let chosen_signing = self.options.mode;
-        let signing_name = signings.iter().find(|s| s.0 == chosen_signing).map(|s| s.1.clone()).unwrap_or_default();
+        let signing_name = signings
+            .iter()
+            .find(|s| s.0 == chosen_signing)
+            .map(|s| s.1.clone())
+            .unwrap_or_default();
         let signings = move || {
             signings.map(|(m, name, help)| {
-                menu_row(look, name.into(), Some(help.into()), m == chosen_signing, Message::UpdateSignerMode(m))
+                menu_row(
+                    look,
+                    name.into(),
+                    Some(help.into()),
+                    m == chosen_signing,
+                    Message::UpdateSignerMode(m),
+                )
             })
         };
         let body = column![
-            labelled(look, t!("options_mode"), self.select(look, Choice::Mode, mode(chosen_mode).into(), modes))
-                .padding(in_group(8.0, 0.0)),
-            labelled(look, t!("options_signing"), self.select(look, Choice::Signing, signing_name.into(), signings))
-                .padding(in_group(8.0, 12.0)),
+            labelled(
+                look,
+                t!("options_mode"),
+                self.select(look, Choice::Mode, mode(chosen_mode).into(), modes)
+            )
+            .padding(in_group(8.0, 0.0)),
+            labelled(
+                look,
+                t!("options_signing"),
+                self.select(look, Choice::Signing, signing_name.into(), signings)
+            )
+            .padding(in_group(8.0, 12.0)),
         ];
         group(look, t!("options_install_group"), body)
     }
@@ -764,7 +821,15 @@ impl PackageScreen {
     ) -> Element<'static, Message> {
         let open = self.menu == Some(choice);
         let toggle = Message::Menu((!open).then_some(choice));
-        select(look, open, value, Fill, toggle, Message::Menu(None), move || menu(look, MENU_W, rows()))
+        select(
+            look,
+            open,
+            value,
+            Fill,
+            toggle,
+            Message::Menu(None),
+            move || menu(look, MENU_W, rows()),
+        )
     }
 
     fn buttons(&self, look: Look, has_device: bool) -> Element<'static, Message> {
@@ -772,9 +837,23 @@ impl PackageScreen {
             SignerInstallMode::Install => (has_device, t!("install"), Symbol::Import),
             SignerInstallMode::Export => (true, t!("export"), Symbol::Share),
         };
-        let back = main_button(look, Symbol::Back, t!("back").into(), false, Some(Message::Back));
-        let install = main_button(look, mark, label.into(), true, ready.then_some(Message::RequestInstallation));
-        row![back.width(Fill), install.width(Fill)].spacing(10).into()
+        let back = main_button(
+            look,
+            Symbol::Back,
+            t!("back").into(),
+            false,
+            Some(Message::Back),
+        );
+        let install = main_button(
+            look,
+            mark,
+            label.into(),
+            true,
+            ready.then_some(Message::RequestInstallation),
+        );
+        row![back.width(Fill), install.width(Fill)]
+            .spacing(10)
+            .into()
     }
 }
 
@@ -847,7 +926,12 @@ fn more_label(look: Look, parts: Parts) -> Element<'static, Message> {
 }
 
 /// An app's icon at `size`, faded to `alpha`, or the grid when it has none.
-pub(super) fn icon_picture<M: 'static>(look: Look, icon: Option<image::Handle>, size: f32, alpha: f32) -> Element<'static, M> {
+pub(super) fn icon_picture<M: 'static>(
+    look: Look,
+    icon: Option<image::Handle>,
+    size: f32,
+    alpha: f32,
+) -> Element<'static, M> {
     match icon {
         Some(handle) => image(handle).width(size).height(size).opacity(alpha).into(),
         None => container(symbol(Symbol::Grid, size * 0.4, look.dim))
@@ -858,7 +942,11 @@ pub(super) fn icon_picture<M: 'static>(look: Look, icon: Option<image::Handle>, 
 }
 
 /// The soft shadow under an app's icon `size` across, `strength` its darkest.
-pub(super) fn icon_shadow<'a, M: 'a>(icon: impl Into<Element<'a, M>>, size: f32, strength: f32) -> Element<'a, M> {
+pub(super) fn icon_shadow<'a, M: 'a>(
+    icon: impl Into<Element<'a, M>>,
+    size: f32,
+    strength: f32,
+) -> Element<'a, M> {
     container(icon)
         .style(move |_| container::Style {
             shadow: Shadow {
@@ -876,7 +964,11 @@ pub(super) fn icon_shadow<'a, M: 'a>(icon: impl Into<Element<'a, M>>, size: f32,
 fn tile(look: Look, radius: f32) -> container::Style {
     container::Style {
         background: Some(look.raised.into()),
-        border: Border { color: look.line, width: 1.0, radius: radius.into() },
+        border: Border {
+            color: look.line,
+            width: 1.0,
+            radius: radius.into(),
+        },
         ..container::Style::default()
     }
 }
@@ -1007,7 +1099,10 @@ mod tests {
         s.options.custom_identifier = Some("  ".into());
         s.options.custom_version = Some(String::new());
         let o = s.install_options();
-        assert_eq!((o.custom_name, o.custom_identifier, o.custom_version), (None, None, None));
+        assert_eq!(
+            (o.custom_name, o.custom_identifier, o.custom_version),
+            (None, None, None)
+        );
         // The field itself keeps what was typed, so it can be cleared and typed afresh.
         assert_eq!(s.options.custom_name.as_deref(), Some(""));
         s.options.custom_name = Some("Mine".into());

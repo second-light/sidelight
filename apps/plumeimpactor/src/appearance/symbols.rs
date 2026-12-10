@@ -103,7 +103,9 @@ pub(crate) fn symbol_stroke<'a>(s: Symbol, size: f32, stroke: f32, color: Color)
         .width(size)
         .height(size)
         .opacity(color.a)
-        .style(move |_, _| svg::Style { color: Some(Color { a: 1.0, ..color }) })
+        .style(move |_, _| svg::Style {
+            color: Some(Color { a: 1.0, ..color }),
+        })
 }
 
 fn handle(s: Symbol, stroke: f32) -> svg::Handle {

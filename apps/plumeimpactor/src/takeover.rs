@@ -37,13 +37,18 @@ fn needs_move(base: &Path) -> bool {
 }
 
 fn move_folder(base: &Path) -> std::io::Result<()> {
-    std::fs::rename(base.join(OLD_FOLDER), base.join(crate::defaults::DATA_FOLDER))
+    std::fs::rename(
+        base.join(OLD_FOLDER),
+        base.join(crate::defaults::DATA_FOLDER),
+    )
 }
 
 /// Whether Impactor holds its single-instance lock (in its data folder on macOS, by name elsewhere).
 fn impactor_running(old: &Path) -> bool {
     let key = if cfg!(target_os = "macos") {
-        old.join("single-instance.lock").to_string_lossy().into_owned()
+        old.join("single-instance.lock")
+            .to_string_lossy()
+            .into_owned()
     } else {
         OLD_NAME.to_string()
     };
@@ -54,7 +59,9 @@ fn impactor_running(old: &Path) -> bool {
 fn remove_old_start_at_login() -> bool {
     #[cfg(target_os = "windows")]
     {
-        let Ok(run) = windows_registry::CURRENT_USER.create(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run") else {
+        let Ok(run) =
+            windows_registry::CURRENT_USER.create(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run")
+        else {
             return false;
         };
         run.get_string(OLD_NAME).is_ok() && run.remove_value(OLD_NAME).is_ok()
@@ -84,7 +91,8 @@ mod tests {
     use std::path::PathBuf;
 
     fn base(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("sidelight-takeover-{name}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("sidelight-takeover-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -98,7 +106,10 @@ mod tests {
         assert!(needs_move(&dir));
         move_folder(&dir).unwrap();
         let new = dir.join(crate::defaults::DATA_FOLDER);
-        assert_eq!(std::fs::read_to_string(new.join("accounts.json")).unwrap(), "{}");
+        assert_eq!(
+            std::fs::read_to_string(new.join("accounts.json")).unwrap(),
+            "{}"
+        );
         assert!(new.join("tailscale").is_dir());
         assert!(!dir.join(OLD_FOLDER).exists());
         assert!(!needs_move(&dir));

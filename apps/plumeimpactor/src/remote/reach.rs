@@ -28,7 +28,9 @@ pub fn reach_advice(is_mac: bool, remote_on: bool, device: &str) -> String {
     } else if remote_on {
         " Join any Wi-Fi with Tailscale on, or plug it in.".to_string()
     } else {
-        format!(" Unlock {device} on the same Wi-Fi as this computer, or plug it in, so Sidelight can refresh it.")
+        format!(
+            " Unlock {device} on the same Wi-Fi as this computer, or plug it in, so Sidelight can refresh it."
+        )
     }
 }
 
@@ -41,13 +43,18 @@ pub async fn reach(device: &RefreshDevice) -> Result<(Device, RemoteLink, bool),
         Ok((_, link, _)) => PhoneState::Ready(link.last_reached.unwrap_or_else(Utc::now)),
         Err(state) => state.clone(),
     };
-    hub().lock().unwrap_or_else(|e| e.into_inner()).phones.insert(device.udid.clone(), state);
+    hub()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .phones
+        .insert(device.udid.clone(), state);
     result
 }
 
 /// True while Tailscale is still connecting (`NoState` is Go's name before it has read its state).
 fn still_starting(state: &BackendState) -> bool {
-    matches!(state, BackendState::Starting) || matches!(state, BackendState::Other(s) if s == "NoState")
+    matches!(state, BackendState::Starting)
+        || matches!(state, BackendState::Other(s) if s == "NoState")
 }
 
 async fn reach_inner(device: &RefreshDevice) -> Result<(Device, RemoteLink, bool), PhoneState> {
@@ -83,7 +90,11 @@ async fn reach_inner(device: &RefreshDevice) -> Result<(Device, RemoteLink, bool
                 "Refresh from anywhere: reached {} at port {:?} ({})",
                 device.name,
                 link.port,
-                if direct { "direct" } else { "through a Tailscale relay" }
+                if direct {
+                    "direct"
+                } else {
+                    "through a Tailscale relay"
+                }
             );
             let phone = Device {
                 name: device.name.clone(),
@@ -99,9 +110,15 @@ async fn reach_inner(device: &RefreshDevice) -> Result<(Device, RemoteLink, bool
         Err(PhoneState::NeedsCable) => {
             let path = pairing_path(&device.udid);
             if path.exists() {
-                log::warn!("Refresh from anywhere: {} refused its pairing; moving it to the Bin", device.name);
+                log::warn!(
+                    "Refresh from anywhere: {} refused its pairing; moving it to the Bin",
+                    device.name
+                );
                 if let Err(e) = to_bin(&path) {
-                    log::warn!("Refresh from anywhere: can't move {} to the Bin: {e}", path.display());
+                    log::warn!(
+                        "Refresh from anywhere: can't move {} to the Bin: {e}",
+                        path.display()
+                    );
                 }
             }
             Err(PhoneState::NeedsCable)
@@ -120,20 +137,32 @@ pub fn save_link(store: &std::path::Path, udid: &str, link: RemoteLink) -> Resul
 /// When the phone's own latest profile for the app in `app` (matched by its App ID) runs out, if
 /// it can be read.
 pub async fn profile_end_on_phone(device: &Device, app: &std::path::Path) -> Option<DateTime<Utc>> {
-    let ours = plume_core::MobileProvision::load_with_path(app.join("embedded.mobileprovision")).ok()?;
-    let app_id = ours.entitlements().get("application-identifier")?.as_string()?.to_string();
+    let ours =
+        plume_core::MobileProvision::load_with_path(app.join("embedded.mobileprovision")).ok()?;
+    let app_id = ours
+        .entitlements()
+        .get("application-identifier")?
+        .as_string()?
+        .to_string();
     let mut misagent = device.link("plume_profiles").ok()?.misagent().await.ok()?;
     let profiles = misagent.copy_all().await.ok()?;
     profiles
         .into_iter()
         .filter_map(|data| plume_core::MobileProvision::load_with_bytes(data).ok())
         .filter(|p| {
-            p.entitlements().get("application-identifier").and_then(|v| v.as_string()) == Some(app_id.as_str())
+            p.entitlements()
+                .get("application-identifier")
+                .and_then(|v| v.as_string())
+                == Some(app_id.as_str())
         })
-        .filter_map(|p| p.expiration_date().to_xml_format().parse::<DateTime<Utc>>().ok())
+        .filter_map(|p| {
+            p.expiration_date()
+                .to_xml_format()
+                .parse::<DateTime<Utc>>()
+                .ok()
+        })
         .max()
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -165,7 +194,10 @@ mod tests {
 
     #[test]
     fn advice_lines() {
-        assert_eq!(reach_advice(false, true, "My iPad"), " Join any Wi-Fi with Tailscale on, or plug it in.");
+        assert_eq!(
+            reach_advice(false, true, "My iPad"),
+            " Join any Wi-Fi with Tailscale on, or plug it in."
+        );
         assert_eq!(
             reach_advice(false, false, "My iPad"),
             " Unlock My iPad on the same Wi-Fi as this computer, or plug it in, so Sidelight can refresh it."

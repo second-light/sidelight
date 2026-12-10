@@ -29,7 +29,14 @@ fn handle(look: Look, lit: bool, width: f32, height: f32, scale: f32) -> image::
         (width * scale).round() as u32,
         (height * scale).round() as u32,
     );
-    let key = (w, h, scale.to_bits(), look.dark, lit, look.bg.into_rgba8()[3]);
+    let key = (
+        w,
+        h,
+        scale.to_bits(),
+        look.dark,
+        lit,
+        look.bg.into_rgba8()[3],
+    );
     let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
     if made.len() > 8 {
         made.clear();

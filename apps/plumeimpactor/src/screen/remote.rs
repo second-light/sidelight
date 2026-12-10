@@ -48,7 +48,11 @@ impl RemoteSection {
     }
 
     pub fn set_snapshot(&mut self, snapshot: Snapshot) {
-        let url = snapshot.status.as_ref().ok().and_then(|s| s.auth_url.clone());
+        let url = snapshot
+            .status
+            .as_ref()
+            .ok()
+            .and_then(|s| s.auth_url.clone());
         if url.as_ref() != self.qr.as_ref().map(|(u, ..)| u) {
             self.qr = url.and_then(|u| {
                 let (modules, _) = qr_pixels(&u, 1, QR_INK, [0; 4])?;
@@ -94,23 +98,35 @@ impl RemoteSection {
             let ok = status.and_then(|s| s.as_ref().ok());
             let line = tailscale_line(status);
             let column_of = |title: std::borrow::Cow<'_, str>, inside: Element<'a, Message>| {
-                column![parts::words(title, appearance::TEXT_HELP, look.dim).font(INTER_MEDIUM), inside]
-                    .spacing(10)
-                    .width(Fill)
+                column![
+                    parts::words(title, appearance::TEXT_HELP, look.dim).font(INTER_MEDIUM),
+                    inside
+                ]
+                .spacing(10)
+                .width(Fill)
             };
             let columns = row![
-                column_of(t!("remote_tailscale"), self.view_tailscale(look, &line, ok, now)),
-                column_of(t!("remote_devices"), self.view_devices(look, store, &line, ok, now)),
+                column_of(
+                    t!("remote_tailscale"),
+                    self.view_tailscale(look, &line, ok, now)
+                ),
+                column_of(
+                    t!("remote_devices"),
+                    self.view_devices(look, store, &line, ok, now)
+                ),
             ]
             .spacing(16);
             body = body.push(container(columns).padding(parts::in_group(4.0, 12.0)));
             if cfg!(target_os = "macos") {
                 let remind = store.remind_on_phone();
                 let tick = button(
-                    row![tick(look, remind), parts::words(t!("remote_remind"), appearance::TEXT, look.text)]
-                        .spacing(9)
-                        .height(Fill)
-                        .align_y(Alignment::Center),
+                    row![
+                        tick(look, remind),
+                        parts::words(t!("remote_remind"), appearance::TEXT, look.text)
+                    ]
+                    .spacing(9)
+                    .height(Fill)
+                    .align_y(Alignment::Center),
                 )
                 .width(Fill)
                 .height(30)
@@ -120,7 +136,13 @@ impl RemoteSection {
                 body = body.push(parts::line(look)).push(tick);
             }
         }
-        parts::headed(look, t!("remote_title"), Some(switch(look, on, Message::ToggleRemote)), true, body)
+        parts::headed(
+            look,
+            t!("remote_title"),
+            Some(switch(look, on, Message::ToggleRemote)),
+            true,
+            body,
+        )
     }
 
     fn view_tailscale(
@@ -135,23 +157,44 @@ impl RemoteSection {
                 let mut items = column![].spacing(10);
                 if let Some((_, handle, side)) = &self.qr {
                     let shown = *side as f32 / 2.0;
-                    let code = image(handle.clone()).width(shown).height(shown).filter_method(image::FilterMethod::Nearest);
-                    let paper = if look.dark { QR_PAPER_DARK } else { QR_PAPER_LIGHT };
-                    items = items.push(container(code).center(QR_BOX).style(
-                        move |_| container::Style {
+                    let code = image(handle.clone())
+                        .width(shown)
+                        .height(shown)
+                        .filter_method(image::FilterMethod::Nearest);
+                    let paper = if look.dark {
+                        QR_PAPER_DARK
+                    } else {
+                        QR_PAPER_LIGHT
+                    };
+                    items = items.push(container(code).center(QR_BOX).style(move |_| {
+                        container::Style {
                             background: Some(paper.into()),
-                            border: iced::Border { color: look.line, width: 1.0, radius: 8.0.into() },
+                            border: iced::Border {
+                                color: look.line,
+                                width: 1.0,
+                                radius: 8.0.into(),
+                            },
                             ..container::Style::default()
-                        },
-                    ));
+                        }
+                    }));
                 }
                 items
                     .push(parts::words(t!("remote_scan"), appearance::TEXT, look.text))
                     .push(parts::help(t!("remote_scan_help"), look.dim))
                     .push(
                         row![
-                            parts::small(look, t!("remote_open_link").into(), Some(Symbol::Link), Some(Message::OpenLoginLink)),
-                            parts::small(look, t!("remote_copy_link").into(), Some(Symbol::Copy), Some(Message::CopyLoginLink)),
+                            parts::small(
+                                look,
+                                t!("remote_open_link").into(),
+                                Some(Symbol::Link),
+                                Some(Message::OpenLoginLink)
+                            ),
+                            parts::small(
+                                look,
+                                t!("remote_copy_link").into(),
+                                Some(Symbol::Copy),
+                                Some(Message::CopyLoginLink)
+                            ),
                         ]
                         .spacing(8)
                         .wrap(),
@@ -164,22 +207,47 @@ impl RemoteSection {
                 if let Some(at) = status.and_then(|s| expiring(s.key_expiry, now)) {
                     under.push((computer_key_line(at), true));
                     let again = Some(Message::SignInAgain);
-                    buttons = buttons.push(parts::small(look, t!("remote_sign_in_again").into(), None, again));
+                    buttons = buttons.push(parts::small(
+                        look,
+                        t!("remote_sign_in_again").into(),
+                        None,
+                        again,
+                    ));
                 }
                 let out = (!self.signing_out).then_some(Message::SignOutTailscale);
                 buttons = buttons.push(parts::small(look, t!("remote_sign_out").into(), None, out));
-                column![state(look, Tone::Good, t!("remote_signed_in").into(), under), buttons.wrap()]
-                    .spacing(10)
-                    .into()
+                column![
+                    state(look, Tone::Good, t!("remote_signed_in").into(), under),
+                    buttons.wrap()
+                ]
+                .spacing(10)
+                .into()
             }
             TailscaleLine::NotSignedIn => column![
-                state(look, Tone::Action, t!("remote_not_signed_in").into(), vec![]),
-                parts::small(look, t!("remote_sign_in").into(), None, Some(Message::SignInAgain)),
+                state(
+                    look,
+                    Tone::Action,
+                    t!("remote_not_signed_in").into(),
+                    vec![]
+                ),
+                parts::small(
+                    look,
+                    t!("remote_sign_in").into(),
+                    None,
+                    Some(Message::SignInAgain)
+                ),
             ]
             .spacing(10)
             .into(),
-            TailscaleLine::Starting => state(look, Tone::Quiet, t!("remote_starting").into(), vec![]),
-            TailscaleLine::Broken(why) => state(look, Tone::Action, t!("remote_broken").into(), vec![(why.clone(), false)]),
+            TailscaleLine::Starting => {
+                state(look, Tone::Quiet, t!("remote_starting").into(), vec![])
+            }
+            TailscaleLine::Broken(why) => state(
+                look,
+                Tone::Action,
+                t!("remote_broken").into(),
+                vec![(why.clone(), false)],
+            ),
         }
     }
 
@@ -195,7 +263,13 @@ impl RemoteSection {
         let Some(snapshot) = &self.snapshot else {
             return state(look, Tone::Quiet, t!("remote_starting").into(), vec![]);
         };
-        let rows = phone_rows(store.refreshes(), &snapshot.phones, |u| snapshot.paired.contains(u), status, now);
+        let rows = phone_rows(
+            store.refreshes(),
+            &snapshot.phones,
+            |u| snapshot.paired.contains(u),
+            status,
+            now,
+        );
         if rows.is_empty() {
             return parts::help(t!("remote_no_phones"), look.dim).into();
         }
@@ -213,9 +287,19 @@ impl RemoteSection {
             list = list.push(block);
         }
         let signed_in = matches!(line, TailscaleLine::SignedIn(_));
-        let check = if self.checking { t!("remote_checking") } else { t!("remote_check_now") };
+        let check = if self.checking {
+            t!("remote_checking")
+        } else {
+            t!("remote_check_now")
+        };
         let press = (signed_in && !self.checking).then_some(Message::CheckNow);
-        list.push(parts::small(look, check.into(), Some(Symbol::Refresh), press)).into()
+        list.push(parts::small(
+            look,
+            check.into(),
+            Some(Symbol::Refresh),
+            press,
+        ))
+        .into()
     }
 
     /// The name box under a device Sidelight can't find, with the account's iPhones and iPads to pick.
@@ -226,23 +310,38 @@ impl RemoteSection {
         store: &AccountStore,
         status: Option<&TailnetStatus>,
     ) -> Element<'a, Message> {
-        let stored = store.get_refresh_device(udid).and_then(|d| d.remote.typed_name.clone());
-        let draft = self.drafts.get(udid).cloned().or(stored).unwrap_or_default();
+        let stored = store
+            .get_refresh_device(udid)
+            .and_then(|d| d.remote.typed_name.clone());
+        let draft = self
+            .drafts
+            .get(udid)
+            .cloned()
+            .or(stored)
+            .unwrap_or_default();
         let id = udid.to_string();
-        let input = appearance::field_ring(look, text_input(&t!("remote_name_placeholder"), &draft)
-            .on_input(move |typed| Message::EditName(id.clone(), typed))
-            .on_submit(Message::TypedName(udid.to_string(), draft.clone()))
-            .size(appearance::TEXT_HELP)
-            .padding([6, 9])
-            .style(move |_, s| style::field(look, s)));
+        let input = appearance::field_ring(
+            look,
+            text_input(&t!("remote_name_placeholder"), &draft)
+                .on_input(move |typed| Message::EditName(id.clone(), typed))
+                .on_submit(Message::TypedName(udid.to_string(), draft.clone()))
+                .size(appearance::TEXT_HELP)
+                .padding([6, 9])
+                .style(move |_, s| style::field(look, s)),
+        );
         let save = Some(Message::TypedName(udid.to_string(), draft));
         let mut boxes = column![
-            row![input, parts::small(look, t!("remote_name_save").into(), None, save)]
-                .spacing(8)
-                .align_y(Alignment::Center),
+            row![
+                input,
+                parts::small(look, t!("remote_name_save").into(), None, save)
+            ]
+            .spacing(8)
+            .align_y(Alignment::Center),
         ]
         .spacing(8);
-        let offered = status.map(|s| offered_names(s, store.refreshes(), udid)).unwrap_or_default();
+        let offered = status
+            .map(|s| offered_names(s, store.refreshes(), udid))
+            .unwrap_or_default();
         if !offered.is_empty() {
             let mut picks = row![].spacing(8);
             for name in offered {
@@ -250,7 +349,11 @@ impl RemoteSection {
                 picks = picks.push(parts::small(look, name, None, pick));
             }
             boxes = boxes
-                .push(parts::words(t!("remote_name_pick"), appearance::TEXT_HELP, look.dim))
+                .push(parts::words(
+                    t!("remote_name_pick"),
+                    appearance::TEXT_HELP,
+                    look.dim,
+                ))
                 .push(picks.wrap());
         }
         boxes.into()
@@ -258,7 +361,12 @@ impl RemoteSection {
 }
 
 /// A status as boards 15 and 16 show one: its dot, a line, and dim lines under it (amber where the user is needed).
-fn state<'a>(look: Look, tone: Tone, title: String, under: Vec<(String, bool)>) -> Element<'a, Message> {
+fn state<'a>(
+    look: Look,
+    tone: Tone,
+    title: String,
+    under: Vec<(String, bool)>,
+) -> Element<'a, Message> {
     status(look, tone, title, under, Fill)
 }
 
@@ -306,7 +414,9 @@ pub enum Tone {
 pub fn tone(state: Option<&PhoneState>) -> Tone {
     match state {
         Some(PhoneState::Ready(_)) => Tone::Good,
-        Some(PhoneState::NeedsCable | PhoneState::NeedsTrust | PhoneState::NoTailscale) => Tone::Action,
+        Some(PhoneState::NeedsCable | PhoneState::NeedsTrust | PhoneState::NoTailscale) => {
+            Tone::Action
+        }
         Some(PhoneState::NotReachable) | None => Tone::Quiet,
     }
 }
@@ -328,7 +438,10 @@ where
 {
     let (tx, rx) = futures::channel::oneshot::channel();
     std::thread::spawn(move || {
-        match tokio::runtime::Builder::new_current_thread().enable_all().build() {
+        match tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+        {
             Ok(rt) => {
                 let _ = tx.send(rt.block_on(work()));
             }
@@ -381,7 +494,9 @@ pub const KEY_WARNING_DAYS: i64 = 14;
 /// How often Settings asks the helper: every 30 s while signed in and running, else every 2 s.
 pub fn poll_every(status: Option<&Result<TailnetStatus, String>>) -> Duration {
     match status {
-        Some(Ok(s)) if s.state == BackendState::Running && s.auth_url.is_none() => Duration::from_secs(30),
+        Some(Ok(s)) if s.state == BackendState::Running && s.auth_url.is_none() => {
+            Duration::from_secs(30)
+        }
         _ => Duration::from_secs(2),
     }
 }
@@ -404,8 +519,14 @@ pub fn date(at: DateTime<Utc>) -> String {
 /// A date in words in `lang`: the order its locale file gives (`date_long` with the weekday,
 /// `date_short` without) and its own month and day names.
 pub fn in_words(at: DateTime<Utc>, long: bool, lang: &str) -> String {
-    let order = if long { t!("date_long", locale = lang) } else { t!("date_short", locale = lang) };
-    at.with_timezone(&Local).format_localized(&order, names_for(lang)).to_string()
+    let order = if long {
+        t!("date_long", locale = lang)
+    } else {
+        t!("date_short", locale = lang)
+    };
+    at.with_timezone(&Local)
+        .format_localized(&order, names_for(lang))
+        .to_string()
 }
 
 /// The date library's month and day names for one of Sidelight's languages (English otherwise).
@@ -417,9 +538,20 @@ fn names_for(lang: &str) -> chrono::Locale {
         return zh_TW;
     }
     [
-        ("de", de_DE), ("es", es_ES), ("fr", fr_FR), ("it", it_IT), ("ja", ja_JP), ("zh", zh_CN),
-        ("ru", ru_RU), ("ua", uk_UA), ("uk", uk_UA), ("pl", pl_PL), ("tr", tr_TR), ("fi", fi_FI),
-        ("vi", vi_VN), ("ar", ar_SA),
+        ("de", de_DE),
+        ("es", es_ES),
+        ("fr", fr_FR),
+        ("it", it_IT),
+        ("ja", ja_JP),
+        ("zh", zh_CN),
+        ("ru", ru_RU),
+        ("ua", uk_UA),
+        ("uk", uk_UA),
+        ("pl", pl_PL),
+        ("tr", tr_TR),
+        ("fi", fi_FI),
+        ("vi", vi_VN),
+        ("ar", ar_SA),
     ]
     .into_iter()
     .find(|(p, _)| starts(p))
@@ -433,22 +565,33 @@ pub fn typed_value(text: &str) -> Option<String> {
 
 /// The account's iPhones and iPads, by Tailscale name, offered under the name box.
 pub fn ios_peers(status: &TailnetStatus) -> Vec<String> {
-    let mut names: Vec<String> =
-        status.peers.iter().filter(|p| p.os == "iOS").map(|p| p.name.clone()).collect();
+    let mut names: Vec<String> = status
+        .peers
+        .iter()
+        .filter(|p| p.os == "iOS")
+        .map(|p| p.name.clone())
+        .collect();
     names.sort();
     names
 }
 
 /// The names offered under a phone's name box: the account's iPhones and iPads, less those already
 /// found to be another phone in the list.
-pub fn offered_names(status: &TailnetStatus, devices: &HashMap<String, RefreshDevice>, udid: &str) -> Vec<String> {
+pub fn offered_names(
+    status: &TailnetStatus,
+    devices: &HashMap<String, RefreshDevice>,
+    udid: &str,
+) -> Vec<String> {
     let taken: Vec<&str> = devices
         .values()
         .filter(|d| d.udid != udid)
         .filter_map(|d| peer_for(d, status))
         .map(|p| p.name.as_str())
         .collect();
-    ios_peers(status).into_iter().filter(|n| !taken.contains(&n.as_str())).collect()
+    ios_peers(status)
+        .into_iter()
+        .filter(|n| !taken.contains(&n.as_str()))
+        .collect()
 }
 
 /// The account's device that is this phone: where it was last reached, or the name it was found by.
@@ -529,13 +672,19 @@ pub fn key_warnings(
 ) -> Vec<(String, String)> {
     let mut out = Vec::new();
     if let Some(at) = expiring(status.key_expiry, now) {
-        out.push(("this computer".to_string(), t!("remote_key_computer", day = day(at)).to_string()));
+        out.push((
+            "this computer".to_string(),
+            t!("remote_key_computer", day = day(at)).to_string(),
+        ));
     }
     let mut phones: Vec<&RefreshDevice> = devices.values().filter(|d| !d.is_mac).collect();
     phones.sort_by(|a, b| a.name.cmp(&b.name));
     for d in phones {
         if let Some(at) = peer_for(d, status).and_then(|p| expiring(p.key_expiry, now)) {
-            out.push((d.udid.clone(), t!("remote_key_phone", phone = d.name, day = day(at)).to_string()));
+            out.push((
+                d.udid.clone(),
+                t!("remote_key_phone", phone = d.name, day = day(at)).to_string(),
+            ));
         }
     }
     out
@@ -551,7 +700,10 @@ pub fn qr_pixels(data: &str, scale: u32, dark: [u8; 4], light: [u8; 4]) -> Optio
     let mut pixels = Vec::with_capacity((side * side * 4) as usize);
     for y in 0..side {
         for x in 0..side {
-            let (mx, my) = ((x / scale).wrapping_sub(MARGIN), (y / scale).wrapping_sub(MARGIN));
+            let (mx, my) = (
+                (x / scale).wrapping_sub(MARGIN),
+                (y / scale).wrapping_sub(MARGIN),
+            );
             let is_dark = mx < modules
                 && my < modules
                 && colors[(my * modules + mx) as usize] == qrcode::Color::Dark;
@@ -588,7 +740,10 @@ mod tests {
         let url = "https://login.tailscale.com/a/abc123";
         let waiting = Ok(status(BackendState::NeedsLogin, Some(url), vec![]));
         assert_eq!(shown(&waiting), "NeedsLogin, with a sign-in link");
-        assert_eq!(shown(&Ok(status(BackendState::Running, None, vec![]))), "Running");
+        assert_eq!(
+            shown(&Ok(status(BackendState::Running, None, vec![]))),
+            "Running"
+        );
         assert_eq!(shown(&Err("no answer".into())), "not working (no answer)");
         assert!(!shown(&waiting).contains("login.tailscale.com"));
     }
@@ -617,8 +772,16 @@ mod tests {
     #[test]
     fn asks_often_only_while_a_sign_in_waits() {
         let signed_in = Ok(status(BackendState::Running, None, vec![]));
-        let waiting = Ok(status(BackendState::NeedsLogin, Some("https://login.example/a/1"), vec![]));
-        let again = Ok(status(BackendState::Running, Some("https://login.example/a/2"), vec![]));
+        let waiting = Ok(status(
+            BackendState::NeedsLogin,
+            Some("https://login.example/a/1"),
+            vec![],
+        ));
+        let again = Ok(status(
+            BackendState::Running,
+            Some("https://login.example/a/2"),
+            vec![],
+        ));
         let broken: Result<TailnetStatus, String> = Err("no helper".into());
         assert_eq!(poll_every(Some(&signed_in)), Duration::from_secs(30));
         assert_eq!(poll_every(Some(&waiting)), Duration::from_secs(2));
@@ -632,17 +795,35 @@ mod tests {
         let url = "https://login.example/a/1";
         let line = |s: Result<TailnetStatus, String>| tailscale_line(Some(&s));
         assert_eq!(tailscale_line(None), TailscaleLine::Starting);
-        assert_eq!(line(Ok(status(BackendState::NeedsLogin, Some(url), vec![]))), TailscaleLine::Qr(url.into()));
+        assert_eq!(
+            line(Ok(status(BackendState::NeedsLogin, Some(url), vec![]))),
+            TailscaleLine::Qr(url.into())
+        );
         // Signing in again while still signed in: the QR too.
-        assert_eq!(line(Ok(status(BackendState::Running, Some(url), vec![]))), TailscaleLine::Qr(url.into()));
+        assert_eq!(
+            line(Ok(status(BackendState::Running, Some(url), vec![]))),
+            TailscaleLine::Qr(url.into())
+        );
         assert_eq!(
             line(Ok(status(BackendState::Running, None, vec![]))),
             TailscaleLine::SignedIn("sidelight-macbook".into())
         );
-        assert_eq!(line(Ok(status(BackendState::NeedsLogin, None, vec![]))), TailscaleLine::NotSignedIn);
-        assert_eq!(line(Ok(status(BackendState::Starting, None, vec![]))), TailscaleLine::Starting);
-        assert_eq!(line(Ok(status(BackendState::Stopped, None, vec![]))), TailscaleLine::Starting);
-        assert_eq!(line(Err("no answer".into())), TailscaleLine::Broken("no answer".into()));
+        assert_eq!(
+            line(Ok(status(BackendState::NeedsLogin, None, vec![]))),
+            TailscaleLine::NotSignedIn
+        );
+        assert_eq!(
+            line(Ok(status(BackendState::Starting, None, vec![]))),
+            TailscaleLine::Starting
+        );
+        assert_eq!(
+            line(Ok(status(BackendState::Stopped, None, vec![]))),
+            TailscaleLine::Starting
+        );
+        assert_eq!(
+            line(Err("no answer".into())),
+            TailscaleLine::Broken("no answer".into())
+        );
     }
 
     #[test]
@@ -673,7 +854,10 @@ mod tests {
                 peer("ipad148", "iOS", "100.64.0.4", None),
             ],
         );
-        assert_eq!(ios_peers(&s), vec!["ipad148".to_string(), "iphone183".to_string()]);
+        assert_eq!(
+            ios_peers(&s),
+            vec!["ipad148".to_string(), "iphone183".to_string()]
+        );
     }
 
     #[test]
@@ -689,13 +873,31 @@ mod tests {
             ],
         );
         let mut devices = HashMap::new();
-        let at = |ip: &str| RemoteLink { address: Some(ip.parse().unwrap()), ..Default::default() };
-        devices.insert("ipad".to_string(), device("ipad", "My iPad", false, at("100.64.0.4")));
-        let typed = RemoteLink { typed_name: Some("iphone171".into()), ..Default::default() };
-        devices.insert("iphone".to_string(), device("iphone", "My iPhone", false, typed));
+        let at = |ip: &str| RemoteLink {
+            address: Some(ip.parse().unwrap()),
+            ..Default::default()
+        };
+        devices.insert(
+            "ipad".to_string(),
+            device("ipad", "My iPad", false, at("100.64.0.4")),
+        );
+        let typed = RemoteLink {
+            typed_name: Some("iphone171".into()),
+            ..Default::default()
+        };
+        devices.insert(
+            "iphone".to_string(),
+            device("iphone", "My iPhone", false, typed),
+        );
         // The iPad's own device isn't offered for the iPhone; the iPhone's typed one still is.
-        assert_eq!(offered_names(&s, &devices, "iphone"), ["iphone171", "iphone183"]);
-        assert_eq!(offered_names(&s, &devices, "ipad"), ["ipad148", "iphone183"]);
+        assert_eq!(
+            offered_names(&s, &devices, "iphone"),
+            ["iphone171", "iphone183"]
+        );
+        assert_eq!(
+            offered_names(&s, &devices, "ipad"),
+            ["ipad148", "iphone183"]
+        );
     }
 
     #[test]
@@ -703,19 +905,50 @@ mod tests {
         let s = status(
             BackendState::Running,
             None,
-            vec![peer("ipad148", "iOS", "100.64.0.4", None), peer("iphone183", "iOS", "100.64.0.2", None)],
+            vec![
+                peer("ipad148", "iOS", "100.64.0.4", None),
+                peer("iphone183", "iOS", "100.64.0.2", None),
+            ],
         );
         let by_address = device(
             "1",
             "iPad",
             false,
-            RemoteLink { address: Some("100.64.0.4".parse::<IpAddr>().unwrap()), ..Default::default() },
+            RemoteLink {
+                address: Some("100.64.0.4".parse::<IpAddr>().unwrap()),
+                ..Default::default()
+            },
         );
-        assert_eq!(peer_for(&by_address, &s).map(|p| p.name.as_str()), Some("ipad148"));
-        let by_name = device("2", "iPhone", false, RemoteLink { name: Some("iphone183".into()), ..Default::default() });
-        assert_eq!(peer_for(&by_name, &s).map(|p| p.name.as_str()), Some("iphone183"));
-        let typed = device("3", "iPhone", false, RemoteLink { typed_name: Some("IPHONE183".into()), ..Default::default() });
-        assert_eq!(peer_for(&typed, &s).map(|p| p.name.as_str()), Some("iphone183"));
+        assert_eq!(
+            peer_for(&by_address, &s).map(|p| p.name.as_str()),
+            Some("ipad148")
+        );
+        let by_name = device(
+            "2",
+            "iPhone",
+            false,
+            RemoteLink {
+                name: Some("iphone183".into()),
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            peer_for(&by_name, &s).map(|p| p.name.as_str()),
+            Some("iphone183")
+        );
+        let typed = device(
+            "3",
+            "iPhone",
+            false,
+            RemoteLink {
+                typed_name: Some("IPHONE183".into()),
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            peer_for(&typed, &s).map(|p| p.name.as_str()),
+            Some("iphone183")
+        );
         let unknown = device("4", "Other", false, RemoteLink::default());
         assert!(peer_for(&unknown, &s).is_none());
     }
@@ -723,8 +956,14 @@ mod tests {
     #[test]
     fn phone_lines_in_settings() {
         let mut devices = HashMap::new();
-        devices.insert("mac".into(), device("mac", "My Mac", true, RemoteLink::default()));
-        devices.insert("ipad".into(), device("ipad", "My iPad Air", false, RemoteLink::default()));
+        devices.insert(
+            "mac".into(),
+            device("mac", "My Mac", true, RemoteLink::default()),
+        );
+        devices.insert(
+            "ipad".into(),
+            device("ipad", "My iPad Air", false, RemoteLink::default()),
+        );
         devices.insert(
             "iphone".into(),
             device(
@@ -738,13 +977,21 @@ mod tests {
                 },
             ),
         );
-        devices.insert("new".into(), device("new", "A new iPad", false, RemoteLink::default()));
+        devices.insert(
+            "new".into(),
+            device("new", "A new iPad", false, RemoteLink::default()),
+        );
         let mut states = HashMap::new();
         states.insert("ipad".to_string(), PhoneState::NoTailscale);
         let s = status(
             BackendState::Running,
             None,
-            vec![peer("iphone183", "iOS", "100.64.0.2", Some(now() + Days::days(3)))],
+            vec![peer(
+                "iphone183",
+                "iOS",
+                "100.64.0.2",
+                Some(now() + Days::days(3)),
+            )],
         );
         let paired = |udid: &str| udid != "new";
         let rows = phone_rows(&devices, &states, paired, Some(&s), now());
@@ -764,13 +1011,19 @@ mod tests {
         assert_eq!(rows[2].line, "Ready · reached 2 hours ago");
         assert_eq!(rows[2].tone, Tone::Good);
         assert!(!rows[2].name_box);
-        assert_eq!(rows[2].key_line.as_deref(), Some("Open Tailscale on it by 8 December"));
+        assert_eq!(
+            rows[2].key_line.as_deref(),
+            Some("Open Tailscale on it by 8 December")
+        );
     }
 
     #[test]
     fn a_paired_phone_not_yet_reached() {
         let mut devices = HashMap::new();
-        devices.insert("ipad".into(), device("ipad", "My iPad Air", false, RemoteLink::default()));
+        devices.insert(
+            "ipad".into(),
+            device("ipad", "My iPad Air", false, RemoteLink::default()),
+        );
         let rows = phone_rows(&devices, &HashMap::new(), |_| true, None, now());
         assert_eq!(rows[0].line, "Not reached yet");
         assert_eq!(rows[0].tone, Tone::Quiet);
@@ -807,7 +1060,10 @@ mod tests {
 
     #[test]
     fn the_computers_key_line() {
-        assert_eq!(computer_key_line(now() + Days::days(10)), "Sign-in ends 15 December");
+        assert_eq!(
+            computer_key_line(now() + Days::days(10)),
+            "Sign-in ends 15 December"
+        );
     }
 
     #[test]
@@ -815,17 +1071,38 @@ mod tests {
         let mut devices = HashMap::new();
         devices.insert(
             "iphone".into(),
-            device("iphone", "My iPhone", false, RemoteLink { name: Some("iphone183".into()), ..Default::default() }),
+            device(
+                "iphone",
+                "My iPhone",
+                false,
+                RemoteLink {
+                    name: Some("iphone183".into()),
+                    ..Default::default()
+                },
+            ),
         );
         devices.insert(
             "ipad".into(),
-            device("ipad", "My iPad", false, RemoteLink { name: Some("ipad148".into()), ..Default::default() }),
+            device(
+                "ipad",
+                "My iPad",
+                false,
+                RemoteLink {
+                    name: Some("ipad148".into()),
+                    ..Default::default()
+                },
+            ),
         );
         let mut s = status(
             BackendState::Running,
             None,
             vec![
-                peer("iphone183", "iOS", "100.64.0.2", Some(now() + Days::days(3))),
+                peer(
+                    "iphone183",
+                    "iOS",
+                    "100.64.0.2",
+                    Some(now() + Days::days(3)),
+                ),
                 peer("ipad148", "iOS", "100.64.0.4", Some(now() + Days::days(90))),
             ],
         );
@@ -852,7 +1129,13 @@ mod tests {
     fn qr_picture() {
         let dark = [0, 0, 0, 255];
         let light = [255, 255, 255, 255];
-        let (side, pixels) = qr_pixels("https://login.tailscale.com/a/0123456789abcdef", 4, dark, light).unwrap();
+        let (side, pixels) = qr_pixels(
+            "https://login.tailscale.com/a/0123456789abcdef",
+            4,
+            dark,
+            light,
+        )
+        .unwrap();
         // Version 4 (33 modules) for a 46-character link at level M, with 2 modules of margin each side.
         assert_eq!(side, (33 + 4) * 4);
         assert_eq!(pixels.len(), (side * side * 4) as usize);

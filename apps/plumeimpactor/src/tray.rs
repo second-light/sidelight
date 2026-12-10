@@ -99,12 +99,20 @@ impl ImpactorTray {
                 for app in &refresh_device.apps {
                     let left = crate::refresh::runs_out(app) - chrono::Utc::now();
                     let state = if left > chrono::Duration::zero() {
-                        t!("tray_runs_out_in", time = crate::refresh::time_left_in(left, &rust_i18n::locale())).to_string()
+                        t!(
+                            "tray_runs_out_in",
+                            time = crate::refresh::time_left_in(left, &rust_i18n::locale())
+                        )
+                        .to_string()
                     } else {
                         t!("tray_run_out").to_string()
                     };
 
-                    let away = if crate::remote::hub_lock().away.contains(udid) { format!(" · {}", t!("tray_away")) } else { String::new() };
+                    let away = if crate::remote::hub_lock().away.contains(udid) {
+                        format!(" · {}", t!("tray_away"))
+                    } else {
+                        String::new()
+                    };
                     let app_submenu = Submenu::new(
                         &format!("{}: {state}{away}", crate::refresh::app_name(app)),
                         true,

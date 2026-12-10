@@ -12,8 +12,14 @@ pub(crate) fn load_fonts() -> Vec<std::borrow::Cow<'static, [u8]>> {
 
 /// Inter (one variable file: the text engine draws each weight from it), and Hack for the UDID only.
 pub(crate) const INTER: Font = Font::with_name("Inter Variable");
-pub(crate) const INTER_MEDIUM: Font = Font { weight: font::Weight::Medium, ..INTER };
-pub(crate) const INTER_SEMIBOLD: Font = Font { weight: font::Weight::Semibold, ..INTER };
+pub(crate) const INTER_MEDIUM: Font = Font {
+    weight: font::Weight::Medium,
+    ..INTER
+};
+pub(crate) const INTER_SEMIBOLD: Font = Font {
+    weight: font::Weight::Semibold,
+    ..INTER
+};
 pub(crate) const HACK: Font = Font::with_name("Hack");
 
 /// How wide `text` is drawn at `size` in `font`, measured by the text engine that draws it.
@@ -24,7 +30,10 @@ pub(crate) fn text_width(text: &str, size: f32, font: Font) -> f32 {
     let mut buffer = ct::Buffer::new(raw, ct::Metrics::new(size, size * 1.3));
     buffer.set_size(raw, None, None);
     buffer.set_text(raw, text, &to_attributes(font), ct::Shaping::Advanced, None);
-    buffer.layout_runs().map(|run| run.line_w).fold(0.0, f32::max)
+    buffer
+        .layout_runs()
+        .map(|run| run.line_w)
+        .fold(0.0, f32::max)
 }
 
 /// `text` in the fewest lines that fit `width`, each as near the same length as can be (the boards' `text-wrap: balance`).
@@ -52,10 +61,16 @@ pub(crate) fn balance(text: &str, width: f32, size: f32, font: Font) -> String {
     let (mut low, mut high) = (0.0, width);
     for _ in 0..12 {
         let mid = (low + high) / 2.0;
-        if wrap(mid).len() <= count { high = mid } else { low = mid }
+        if wrap(mid).len() <= count {
+            high = mid
+        } else {
+            low = mid
+        }
     }
     let made = wrap(high).join("\n");
-    MADE.lock().unwrap_or_else(|e| e.into_inner()).insert(key, made.clone());
+    MADE.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(key, made.clone());
     made
 }
 
@@ -105,7 +120,10 @@ mod tests {
         assert!(text_width("iPhone 17", size, font) > 40.0);
         assert_eq!(fit("iPhone 17", 120.0, size, font), "iPhone 17");
         let cut = fit(long, 120.0, size, font);
-        assert!(cut.ends_with('…') && cut.chars().count() < long.chars().count(), "{cut}");
+        assert!(
+            cut.ends_with('…') && cut.chars().count() < long.chars().count(),
+            "{cut}"
+        );
         assert!(text_width(&cut, size, font) <= 120.0);
         let wider = fit(long, 160.0, size, font);
         assert!(wider.chars().count() > cut.chars().count(), "{wider}");

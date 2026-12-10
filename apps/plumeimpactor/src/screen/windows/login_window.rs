@@ -1,6 +1,8 @@
-use iced::futures::SinkExt;
 use iced::Alignment::Center;
-use iced::widget::{Space, button, column, container, image, operation, row, stack, text, text_input};
+use iced::futures::SinkExt;
+use iced::widget::{
+    Space, button, column, container, image, operation, row, stack, text, text_input,
+};
 use iced::{Color, Element, Fill, Padding, Task, padding, window};
 use plume_core::auth::{TwoFactorAction, TwoFactorMethod, TwoFactorRequest};
 use plume_core::{AnisetteConfiguration, auth::Account};
@@ -204,7 +206,11 @@ impl LoginWindow {
         };
         let page = column![body, Space::new().height(Fill), actions].spacing(12);
         container(page)
-            .padding(Padding::new(24.0).top(appearance::PAGE_TOP + 8.0).bottom(16.0))
+            .padding(
+                Padding::new(24.0)
+                    .top(appearance::PAGE_TOP + 8.0)
+                    .bottom(16.0),
+            )
             .width(Fill)
             .height(Fill)
             .style(move |_| container::Style {
@@ -229,7 +235,10 @@ impl LoginWindow {
         container(
             column![
                 container(image(ICON.clone()).width(52).height(52)).padding(padding::bottom(8)),
-                text(title).size(appearance::TEXT_TITLE).font(INTER_SEMIBOLD).line_height(LINE),
+                text(title)
+                    .size(appearance::TEXT_TITLE)
+                    .font(INTER_SEMIBOLD)
+                    .line_height(LINE),
                 text(intro)
                     .size(appearance::TEXT)
                     .line_height(1.45)
@@ -245,16 +254,27 @@ impl LoginWindow {
     }
 
     /// Cancel and the step's own button across the window's foot.
-    fn actions<'a>(look: Look, go: String, on_go: Option<Message>, on_cancel: Message) -> Element<'a, Message> {
+    fn actions<'a>(
+        look: Look,
+        go: String,
+        on_go: Option<Message>,
+        on_cancel: Message,
+    ) -> Element<'a, Message> {
         crate::screen::parts::choices(look, (t!("cancel").into(), on_cancel), (go, on_go))
     }
 
     fn error<'a>(look: Look, error: &Option<String>) -> Option<Element<'a, Message>> {
-        error.as_ref().map(|e| help(e.clone(), look.red).width(Fill).align_x(Center).into())
+        error
+            .as_ref()
+            .map(|e| help(e.clone(), look.red).width(Fill).align_x(Center).into())
     }
 
     fn view_login(&self, look: Look) -> (Element<'_, Message>, Element<'_, Message>) {
-        let field = |label: String, id: &'static str, hint: &str, value: &str, on_input: fn(String) -> Message| {
+        let field = |label: String,
+                     id: &'static str,
+                     hint: &str,
+                     value: &str,
+                     on_input: fn(String) -> Message| {
             let input = text_field(look, hint, value)
                 .id(id)
                 .secure(id == PASSWORD)
@@ -263,18 +283,43 @@ impl LoginWindow {
             labelled(look, label, appearance::field_ring(look, input))
         };
         let mut body = column![
-            Self::head(look, t!("login_heading").into(), t!("login_only_set_to_fruit").into()),
-            field(t!("login_email").into(), EMAIL, "name@example.com", &self.email, Message::EmailChanged),
-            field(t!("login_password").into(), PASSWORD, "", &self.password, Message::PasswordChanged),
+            Self::head(
+                look,
+                t!("login_heading").into(),
+                t!("login_only_set_to_fruit").into()
+            ),
+            field(
+                t!("login_email").into(),
+                EMAIL,
+                "name@example.com",
+                &self.email,
+                Message::EmailChanged
+            ),
+            field(
+                t!("login_password").into(),
+                PASSWORD,
+                "",
+                &self.password,
+                Message::PasswordChanged
+            ),
         ]
         .spacing(12);
         if let Some(error) = Self::error(look, &self.login_error) {
             body = body.push(error);
         }
-        let go = if self.is_logging_in { t!("login_loading") } else { t!("next") };
+        let go = if self.is_logging_in {
+            t!("login_loading")
+        } else {
+            t!("next")
+        };
         (
             body.into(),
-            Self::actions(look, go.into(), (!self.is_logging_in).then_some(Message::LoginSubmit), Message::LoginCancel),
+            Self::actions(
+                look,
+                go.into(),
+                (!self.is_logging_in).then_some(Message::LoginSubmit),
+                Message::LoginCancel,
+            ),
         )
     }
 
@@ -294,7 +339,9 @@ impl LoginWindow {
         }
 
         if !self.trusted_phones.is_empty() {
-            let mut phones = row![help(t!("login_no_code"), look.dim)].spacing(10).align_y(Center);
+            let mut phones = row![help(t!("login_no_code"), look.dim)]
+                .spacing(10)
+                .align_y(Center);
             for (id, last_two) in &self.trusted_phones {
                 let label = if last_two.is_empty() {
                     t!("login_send_sms").to_string()
@@ -306,18 +353,30 @@ impl LoginWindow {
                         .height(appearance::SMALL_H)
                         .padding([0, 12])
                         .style(move |_, status| style::small(look, status))
-                        .on_press_maybe((!self.is_logging_in).then_some(Message::SendCodeViaSms(*id))),
+                        .on_press_maybe(
+                            (!self.is_logging_in).then_some(Message::SendCodeViaSms(*id)),
+                        ),
                 );
             }
             // One phone sits beside the words; more go on to further lines rather than off the window's edge.
-            body = body.push(container(phones.wrap().vertical_spacing(8).align_x(Center)).center_x(Fill));
+            body = body
+                .push(container(phones.wrap().vertical_spacing(8).align_x(Center)).center_x(Fill));
         }
 
-        let go = if self.is_logging_in { t!("login_verifying") } else { t!("login_verify") };
+        let go = if self.is_logging_in {
+            t!("login_verifying")
+        } else {
+            t!("login_verify")
+        };
         let ready = self.two_factor_code.len() == DIGITS && !self.is_logging_in;
         (
             body.into(),
-            Self::actions(look, go.into(), ready.then_some(Message::TwoFactorSubmit), Message::TwoFactorCancel),
+            Self::actions(
+                look,
+                go.into(),
+                ready.then_some(Message::TwoFactorSubmit),
+                Message::TwoFactorCancel,
+            ),
         )
     }
 
@@ -336,10 +395,14 @@ impl LoginWindow {
                 ..container::Style::default()
             })
         };
-        let mut slots = row![].spacing(10).align_y(iced::alignment::Vertical::Bottom);
+        let mut slots = row![]
+            .spacing(10)
+            .align_y(iced::alignment::Vertical::Bottom);
         for i in 0..DIGITS {
             if i == 3 {
-                slots = slots.push(container(bar(12.0, 2.0, look.dim)).padding(Padding::from([0, 2]).bottom(20)));
+                slots = slots.push(
+                    container(bar(12.0, 2.0, look.dim)).padding(Padding::from([0, 2]).bottom(20)),
+                );
             }
             let on = i == next;
             let mark: Element<'_, Message> = match digits.get(i) {
@@ -364,9 +427,12 @@ impl LoginWindow {
         let input = code_field(&self.two_factor_code, !self.is_logging_in);
         // Six slots and the dash, with the gaps between them.
         let wide = DIGITS as f32 * SLOT + 16.0 + DIGITS as f32 * 10.0;
-        container(stack![slots, container(input).width(wide).center_y(HIGH + 2.0)])
-            .center_x(Fill)
-            .into()
+        container(stack![
+            slots,
+            container(input).width(wide).center_y(HIGH + 2.0)
+        ])
+        .center_x(Fill)
+        .into()
     }
 
     fn perform_login(
@@ -399,7 +465,8 @@ impl LoginWindow {
                                 .collect();
                             let sms = request.method == TwoFactorMethod::Sms;
                             let error = request.error;
-                            let _ = bridge_tx.send(Message::RequestTwoFactor { sms, phones, error });
+                            let _ =
+                                bridge_tx.send(Message::RequestTwoFactor { sms, phones, error });
 
                             match two_factor_rx.recv() {
                                 Ok(result) => result,
@@ -455,7 +522,11 @@ fn code_field<'a, R: iced::advanced::text::Renderer>(
 
 /// What the code step keeps of what is typed or pasted: digits only, at most six.
 pub fn otp_digits(input: &str) -> String {
-    input.chars().filter(char::is_ascii_digit).take(DIGITS).collect()
+    input
+        .chars()
+        .filter(char::is_ascii_digit)
+        .take(DIGITS)
+        .collect()
 }
 
 #[cfg(test)]
@@ -500,9 +571,11 @@ mod tests {
                     code_field(&window.two_factor_code, true).into();
                 let tree = tree.get_or_insert_with(|| Tree::new(&field));
                 tree.diff(&field);
-                let node = field
-                    .as_widget_mut()
-                    .layout(tree, &(), &layout::Limits::new(Size::ZERO, bounds));
+                let node = field.as_widget_mut().layout(
+                    tree,
+                    &(),
+                    &layout::Limits::new(Size::ZERO, bounds),
+                );
                 let mut messages = Vec::new();
                 field.as_widget_mut().update(
                     tree,
@@ -526,7 +599,11 @@ mod tests {
         fn code_field_types_pastes_and_deletes() {
             let click = Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left));
             let key = |c: &str| press(Key::Character(c.into()), Modifiers::default(), Some(c));
-            let back = press(Key::Named(key::Named::Backspace), Modifiers::default(), None);
+            let back = press(
+                Key::Named(key::Named::Backspace),
+                Modifiers::default(),
+                None,
+            );
             // As a window sends it: Command held, V, then Command let go.
             let held = |m: Modifiers| Event::Keyboard(keyboard::Event::ModifiersChanged(m));
             let paste = [
@@ -540,7 +617,10 @@ mod tests {
             assert_eq!(typed(&[&typing[..], &[back.clone()]].concat()), "481");
             assert_eq!(typed(&paste), "123456");
             assert_eq!(typed(&[&paste[..], &[back.clone()]].concat()), "12345");
-            assert_eq!(typed(&[&paste[..], &[back, key("6"), key("7")]].concat()), "123456");
+            assert_eq!(
+                typed(&[&paste[..], &[back, key("6"), key("7")]].concat()),
+                "123456"
+            );
         }
     }
 

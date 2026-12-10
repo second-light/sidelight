@@ -5,8 +5,8 @@ use iced::advanced::widget::{self, Tree, Widget};
 use iced::advanced::{Clipboard, Shell, mouse, overlay, renderer};
 use iced::widget::{Space, container, mouse_area};
 use iced::{
-    Border, Color, Element, Event, Length, Point, Rectangle, Renderer, Shadow, Size,
-    Theme, Vector, keyboard,
+    Border, Color, Element, Event, Length, Point, Rectangle, Renderer, Shadow, Size, Theme, Vector,
+    keyboard,
 };
 
 use super::{Look, Symbol, symbol_stroke};
@@ -378,12 +378,18 @@ pub(crate) fn shift<'a, M: 'a>(dy: f32, content: impl Into<Element<'a, M>>) -> E
 
 /// As `shift`, any way: a badge drawn hanging over its picture's corner.
 pub(crate) fn nudge<'a, M: 'a>(by: Vector, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
-    Element::new(Shift { by, ..Shift::new(content) })
+    Element::new(Shift {
+        by,
+        ..Shift::new(content)
+    })
 }
 
 /// Laid out and drawn while hidden too, so its words and symbols are ready before it shows; takes no clicks unless `live`.
 pub(crate) fn standby<'a, M: 'a>(live: bool, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
-    Element::new(Shift { live, ..Shift::new(content) })
+    Element::new(Shift {
+        live,
+        ..Shift::new(content)
+    })
 }
 
 /// A 3 px ring round `content` while `on`, outside it so nothing moves.
@@ -393,19 +399,32 @@ pub(crate) fn ringed<'a, M: 'a>(
     radius: f32,
     content: impl Into<Element<'a, M>>,
 ) -> Element<'a, M> {
-    Element::new(Shift { ring: on.then_some((look.ring, radius)), ..Shift::new(content) })
+    Element::new(Shift {
+        ring: on.then_some((look.ring, radius)),
+        ..Shift::new(content)
+    })
 }
 
 /// A field with the 3 px ring round it while it is being typed in.
-pub(crate) fn field_ring<'a, M: 'a>(look: Look, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
-    Element::new(Shift { ring: Some((look.ring, super::RADIUS)), on_focus: true, ..Shift::new(content) })
+pub(crate) fn field_ring<'a, M: 'a>(
+    look: Look,
+    content: impl Into<Element<'a, M>>,
+) -> Element<'a, M> {
+    Element::new(Shift {
+        ring: Some((look.ring, super::RADIUS)),
+        on_focus: true,
+        ..Shift::new(content)
+    })
 }
 
 /// Whether the text field in `tree` is being typed in.
 fn typing(tree: &Tree) -> bool {
-    type Input = iced::widget::text_input::State<<Renderer as iced::advanced::text::Renderer>::Paragraph>;
+    type Input =
+        iced::widget::text_input::State<<Renderer as iced::advanced::text::Renderer>::Paragraph>;
     match &tree.state {
-        widget::tree::State::Some(state) => state.downcast_ref::<Input>().is_some_and(Input::is_focused),
+        widget::tree::State::Some(state) => {
+            state.downcast_ref::<Input>().is_some_and(Input::is_focused)
+        }
         widget::tree::State::None => false,
     }
 }
@@ -421,7 +440,13 @@ struct Shift<'a, M> {
 
 impl<'a, M> Shift<'a, M> {
     fn new(content: impl Into<Element<'a, M>>) -> Self {
-        Self { by: Vector::ZERO, ring: None, on_focus: false, live: true, content: content.into() }
+        Self {
+            by: Vector::ZERO,
+            ring: None,
+            on_focus: false,
+            live: true,
+            content: content.into(),
+        }
     }
 }
 
@@ -520,7 +545,10 @@ impl<M> Widget<M, Theme, Renderer> for Shift<'_, M> {
         viewport: &Rectangle,
     ) {
         use iced::advanced::Renderer as _;
-        if let Some((color, radius)) = self.ring.filter(|_| !self.on_focus || typing(&tree.children[0])) {
+        if let Some((color, radius)) = self
+            .ring
+            .filter(|_| !self.on_focus || typing(&tree.children[0]))
+        {
             renderer.fill_quad(
                 renderer::Quad {
                     bounds: layout.bounds().expand(3.0),
@@ -578,7 +606,12 @@ impl<M> Widget<M, Theme, Renderer> for Shift<'_, M> {
         if self.live {
             content.operate(&mut tree.children[0], layout, renderer, operation);
         } else {
-            content.operate(&mut tree.children[0], layout, renderer, &mut Hidden(operation));
+            content.operate(
+                &mut tree.children[0],
+                layout,
+                renderer,
+                &mut Hidden(operation),
+            );
         }
     }
 }
@@ -603,10 +636,16 @@ impl widget::Operation for Hidden<'_> {
         translation: Vector,
         state: &mut dyn widget::operation::Scrollable,
     ) {
-        self.0.scrollable(id, bounds, content_bounds, translation, state);
+        self.0
+            .scrollable(id, bounds, content_bounds, translation, state);
     }
 
-    fn focusable(&mut self, _: Option<&widget::Id>, _: Rectangle, state: &mut dyn widget::operation::Focusable) {
+    fn focusable(
+        &mut self,
+        _: Option<&widget::Id>,
+        _: Rectangle,
+        state: &mut dyn widget::operation::Focusable,
+    ) {
         state.unfocus();
     }
 
@@ -614,7 +653,12 @@ impl widget::Operation for Hidden<'_> {
         self.0.text(id, bounds, text);
     }
 
-    fn custom(&mut self, id: Option<&widget::Id>, bounds: Rectangle, state: &mut dyn std::any::Any) {
+    fn custom(
+        &mut self,
+        id: Option<&widget::Id>,
+        bounds: Rectangle,
+        state: &mut dyn std::any::Any,
+    ) {
         self.0.custom(id, bounds, state);
     }
 
@@ -667,7 +711,9 @@ mod tests {
         let mut hidden = Hidden(&mut seen);
         widget::Operation::container(&mut hidden, None, Rectangle::default());
         widget::Operation::focusable(&mut hidden, None, Rectangle::default(), &mut field);
-        widget::Operation::traverse(&mut hidden, &mut |op| op.focusable(None, Rectangle::default(), &mut Field(false)));
+        widget::Operation::traverse(&mut hidden, &mut |op| {
+            op.focusable(None, Rectangle::default(), &mut Field(false))
+        });
         assert_eq!((seen.fields, seen.containers), (0, 1));
         // A field left focused as its view hid is let go of.
         assert!(!field.0);

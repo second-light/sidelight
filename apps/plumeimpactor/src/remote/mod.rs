@@ -177,7 +177,13 @@ enum HelperStep {
 
 /// Starts the helper when there's none, and again when it died or hangs: never more often than
 /// `HELPER_RETRY_GAP`, nor while another thread is starting it.
-fn helper_step(on: bool, running: Option<bool>, failures: u32, starting: bool, since_start: Option<Duration>) -> HelperStep {
+fn helper_step(
+    on: bool,
+    running: Option<bool>,
+    failures: u32,
+    starting: bool,
+    since_start: Option<Duration>,
+) -> HelperStep {
     use HelperStep::*;
     if !on {
         return Off;
@@ -205,7 +211,9 @@ pub fn handle() -> Option<TailnetHandle> {
             HelperStep::Use => return hub.process.as_ref().map(|p| p.handle()),
             HelperStep::Off | HelperStep::Wait => return None,
             HelperStep::Restart => {
-                log::warn!("Refresh from anywhere: the Tailscale helper stopped or isn't answering; starting it again")
+                log::warn!(
+                    "Refresh from anywhere: the Tailscale helper stopped or isn't answering; starting it again"
+                )
             }
             HelperStep::Start => {}
         }
@@ -265,7 +273,10 @@ impl Drop for Reaching {
 /// Marks the phone as being reached until the guard goes; None while it already is, so a refresh
 /// pass and "Check now" never send one phone two pairing checks at once.
 pub fn begin_reach(udid: &str) -> Option<Reaching> {
-    hub_lock().reaching.insert(udid.to_string()).then(|| Reaching(udid.to_string()))
+    hub_lock()
+        .reaching
+        .insert(udid.to_string())
+        .then(|| Reaching(udid.to_string()))
 }
 
 /// What Settings shows, read in one go: Tailscale's status, each phone's last state, and which
@@ -290,13 +301,24 @@ pub async fn snapshot(udids: Vec<String>) -> Snapshot {
         None => Err(t!("remote_helper_not_running").to_string()),
     };
     let phones = hub_lock().phones.clone();
-    let paired = udids.into_iter().filter(|u| setup::pairing_path(u).exists()).collect();
-    Snapshot { status, phones, paired }
+    let paired = udids
+        .into_iter()
+        .filter(|u| setup::pairing_path(u).exists())
+        .collect();
+    Snapshot {
+        status,
+        phones,
+        paired,
+    }
 }
 
 /// Settings' "Sign in" and "Sign in again": a new login link, shown as the QR code.
 pub async fn sign_in_again() -> Result<(), String> {
-    ready_handle().await.ok_or_else(|| t!("remote_helper_not_running").to_string())?.login_again().await
+    ready_handle()
+        .await
+        .ok_or_else(|| t!("remote_helper_not_running").to_string())?
+        .login_again()
+        .await
 }
 
 /// Signs this computer out of Tailscale: logged out, the helper stopped, its state folder to the
@@ -345,7 +367,12 @@ pub async fn check_now() -> Vec<(String, PhoneState)> {
     }
     let path = store_path();
     let phones: Vec<RefreshDevice> = match AccountStore::load_sync(&Some(path.clone())) {
-        Ok(store) => store.refreshes().values().filter(|d| !d.is_mac).cloned().collect(),
+        Ok(store) => store
+            .refreshes()
+            .values()
+            .filter(|d| !d.is_mac)
+            .cloned()
+            .collect(),
         Err(e) => {
             log::warn!("Refresh from anywhere: can't read the settings: {e}");
             return Vec::new();
@@ -359,7 +386,11 @@ pub async fn check_now() -> Vec<(String, PhoneState)> {
             }
             let Some(_reaching) = begin_reach(&d.udid) else {
                 // A refresh pass has it now: its last state stands.
-                let last = hub_lock().phones.get(&d.udid).cloned().unwrap_or(PhoneState::NotReachable);
+                let last = hub_lock()
+                    .phones
+                    .get(&d.udid)
+                    .cloned()
+                    .unwrap_or(PhoneState::NotReachable);
                 return (d.udid, last);
             };
             let state = match tokio::time::timeout(CHECK_LIMIT, reach::reach(&d)).await {
@@ -372,7 +403,9 @@ pub async fn check_now() -> Vec<(String, PhoneState)> {
                 }
                 Ok(Err(state)) => state,
                 Err(_) => {
-                    hub_lock().phones.insert(d.udid.clone(), PhoneState::NotReachable);
+                    hub_lock()
+                        .phones
+                        .insert(d.udid.clone(), PhoneState::NotReachable);
                     PhoneState::NotReachable
                 }
             };
@@ -393,7 +426,11 @@ pub fn notices_due(
 ) -> Vec<(String, String)> {
     warnings
         .into_iter()
-        .filter(|(key, _)| shown.get(key).is_none_or(|at| now.duration_since(*at) >= KEY_NOTICE_GAP))
+        .filter(|(key, _)| {
+            shown
+                .get(key)
+                .is_none_or(|at| now.duration_since(*at) >= KEY_NOTICE_GAP)
+        })
         .collect()
 }
 
@@ -404,7 +441,9 @@ pub async fn notice_keys(store: &AccountStore) {
     if !store.remote_refresh() || made_up().is_some() {
         return;
     }
-    let Some(handle) = ready_handle().await else { return };
+    let Some(handle) = ready_handle().await else {
+        return;
+    };
     let status = handle.status().await;
     note_status(&status);
     let Ok(status) = status else { return };
@@ -414,7 +453,11 @@ pub async fn notice_keys(store: &AccountStore) {
     for (key, text) in due {
         hub_lock().key_noticed.insert(key, now);
         log::info!("Notice: {text}");
-        notify_rust::Notification::new().summary("Sidelight").body(&text).show().ok();
+        notify_rust::Notification::new()
+            .summary("Sidelight")
+            .body(&text)
+            .show()
+            .ok();
     }
 }
 
@@ -466,7 +509,10 @@ fn preview_snapshot(kind: &str) -> Snapshot {
         auth_url: None,
         self_name: "my-mac".into(),
         key_expiry: Some(now + days(150)),
-        peers: vec![peer("ipad148", "100.64.0.2"), peer("iphone171", "100.64.0.5")],
+        peers: vec![
+            peer("ipad148", "100.64.0.2"),
+            peer("iphone171", "100.64.0.5"),
+        ],
     };
     let mut phones = HashMap::new();
     let mut paired: HashSet<String> = HashSet::from(["preview-ipad".to_string()]);
@@ -495,13 +541,26 @@ fn preview_snapshot(kind: &str) -> Snapshot {
         }
         "signed-in" => {
             paired.insert("preview-iphone".into());
-            phones.insert("preview-ipad".into(), PhoneState::Ready(now - chrono::Duration::minutes(5)));
+            phones.insert(
+                "preview-ipad".into(),
+                PhoneState::Ready(now - chrono::Duration::minutes(5)),
+            );
             phones.insert("preview-iphone".into(), PhoneState::NeedsTrust);
         }
-        "broken" => return Snapshot { status: Err(t!("remote_helper_not_running").to_string()), phones, paired },
+        "broken" => {
+            return Snapshot {
+                status: Err(t!("remote_helper_not_running").to_string()),
+                phones,
+                paired,
+            };
+        }
         _ => {}
     }
-    Snapshot { status: Ok(status), phones, paired }
+    Snapshot {
+        status: Ok(status),
+        phones,
+        paired,
+    }
 }
 
 /// This computer's name on the tailnet: `sidelight-<computer name>`.
@@ -562,10 +621,19 @@ mod tests {
             PhoneState::Ready(now - Duration::hours(2)).line(now),
             "Ready · reached 2 hours ago"
         );
-        assert_eq!(PhoneState::NeedsCable.line(now), "Plug it in once to set it up");
+        assert_eq!(
+            PhoneState::NeedsCable.line(now),
+            "Plug it in once to set it up"
+        );
         assert_eq!(PhoneState::NeedsTrust.line(now), "Unlock it and tap Trust");
-        assert_eq!(PhoneState::NoTailscale.line(now), "Not found on your Tailscale");
-        assert_eq!(PhoneState::NotReachable.line(now), "Can't reach it right now");
+        assert_eq!(
+            PhoneState::NoTailscale.line(now),
+            "Not found on your Tailscale"
+        );
+        assert_eq!(
+            PhoneState::NotReachable.line(now),
+            "Can't reach it right now"
+        );
     }
 
     #[test]
@@ -574,7 +642,10 @@ mod tests {
         let line = |d| PhoneState::Ready(now - d).line(now);
         assert_eq!(line(Duration::seconds(20)), "Ready · reached just now");
         assert_eq!(line(Duration::minutes(1)), "Ready · reached 1 minute ago");
-        assert_eq!(line(Duration::minutes(45)), "Ready · reached 45 minutes ago");
+        assert_eq!(
+            line(Duration::minutes(45)),
+            "Ready · reached 45 minutes ago"
+        );
         assert_eq!(line(Duration::hours(1)), "Ready · reached 1 hour ago");
         assert_eq!(line(Duration::days(3)), "Ready · reached 3 days ago");
     }
@@ -588,7 +659,10 @@ mod tests {
         let helper = std::env::var("SIDELIGHT_TAILNET_HELPER").expect("SIDELIGHT_TAILNET_HELPER");
         let pid_of = || hub().lock().unwrap().process.as_ref().map(|p| p.pid());
         let switch = |on| {
-            AccountStore::load_sync(&Some(store_path())).unwrap().set_remote_refresh_sync(on).unwrap();
+            AccountStore::load_sync(&Some(store_path()))
+                .unwrap()
+                .set_remote_refresh_sync(on)
+                .unwrap();
             apply_switch(Switched::AtLaunch);
         };
         switch(true);
@@ -596,7 +670,10 @@ mod tests {
         assert!(handle().is_some());
 
         // Killed: started again once HELPER_RETRY_GAP has passed.
-        std::process::Command::new("kill").args(["-9", &first.to_string()]).status().unwrap();
+        std::process::Command::new("kill")
+            .args(["-9", &first.to_string()])
+            .status()
+            .unwrap();
         std::thread::sleep(std::time::Duration::from_millis(300));
         assert!(handle().is_none());
         std::thread::sleep(HELPER_RETRY_GAP);
@@ -607,14 +684,20 @@ mod tests {
         // Switched off: nothing left.
         switch(false);
         assert!(handle().is_none());
-        let alive = std::process::Command::new("kill").args(["-0", &second.to_string()]).status().unwrap();
+        let alive = std::process::Command::new("kill")
+            .args(["-0", &second.to_string()])
+            .status()
+            .unwrap();
         assert!(!alive.success(), "helper {second} still running");
 
         // Started again at once, and again over one that was killed a moment ago.
         let state = state_dir();
         let t = std::time::Instant::now();
         let a = TailnetProcess::start(helper.as_ref(), &state, "sidelight-test").unwrap();
-        std::process::Command::new("kill").args(["-9", &a.pid().to_string()]).status().unwrap();
+        std::process::Command::new("kill")
+            .args(["-9", &a.pid().to_string()])
+            .status()
+            .unwrap();
         let b = TailnetProcess::start(helper.as_ref(), &state, "sidelight-test").unwrap();
         assert!(t.elapsed() < std::time::Duration::from_secs(10));
         drop(a);
@@ -631,8 +714,14 @@ mod tests {
         assert_eq!(helper_step(true, Some(true), 0, false, Some(half)), Use);
         assert_eq!(helper_step(true, Some(false), 0, false, Some(gap)), Restart); // it died
         assert_eq!(helper_step(true, Some(false), 0, false, Some(half)), Wait); // it died just after starting
-        assert_eq!(helper_step(true, Some(true), HUNG_AFTER, false, Some(gap)), Restart); // it hangs
-        assert_eq!(helper_step(true, Some(true), HUNG_AFTER, false, Some(half)), Use);
+        assert_eq!(
+            helper_step(true, Some(true), HUNG_AFTER, false, Some(gap)),
+            Restart
+        ); // it hangs
+        assert_eq!(
+            helper_step(true, Some(true), HUNG_AFTER, false, Some(half)),
+            Use
+        );
         assert_eq!(helper_step(true, None, 0, false, None), Start);
         assert_eq!(helper_step(true, None, 0, false, Some(half)), Wait); // a start failed just now
         assert_eq!(helper_step(true, None, 0, false, Some(gap)), Start); // and is tried again
@@ -665,7 +754,10 @@ mod tests {
         assert_eq!(notices_due(warnings.clone(), &shown, start), warnings);
         shown.insert("this computer".to_string(), start);
         let an_hour = start + std::time::Duration::from_secs(3600);
-        assert_eq!(notices_due(warnings.clone(), &shown, an_hour), vec![warnings[1].clone()]);
+        assert_eq!(
+            notices_due(warnings.clone(), &shown, an_hour),
+            vec![warnings[1].clone()]
+        );
         let a_day = start + KEY_NOTICE_GAP;
         assert_eq!(notices_due(warnings.clone(), &shown, a_day), warnings);
     }
@@ -680,7 +772,10 @@ mod tests {
     #[test]
     fn node_names() {
         assert_eq!(node_name("My-MacBook-Air"), "sidelight-my-macbook-air");
-        assert_eq!(node_name("DESKTOP_9K2 PC.local"), "sidelight-desktop-9k2-pc");
+        assert_eq!(
+            node_name("DESKTOP_9K2 PC.local"),
+            "sidelight-desktop-9k2-pc"
+        );
         assert_eq!(node_name("  "), "sidelight");
         assert_eq!(node_name("Café Mac"), "sidelight-caf-mac");
         assert!(node_name(&"x".repeat(100)).len() <= 63);

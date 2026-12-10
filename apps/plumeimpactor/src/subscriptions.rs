@@ -1,6 +1,6 @@
-use rust_i18n::t;
 use iced::{Subscription, window};
 use idevice::usbmuxd::UsbmuxdAddr;
+use rust_i18n::t;
 use std::sync::Arc;
 use tray_icon::{TrayIconEvent, menu::MenuEvent};
 
@@ -370,7 +370,10 @@ pub(crate) async fn run_installation(
             if let Some(dev) = &device {
                 if let Some(other) = signer.keep_installed_keychain(&bundle, dev, team_id).await {
                     let message = t!("other_id_message", device = dev.name, team = other);
-                    if !crate::certificate_reset::request_confirmation(&t!("other_id_title"), &message) {
+                    if !crate::certificate_reset::request_confirmation(
+                        &t!("other_id_title"),
+                        &message,
+                    ) {
                         return Err("Installation cancelled".to_string());
                     }
                 }
@@ -429,7 +432,10 @@ pub(crate) async fn run_installation(
                         // Some libraries expect this future to be processed.
                         // We ensure it sends and resolves immediately.
                         Box::pin(async move {
-                            let _ = tx.send((t!("progress_installing_step").to_string(), 70 + (progress / 5)));
+                            let _ = tx.send((
+                                t!("progress_installing_step").to_string(),
+                                70 + (progress / 5),
+                            ));
                         })
                     };
                     // Sends only what changed when the app is already on the phone; otherwise the whole app.

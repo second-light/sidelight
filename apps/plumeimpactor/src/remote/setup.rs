@@ -35,7 +35,11 @@ pub enum Candidate<'a> {
 
 /// Where to look for the phone, best first: what was typed in Settings, then the account's iOS
 /// devices named after its model (`ipad148`, `ipad148-1`, …), online ones first.
-pub fn candidates<'a>(status: &'a TailnetStatus, base: &str, typed: Option<&str>) -> Vec<Candidate<'a>> {
+pub fn candidates<'a>(
+    status: &'a TailnetStatus,
+    base: &str,
+    typed: Option<&str>,
+) -> Vec<Candidate<'a>> {
     let mut out: Vec<Candidate<'a>> = Vec::new();
     if let Some(typed) = typed.map(str::trim).filter(|t| !t.is_empty()) {
         if let Ok(ip) = typed.parse::<IpAddr>() {
@@ -43,14 +47,25 @@ pub fn candidates<'a>(status: &'a TailnetStatus, base: &str, typed: Option<&str>
                 Some(p) => out.push(Candidate::Peer(p)),
                 None => return vec![Candidate::Address(ip)],
             }
-        } else if let Some(p) = status.peers.iter().find(|p| p.name.eq_ignore_ascii_case(typed)) {
+        } else if let Some(p) = status
+            .peers
+            .iter()
+            .find(|p| p.name.eq_ignore_ascii_case(typed))
+        {
             out.push(Candidate::Peer(p));
         }
     }
-    let mut found: Vec<&Peer> = status.peers.iter().filter(|p| p.os == "iOS" && is_named(&p.name, base)).collect();
+    let mut found: Vec<&Peer> = status
+        .peers
+        .iter()
+        .filter(|p| p.os == "iOS" && is_named(&p.name, base))
+        .collect();
     found.sort_by_key(|p| !p.online);
     for p in found {
-        if !out.iter().any(|c| matches!(c, Candidate::Peer(q) if q.name == p.name)) {
+        if !out
+            .iter()
+            .any(|c| matches!(c, Candidate::Peer(q) if q.name == p.name))
+        {
             out.push(Candidate::Peer(p));
         }
     }
@@ -75,7 +90,10 @@ pub fn forgotten(ip: IpAddr, known: &RemoteLink, status: &TailnetStatus) -> bool
         return true;
     }
     let base = known.name.as_deref().unwrap_or("");
-    let mut named = status.peers.iter().filter(|p| p.os == "iOS" && is_named(&p.name, base));
+    let mut named = status
+        .peers
+        .iter()
+        .filter(|p| p.os == "iOS" && is_named(&p.name, base));
     match (named.next(), named.next()) {
         (Some(only), None) => only.ips.contains(&ip),
         _ => false,
@@ -91,7 +109,10 @@ pub fn make_private(path: &Path) {
             && meta.permissions().mode() & 0o077 != 0
             && let Err(e) = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
         {
-            log::warn!("Refresh from anywhere: can't make {} private: {e}", path.display());
+            log::warn!(
+                "Refresh from anywhere: can't make {} private: {e}",
+                path.display()
+            );
         }
     }
     #[cfg(not(unix))]
@@ -134,13 +155,22 @@ pub async fn pair_phone(device: &Device) {
         return;
     }
     let udid = device.udid.clone();
-    if !hub().lock().unwrap_or_else(|e| e.into_inner()).pairing.insert(udid.clone()) {
+    if !hub()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .pairing
+        .insert(udid.clone())
+    {
         return;
     }
     struct Done(String);
     impl Drop for Done {
         fn drop(&mut self) {
-            hub().lock().unwrap_or_else(|e| e.into_inner()).pairing.remove(&self.0);
+            hub()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .pairing
+                .remove(&self.0);
         }
     }
     let _done = Done(udid.clone());
@@ -148,8 +178,16 @@ pub async fn pair_phone(device: &Device) {
     if !pairing_path(&udid).exists() {
         let text = t!("remote_trust_notice", phone = device.name).to_string();
         log::info!("Notice: {text}");
-        notify_rust::Notification::new().summary("Sidelight").body(&text).show().ok();
-        hub().lock().unwrap_or_else(|e| e.into_inner()).phones.insert(udid.clone(), PhoneState::NeedsTrust);
+        notify_rust::Notification::new()
+            .summary("Sidelight")
+            .body(&text)
+            .show()
+            .ok();
+        hub()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .phones
+            .insert(udid.clone(), PhoneState::NeedsTrust);
     }
     match tokio::time::timeout(TRUST_WAIT, device.ensure_remote_pairing(get_data_path())).await {
         Ok(Ok(_)) => {
@@ -162,22 +200,35 @@ pub async fn pair_phone(device: &Device) {
             return;
         }
         Err(_) => {
-            log::warn!("Refresh from anywhere: no answer from {} within 3 minutes", device.name);
+            log::warn!(
+                "Refresh from anywhere: no answer from {} within 3 minutes",
+                device.name
+            );
             pairing_ended(&udid);
             return;
         }
     }
-    hub().lock().unwrap_or_else(|e| e.into_inner()).phones.remove(&udid);
+    hub()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .phones
+        .remove(&udid);
 
     let name = match device.product_type().await {
         Ok(product) => tailscale_name(&product),
         Err(e) => {
-            log::warn!("Refresh from anywhere: can't read {}'s model: {e}", device.name);
+            log::warn!(
+                "Refresh from anywhere: can't read {}'s model: {e}",
+                device.name
+            );
             return;
         }
     };
     let saved = AccountStore::load_sync(&Some(store_path())).and_then(|mut store| {
-        let mut link = store.get_refresh_device(&udid).map(|d| d.remote.clone()).unwrap_or_default();
+        let mut link = store
+            .get_refresh_device(&udid)
+            .map(|d| d.remote.clone())
+            .unwrap_or_default();
         if link.name.as_deref() == Some(name.as_str()) {
             return Ok(());
         }
@@ -185,7 +236,10 @@ pub async fn pair_phone(device: &Device) {
         store.set_remote_link_sync(&udid, link)
     });
     if let Err(e) = saved {
-        log::warn!("Refresh from anywhere: can't save {}'s Tailscale name: {e}", device.name);
+        log::warn!(
+            "Refresh from anywhere: can't save {}'s Tailscale name: {e}",
+            device.name
+        );
     }
 }
 
@@ -201,7 +255,10 @@ pub fn pair_in_background(device: Device) {
         return;
     }
     std::thread::spawn(move || {
-        match tokio::runtime::Builder::new_current_thread().enable_all().build() {
+        match tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+        {
             Ok(rt) => rt.block_on(pair_phone(&device)),
             Err(e) => log::warn!("Refresh from anywhere: {e}"),
         }
@@ -213,7 +270,10 @@ pub fn pair_connected() {
     let Some(devices) = crate::screen::refresh_daemon_devices() else {
         return;
     };
-    let now: Vec<Device> = devices.lock().map(|d| d.values().cloned().collect()).unwrap_or_default();
+    let now: Vec<Device> = devices
+        .lock()
+        .map(|d| d.values().cloned().collect())
+        .unwrap_or_default();
     for device in now {
         pair_in_background(device);
     }
@@ -235,10 +295,19 @@ pub async fn locate_and_open(
     make_private(&path);
     let known = &device.remote;
     let mut tries: Vec<IpAddr> = known.address.into_iter().collect();
-    for c in candidates(status, known.name.as_deref().unwrap_or(""), known.typed_name.as_deref()) {
+    for c in candidates(
+        status,
+        known.name.as_deref().unwrap_or(""),
+        known.typed_name.as_deref(),
+    ) {
         let ip = match c {
             Candidate::Peer(p) if !p.online => continue,
-            Candidate::Peer(p) => p.ips.iter().copied().find(IpAddr::is_ipv4).or(p.ips.first().copied()),
+            Candidate::Peer(p) => p
+                .ips
+                .iter()
+                .copied()
+                .find(IpAddr::is_ipv4)
+                .or(p.ips.first().copied()),
             Candidate::Address(ip) => Some(ip),
         };
         if let Some(ip) = ip.filter(|ip| !tries.contains(ip)) {
@@ -250,13 +319,17 @@ pub async fn locate_and_open(
     }
     for ip in tries {
         let connect = |port| async move {
-            handle.connect(ip, port).await.map_err(plume_utils::Error::Other)
+            handle
+                .connect(ip, port)
+                .await
+                .map_err(plume_utils::Error::Other)
         };
         let stored_port = known.port.filter(|_| Some(ip) == known.address);
         let Some(door) = find_door(connect, stored_port).await else {
             continue;
         };
-        let Ok(mut pairing) = idevice::remote_pairing::RpPairingFile::read_from_file(&path).await else {
+        let Ok(mut pairing) = idevice::remote_pairing::RpPairingFile::read_from_file(&path).await
+        else {
             return Err(PhoneState::NeedsCable);
         };
         match open_tunnel(connect, door, &mut pairing).await {
@@ -329,14 +402,23 @@ mod tests {
     #[test]
     fn candidates_by_model_name() {
         let s = status();
-        assert_eq!(names(&candidates(&s, "ipad148", None)), ["ipad148-1", "ipad148"]);
+        assert_eq!(
+            names(&candidates(&s, "ipad148", None)),
+            ["ipad148-1", "ipad148"]
+        );
     }
 
     #[test]
     fn candidates_by_typed_address() {
         let s = status();
-        assert_eq!(names(&candidates(&s, "ipad148", Some("100.64.0.9"))), ["100.64.0.9"]);
-        assert_eq!(names(&candidates(&s, "ipad148", Some("100.64.0.3"))), ["ipad148-1", "ipad148"]);
+        assert_eq!(
+            names(&candidates(&s, "ipad148", Some("100.64.0.9"))),
+            ["100.64.0.9"]
+        );
+        assert_eq!(
+            names(&candidates(&s, "ipad148", Some("100.64.0.3"))),
+            ["ipad148-1", "ipad148"]
+        );
     }
 
     #[test]
@@ -349,13 +431,21 @@ mod tests {
             ..RemoteLink::default()
         };
         // Where it was last reached.
-        assert!(forgotten(ip("100.64.0.3"), &link(Some("100.64.0.3"), "ipad148"), &s));
+        assert!(forgotten(
+            ip("100.64.0.3"),
+            &link(Some("100.64.0.3"), "ipad148"),
+            &s
+        ));
         // Never reached yet: the only device on the account named after its model.
         assert!(forgotten(ip("100.64.0.7"), &link(None, "home-ipad"), &s));
         // Two named after its model (an old entry and a new one): either could be another phone.
         assert!(!forgotten(ip("100.64.0.3"), &link(None, "ipad148"), &s));
         // Somewhere else altogether.
-        assert!(!forgotten(ip("100.64.0.9"), &link(Some("100.64.0.3"), "ipad148"), &s));
+        assert!(!forgotten(
+            ip("100.64.0.9"),
+            &link(Some("100.64.0.3"), "ipad148"),
+            &s
+        ));
     }
 
     #[cfg(unix)]
@@ -364,10 +454,17 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let dir = std::env::temp_dir().join(format!("sidelight_private_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let mode = |name: &str| std::fs::metadata(dir.join(name)).unwrap().permissions().mode() & 0o777;
+        let mode = |name: &str| {
+            std::fs::metadata(dir.join(name))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777
+        };
         for name in ["plume_U1.plist", "accounts.json"] {
             std::fs::write(dir.join(name), b"x").unwrap();
-            std::fs::set_permissions(dir.join(name), std::fs::Permissions::from_mode(0o644)).unwrap();
+            std::fs::set_permissions(dir.join(name), std::fs::Permissions::from_mode(0o644))
+                .unwrap();
         }
         make_all_private(&dir);
         let (pairing, other) = (mode("plume_U1.plist"), mode("accounts.json"));
@@ -379,8 +476,12 @@ mod tests {
     #[test]
     fn a_pairing_not_made_stops_asking_for_trust() {
         let hub = || super::super::hub_lock();
-        hub().phones.insert("trust-1".into(), PhoneState::NeedsTrust);
-        hub().phones.insert("trust-2".into(), PhoneState::NotReachable);
+        hub()
+            .phones
+            .insert("trust-1".into(), PhoneState::NeedsTrust);
+        hub()
+            .phones
+            .insert("trust-2".into(), PhoneState::NotReachable);
         pairing_ended("trust-1");
         pairing_ended("trust-2");
         assert_eq!(hub().phones.get("trust-1"), None);
@@ -390,6 +491,9 @@ mod tests {
     #[test]
     fn candidates_by_typed_name() {
         let s = status();
-        assert_eq!(names(&candidates(&s, "ipad148", Some("Home-iPad"))), ["home-ipad", "ipad148-1", "ipad148"]);
+        assert_eq!(
+            names(&candidates(&s, "ipad148", Some("Home-iPad"))),
+            ["home-ipad", "ipad148-1", "ipad148"]
+        );
     }
 }

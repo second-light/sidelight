@@ -152,7 +152,13 @@ impl RefreshDaemon {
                     // A phone that can't be reached counts as not connected.
                     let paired = crate::remote::setup::pairing_path(udid).exists();
                     let waits = self.local_only.lock().unwrap().contains(&app.path);
-                    let way = route(device.is_some(), remote_on, refresh_device.is_mac, paired, waits);
+                    let way = route(
+                        device.is_some(),
+                        remote_on,
+                        refresh_device.is_mac,
+                        paired,
+                        waits,
+                    );
                     let reached_now = match (way, device) {
                         (Route::Local, Some(device)) => {
                             crate::remote::hub_lock().away.remove(udid);
@@ -170,7 +176,9 @@ impl RefreshDaemon {
                                 };
                                 reached.insert(udid.clone(), r);
                             }
-                            reached[udid].clone().map(|(device, direct)| (device, Some(direct)))
+                            reached[udid]
+                                .clone()
+                                .map(|(device, direct)| (device, Some(direct)))
                         }
                         _ => None,
                     };
@@ -186,13 +194,18 @@ impl RefreshDaemon {
                     };
 
                     let result = match remote {
-                        None => self.refresh_app(&store, refresh_device, app, &device, None).await,
+                        None => {
+                            self.refresh_app(&store, refresh_device, app, &device, None)
+                                .await
+                        }
                         Some(direct) => tokio::time::timeout(
                             REMOTE_RESIGN_LIMIT,
                             self.refresh_app(&store, refresh_device, app, &device, Some(direct)),
                         )
                         .await
-                        .unwrap_or_else(|_| Err("it took more than 30 minutes through Tailscale".into())),
+                        .unwrap_or_else(|_| {
+                            Err("it took more than 30 minutes through Tailscale".into())
+                        }),
                     };
                     match result {
                         Ok(()) => {
@@ -284,10 +297,13 @@ impl RefreshDaemon {
         let due = store.as_ref().is_some_and(|s| {
             s.refreshes().values().filter(|d| !d.is_mac).any(|d| {
                 let paired = crate::remote::setup::pairing_path(&d.udid).exists();
-                d.apps.iter().any(|a| keeps_awake(a, now, paired, local_only.contains(&a.path)))
+                d.apps
+                    .iter()
+                    .any(|a| keeps_awake(a, now, paired, local_only.contains(&a.path)))
             })
         });
-        let hold = crate::awake::should_hold(remote_on, due, remote_on && due && crate::awake::on_mains());
+        let hold =
+            crate::awake::should_hold(remote_on, due, remote_on && due && crate::awake::on_mains());
         let mut awake = self.awake.lock().unwrap_or_else(|e| e.into_inner());
         if hold && awake.is_none() {
             *awake = crate::awake::KeepAwake::hold();
@@ -307,16 +323,27 @@ impl RefreshDaemon {
                 crate::remote::hub_lock().away.insert(udid.clone());
                 let saved = crate::remote::reach::save_link(&self.store_path, udid, link);
                 if let Err(e) = saved {
-                    log::warn!("Couldn't save where {} was reached: {e}", refresh_device.name);
+                    log::warn!(
+                        "Couldn't save where {} was reached: {e}",
+                        refresh_device.name
+                    );
                 }
                 Some((device, direct))
             }
             Err(state) => {
-                log::info!("Refresh from anywhere: {} not reached ({state:?})", refresh_device.name);
+                log::info!(
+                    "Refresh from anywhere: {} not reached ({state:?})",
+                    refresh_device.name
+                );
                 if state == PhoneState::NeedsCable && before != Some(PhoneState::NeedsCable) {
-                    let text = rust_i18n::t!("remote_needs_cable_notice", phone = refresh_device.name);
+                    let text =
+                        rust_i18n::t!("remote_needs_cable_notice", phone = refresh_device.name);
                     log::info!("Notice: {text}");
-                    notify_rust::Notification::new().summary("Sidelight").body(&text).show().ok();
+                    notify_rust::Notification::new()
+                        .summary("Sidelight")
+                        .body(&text)
+                        .show()
+                        .ok();
                 }
                 None
             }
@@ -442,7 +469,10 @@ impl RefreshDaemon {
                 .await
                 .and_then(|mut s| s.mark_resign_owed_sync(&refresh_device.account));
             if let Err(e) = marked {
-                log::error!("Couldn't note that {}'s apps need signing again: {e}", refresh_device.account);
+                log::error!(
+                    "Couldn't note that {}'s apps need signing again: {e}",
+                    refresh_device.account
+                );
             }
         }
         let owed = identity_is_new || self.resign_owed(&refresh_device.udid, &app.path).await;
@@ -463,9 +493,17 @@ impl RefreshDaemon {
             let theirs = crate::remote::reach::profile_end_on_phone(device, &app.path).await;
             if crate::remote::reach::already_renewed(theirs, runs_out(app)) {
                 let theirs = theirs.unwrap_or_else(Utc::now);
-                log::info!("{:?} was renewed on the device already (to {theirs}); schedule only", app.path);
+                log::info!(
+                    "{:?} was renewed on the device already (to {theirs}); schedule only",
+                    app.path
+                );
                 return self
-                    .set_refresh_schedule(&refresh_device.udid, app, theirs - chrono::Duration::days(DAYS_EARLY), false)
+                    .set_refresh_schedule(
+                        &refresh_device.udid,
+                        app,
+                        theirs - chrono::Duration::days(DAYS_EARLY),
+                        false,
+                    )
                     .await;
             }
         }
@@ -482,13 +520,18 @@ impl RefreshDaemon {
                 None => profiles.await?,
                 Some(_) => tokio::time::timeout(REMOTE_PROFILE_LIMIT, profiles)
                     .await
-                    .map_err(|_| "new profiles took more than 5 minutes through Tailscale".to_string())??,
+                    .map_err(|_| {
+                        "new profiles took more than 5 minutes through Tailscale".to_string()
+                    })??,
             }
         } else {
             None
         };
         if let Some(reason) = &refused {
-            log::warn!("New profile not taken ({reason}); signing {:?} again instead", app.path);
+            log::warn!(
+                "New profile not taken ({reason}); signing {:?} again instead",
+                app.path
+            );
         }
         if !quick || refused.is_some() {
             // Never put the kept copy over a different version installed since.
@@ -568,8 +611,14 @@ impl RefreshDaemon {
 
         let mut signer = Signer::new(Some(signing_identity), options);
 
-        if let Some(other) = signer.keep_installed_keychain(&bundle, device, team_id).await {
-            log::warn!("{:?} is on the device from another team ({other})", app.path);
+        if let Some(other) = signer
+            .keep_installed_keychain(&bundle, device, team_id)
+            .await
+        {
+            log::warn!(
+                "{:?} is on the device from another team ({other})",
+                app.path
+            );
         }
 
         signer
@@ -653,11 +702,13 @@ impl RefreshDaemon {
 
     /// True when the app's copy on the device still has to be signed again (`mark_resign_owed_sync`).
     async fn resign_owed(&self, udid: &str, app_path: &Path) -> bool {
-        AccountStore::load(&Some(self.store_path.clone())).await.is_ok_and(|s| {
-            s.get_refresh_device(udid)
-                .and_then(|d| d.apps.iter().find(|a| a.path == app_path))
-                .is_some_and(|a| a.resign_owed)
-        })
+        AccountStore::load(&Some(self.store_path.clone()))
+            .await
+            .is_ok_and(|s| {
+                s.get_refresh_device(udid)
+                    .and_then(|d| d.apps.iter().find(|a| a.path == app_path))
+                    .is_some_and(|a| a.resign_owed)
+            })
     }
 
     async fn update_refresh_schedule(
@@ -666,7 +717,8 @@ impl RefreshDaemon {
         app: &plume_store::RefreshApp,
         resigned: bool,
     ) -> Result<(), String> {
-        self.set_refresh_schedule(udid, app, refresh_time(&app.path)?, resigned).await
+        self.set_refresh_schedule(udid, app, refresh_time(&app.path)?, resigned)
+            .await
     }
 
     /// Saves the app's next renewal; `resigned` when it was signed and installed again, which
@@ -678,7 +730,6 @@ impl RefreshDaemon {
         scheduled_refresh: DateTime<Utc>,
         resigned: bool,
     ) -> Result<(), String> {
-
         // Read afresh: an install or Forget may have changed the list while this refresh ran.
         let mut store = AccountStore::load(&Some(self.store_path.clone()))
             .await
@@ -692,9 +743,17 @@ impl RefreshDaemon {
                 existing_app.resign_owed = false;
             }
             #[cfg(target_os = "macos")]
-            let moved = match reminder_step(store.remote_refresh(), store.remind_on_phone(), updated_device.is_mac) {
+            let moved = match reminder_step(
+                store.remote_refresh(),
+                store.remind_on_phone(),
+                updated_device.is_mac,
+            ) {
                 ReminderStep::Nothing => None,
-                step => Some((existing_app.clone(), updated_device.name.clone(), step == ReminderStep::Set)),
+                step => Some((
+                    existing_app.clone(),
+                    updated_device.name.clone(),
+                    step == ReminderStep::Set,
+                )),
             };
             store
                 .add_or_update_refresh_device_sync(updated_device)
@@ -762,7 +821,11 @@ pub(crate) enum Renewal {
 /// New profiles are enough only when the copy on the device is there and was signed with this
 /// computer's current certificate (nothing owed); a Mac always installs again.
 pub(crate) fn renewal(is_mac: bool, resign_owed: bool, installed: bool) -> Renewal {
-    if !is_mac && !resign_owed && installed { Renewal::Profiles } else { Renewal::Resign }
+    if !is_mac && !resign_owed && installed {
+        Renewal::Profiles
+    } else {
+        Renewal::Resign
+    }
 }
 
 /// Which way a pass tries a device with an app that's due.
@@ -778,7 +841,13 @@ pub(crate) enum Route {
 
 /// The cable and the same Wi-Fi first; Tailscale only with the switch on, for a paired phone, and
 /// never for an app too big to send that way (it waits for the cable or the same Wi-Fi).
-pub(crate) fn route(connected: bool, remote_on: bool, is_mac: bool, paired: bool, waits_for_local: bool) -> Route {
+pub(crate) fn route(
+    connected: bool,
+    remote_on: bool,
+    is_mac: bool,
+    paired: bool,
+    waits_for_local: bool,
+) -> Route {
     if connected {
         Route::Local
     } else if remote_on && !is_mac && paired && !waits_for_local {
@@ -812,7 +881,12 @@ pub(crate) fn reminder_step(remote_on: bool, remind_on: bool, is_mac: bool) -> R
 
 /// An app keeps the computer awake while it's due and hasn't run out, its phone is paired, and
 /// it isn't waiting for the cable or the same Wi-Fi.
-pub(crate) fn keeps_awake(app: &plume_store::RefreshApp, now: DateTime<Utc>, paired: bool, waits_for_local: bool) -> bool {
+pub(crate) fn keeps_awake(
+    app: &plume_store::RefreshApp,
+    now: DateTime<Utc>,
+    paired: bool,
+    waits_for_local: bool,
+) -> bool {
     paired && !waits_for_local && app.scheduled_refresh <= now && runs_out(app) > now
 }
 

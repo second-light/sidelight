@@ -35,7 +35,10 @@ pub enum Setup {
 impl Setup {
     /// Setting up is under way, so nothing else changes the line.
     fn under_way(&self) -> bool {
-        matches!(self, Setup::Downloading { .. } | Setup::Allow | Setup::Installing)
+        matches!(
+            self,
+            Setup::Downloading { .. } | Setup::Allow | Setup::Installing
+        )
     }
 }
 
@@ -53,7 +56,8 @@ impl From<Step> for Setup {
 /// Support.
 pub fn can_set_up() -> bool {
     #[cfg(windows)]
-    return !plume_utils::device_service_setup::installed() && plume_utils::device_service_setup::supported();
+    return !plume_utils::device_service_setup::installed()
+        && plume_utils::device_service_setup::supported();
     #[cfg(not(windows))]
     false
 }
@@ -131,7 +135,9 @@ pub fn after_setup(result: Result<(), String>, answering: bool, phone: bool) -> 
 /// long the service hasn't answered (`None` while it answers).
 pub fn after_wait(line: Option<Setup>, silent_for: Option<std::time::Duration>) -> Option<Setup> {
     match line {
-        Some(Setup::Ready) if silent_for.is_some_and(|silent| silent >= SERVICE_START) => Some(Setup::Restart),
+        Some(Setup::Ready) if silent_for.is_some_and(|silent| silent >= SERVICE_START) => {
+            Some(Setup::Restart)
+        }
         line => line,
     }
 }
@@ -155,35 +161,86 @@ fn failure_words(error: &SetupError) -> String {
 pub fn view(look: Look, setup: &Setup) -> Element<'_, Message> {
     let mb = |bytes: u64| (bytes as f64 / 1e6).round() as u64;
     let (tone, words, help, button) = match setup {
-        Setup::Missing => (Tone::Action, t!("devsvc_missing"), t!("devsvc_missing_help"), Some(t!("devsvc_set_up"))),
+        Setup::Missing => (
+            Tone::Action,
+            t!("devsvc_missing"),
+            t!("devsvc_missing_help"),
+            Some(t!("devsvc_set_up")),
+        ),
         // Before Apple's catalogue gives the size.
-        Setup::Downloading { total: 0, .. } => {
-            (Tone::Quiet, t!("devsvc_downloading"), t!("devsvc_missing_help"), None)
-        }
+        Setup::Downloading { total: 0, .. } => (
+            Tone::Quiet,
+            t!("devsvc_downloading"),
+            t!("devsvc_missing_help"),
+            None,
+        ),
         Setup::Downloading { done, total } => (
             Tone::Quiet,
             t!("devsvc_downloading"),
-            t!("devsvc_downloading_help", done = mb(*done), total = mb(*total)),
+            t!(
+                "devsvc_downloading_help",
+                done = mb(*done),
+                total = mb(*total)
+            ),
             None,
         ),
-        Setup::Allow => (Tone::Quiet, t!("devsvc_allow"), t!("devsvc_allow_help"), None),
-        Setup::Installing => (Tone::Quiet, t!("devsvc_installing"), t!("devsvc_installing_help"), None),
-        Setup::Ready => (Tone::Good, t!("devsvc_ready"), t!("devsvc_ready_help"), None),
-        Setup::Restart => (Tone::Action, t!("devsvc_restart"), t!("devsvc_restart_help"), None),
-        Setup::Failed(why) => (Tone::Bad, t!("devsvc_failed"), why.clone().into(), Some(t!("devsvc_try_again"))),
+        Setup::Allow => (
+            Tone::Quiet,
+            t!("devsvc_allow"),
+            t!("devsvc_allow_help"),
+            None,
+        ),
+        Setup::Installing => (
+            Tone::Quiet,
+            t!("devsvc_installing"),
+            t!("devsvc_installing_help"),
+            None,
+        ),
+        Setup::Ready => (
+            Tone::Good,
+            t!("devsvc_ready"),
+            t!("devsvc_ready_help"),
+            None,
+        ),
+        Setup::Restart => (
+            Tone::Action,
+            t!("devsvc_restart"),
+            t!("devsvc_restart_help"),
+            None,
+        ),
+        Setup::Failed(why) => (
+            Tone::Bad,
+            t!("devsvc_failed"),
+            why.clone().into(),
+            Some(t!("devsvc_try_again")),
+        ),
     };
-    let mut line = row![status(look, tone, words.into(), vec![(help.into(), false)], iced::Length::Shrink)]
-        .spacing(GAP)
-        .align_y(Alignment::Center);
+    let mut line = row![status(
+        look,
+        tone,
+        words.into(),
+        vec![(help.into(), false)],
+        iced::Length::Shrink
+    )]
+    .spacing(GAP)
+    .align_y(Alignment::Center);
     if let Setup::Downloading { done, total } = *setup
         && total > 0
     {
-        let bar = progress_bar(0.0..=total as f32, done as f32).length(BAR_W).girth(BAR_H).style(move |_| style::bar(look, BAR_H));
+        let bar = progress_bar(0.0..=total as f32, done as f32)
+            .length(BAR_W)
+            .girth(BAR_H)
+            .style(move |_| style::bar(look, BAR_H));
         line = line.push(bar);
     }
     line = line.push(Space::new().width(Fill));
     if let Some(button) = button {
-        line = line.push(parts::small(look, button.into(), None, Some(Message::SetUpDeviceService)));
+        line = line.push(parts::small(
+            look,
+            button.into(),
+            None,
+            Some(Message::SetUpDeviceService),
+        ));
     }
     container(line)
         .width(Fill)
@@ -195,7 +252,12 @@ pub fn view(look: Look, setup: &Setup) -> Element<'_, Message> {
 /// The box's room between its parts, its padding, and the download bar's size (board 6). Board 6 has 10 above and
 /// below; iced sets the two lines 2.5 points tighter than the board's browser.
 const GAP: f32 = 12.0;
-const PADDING: Padding = Padding { top: 11.5, right: 12.0, bottom: 11.0, left: 13.0 };
+const PADDING: Padding = Padding {
+    top: 11.5,
+    right: 12.0,
+    bottom: 11.0,
+    left: 13.0,
+};
 const BAR_W: f32 = 120.0;
 const BAR_H: f32 = 4.0;
 
@@ -205,30 +267,42 @@ const BAR_H: f32 = 4.0;
 /// downloaded or installed.
 pub fn preview() -> Option<Setup> {
     option_env!("SIDELIGHT_TEST_SWITCHES")?;
-    Some(match std::env::var("SIDELIGHT_PREVIEW_DEVICE_SERVICE").ok()?.as_str() {
-        "missing" => Setup::Missing,
-        "finding" => Setup::Downloading { done: 0, total: 0 },
-        "downloading" => Setup::Downloading { done: 12_600_000, total: 40_308_736 },
-        "allow" => Setup::Allow,
-        "installing" => Setup::Installing,
-        "ready" => Setup::Ready,
-        "restart" => Setup::Restart,
-        "failed" => Setup::Failed(failure_words(&SetupError::NotAllowed)),
-        "failed-listed" => Setup::Failed(failure_words(&SetupError::NotListed)),
-        "failed-download" => Setup::Failed(failure_words(&SetupError::Download(String::new()))),
-        "failed-save" => Setup::Failed(failure_words(&SetupError::Saving(String::new()))),
-        "failed-apple" => Setup::Failed(failure_words(&SetupError::NotApple)),
-        "failed-busy" => Setup::Failed(failure_words(&SetupError::InstallInProgress)),
-        "failed-code" => Setup::Failed(failure_words(&SetupError::InstallFailed(1603))),
-        _ => return None,
-    })
+    Some(
+        match std::env::var("SIDELIGHT_PREVIEW_DEVICE_SERVICE")
+            .ok()?
+            .as_str()
+        {
+            "missing" => Setup::Missing,
+            "finding" => Setup::Downloading { done: 0, total: 0 },
+            "downloading" => Setup::Downloading {
+                done: 12_600_000,
+                total: 40_308_736,
+            },
+            "allow" => Setup::Allow,
+            "installing" => Setup::Installing,
+            "ready" => Setup::Ready,
+            "restart" => Setup::Restart,
+            "failed" => Setup::Failed(failure_words(&SetupError::NotAllowed)),
+            "failed-listed" => Setup::Failed(failure_words(&SetupError::NotListed)),
+            "failed-download" => Setup::Failed(failure_words(&SetupError::Download(String::new()))),
+            "failed-save" => Setup::Failed(failure_words(&SetupError::Saving(String::new()))),
+            "failed-apple" => Setup::Failed(failure_words(&SetupError::NotApple)),
+            "failed-busy" => Setup::Failed(failure_words(&SetupError::InstallInProgress)),
+            "failed-code" => Setup::Failed(failure_words(&SetupError::InstallFailed(1603))),
+            _ => return None,
+        },
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const UNDER_WAY: [Setup; 3] = [Setup::Downloading { done: 1, total: 2 }, Setup::Allow, Setup::Installing];
+    const UNDER_WAY: [Setup; 3] = [
+        Setup::Downloading { done: 1, total: 2 },
+        Setup::Allow,
+        Setup::Installing,
+    ];
 
     #[test]
     fn a_missing_service_is_offered_only_where_it_can_be_set_up() {
@@ -240,19 +314,31 @@ mod tests {
     #[test]
     fn the_offer_or_a_failure_goes_once_the_service_answers_by_other_means() {
         assert_eq!(after_service(Some(Setup::Missing), true, true), None);
-        assert_eq!(after_service(Some(Setup::Failed("why".into())), true, true), None);
-        assert_eq!(after_service(Some(Setup::Failed("why".into())), false, true), Some(Setup::Failed("why".into())));
+        assert_eq!(
+            after_service(Some(Setup::Failed("why".into())), true, true),
+            None
+        );
+        assert_eq!(
+            after_service(Some(Setup::Failed("why".into())), false, true),
+            Some(Setup::Failed("why".into()))
+        );
     }
 
     #[test]
     fn setting_up_and_ready_stay_while_the_service_comes_and_goes() {
         for setup in UNDER_WAY.into_iter().chain([Setup::Ready]) {
             for answering in [true, false] {
-                assert_eq!(after_service(Some(setup.clone()), answering, true), Some(setup.clone()));
+                assert_eq!(
+                    after_service(Some(setup.clone()), answering, true),
+                    Some(setup.clone())
+                );
             }
         }
         // Ready waits out a stop (`after_wait` decides on a restart).
-        assert_eq!(after_service(Some(Setup::Ready), false, false), Some(Setup::Ready));
+        assert_eq!(
+            after_service(Some(Setup::Ready), false, false),
+            Some(Setup::Ready)
+        );
     }
 
     #[test]
@@ -265,7 +351,10 @@ mod tests {
     fn set_up_ends_ready_or_with_why_it_failed_unless_the_service_answers_by_other_means() {
         assert_eq!(after_setup(Ok(()), true, false), Some(Setup::Ready));
         assert_eq!(after_setup(Ok(()), false, false), Some(Setup::Ready));
-        assert_eq!(after_setup(Err("why".into()), false, false), Some(Setup::Failed("why".into())));
+        assert_eq!(
+            after_setup(Err("why".into()), false, false),
+            Some(Setup::Failed("why".into()))
+        );
         assert_eq!(after_setup(Err("why".into()), true, false), None);
     }
 
@@ -273,13 +362,22 @@ mod tests {
     fn ready_without_the_service_answering_asks_for_a_restart() {
         let second = std::time::Duration::from_secs(1);
         // Silent for the whole wait (Windows wanted a restart, say).
-        assert_eq!(after_wait(Some(Setup::Ready), Some(SERVICE_START)), Some(Setup::Restart));
+        assert_eq!(
+            after_wait(Some(Setup::Ready), Some(SERVICE_START)),
+            Some(Setup::Restart)
+        );
         // Answering, or silent only since a later stop that has its own wait.
         assert_eq!(after_wait(Some(Setup::Ready), None), Some(Setup::Ready));
-        assert_eq!(after_wait(Some(Setup::Ready), Some(SERVICE_START - second)), Some(Setup::Ready));
+        assert_eq!(
+            after_wait(Some(Setup::Ready), Some(SERVICE_START - second)),
+            Some(Setup::Ready)
+        );
         assert_eq!(after_wait(None, Some(SERVICE_START)), None);
         // Once the service answers it's ready again, until a phone appears.
-        assert_eq!(after_service(Some(Setup::Restart), true, false), Some(Setup::Ready));
+        assert_eq!(
+            after_service(Some(Setup::Restart), true, false),
+            Some(Setup::Ready)
+        );
         assert_eq!(after_phone(Some(Setup::Restart)), None);
     }
 
@@ -289,7 +387,10 @@ mod tests {
             SetupError::CatalogueUnreadable,
             SetupError::NotListed,
             SetupError::Download("reset".into()),
-            SetupError::WrongSize { expected: 2, got: 1 },
+            SetupError::WrongSize {
+                expected: 2,
+                got: 1,
+            },
             SetupError::Saving("disk full".into()),
             SetupError::NotApple,
             SetupError::NotAllowed,
@@ -300,12 +401,19 @@ mod tests {
         .map(failure_words)
         .collect();
         for said in &words {
-            assert!(!said.is_empty() && !said.starts_with("devsvc_"), "{words:?}");
+            assert!(
+                !said.is_empty() && !said.starts_with("devsvc_"),
+                "{words:?}"
+            );
         }
         assert!(words[8].contains("1603"), "{}", words[8]);
         // The two catalogue failures say the same, as do the two download failures; the rest each differ.
         assert_eq!((&words[0], &words[2]), (&words[1], &words[3]));
-        assert_eq!(words.iter().collect::<std::collections::HashSet<_>>().len(), 7, "{words:?}");
+        assert_eq!(
+            words.iter().collect::<std::collections::HashSet<_>>().len(),
+            7,
+            "{words:?}"
+        );
     }
 
     /// Every language keeps each of the line's two lines on one line beside its button (and the download bar), so
@@ -317,15 +425,26 @@ mod tests {
         iced::advanced::graphics::text::font_system()
             .write()
             .unwrap()
-            .load_font(include_bytes!("../appearance/InterVariable.ttf").as_slice().into());
+            .load_font(
+                include_bytes!("../appearance/InterVariable.ttf")
+                    .as_slice()
+                    .into(),
+            );
         const SPARE: f32 = 4.0;
         // The window's 575 less the page's margins, the box's border and padding, the dot, and the gap before the
         // space that pushes the button right.
-        let room = 575.0 - 2.0 * MARGIN - 2.0 - PADDING.left - PADDING.right - DOT - DOT_GAP - GAP - SPARE;
+        let room =
+            575.0 - 2.0 * MARGIN - 2.0 - PADDING.left - PADDING.right - DOT - DOT_GAP - GAP - SPARE;
         let mut too_long = Vec::new();
         for locale in rust_i18n::available_locales!() {
-            let button = |key: &str| GAP + text_width(&t!(key, locale = locale), 12.5, INTER_MEDIUM) + 2.0 * 13.0;
-            let (set_up, try_again, bar) = (button("devsvc_set_up"), button("devsvc_try_again"), BAR_W + GAP);
+            let button = |key: &str| {
+                GAP + text_width(&t!(key, locale = locale), 12.5, INTER_MEDIUM) + 2.0 * 13.0
+            };
+            let (set_up, try_again, bar) = (
+                button("devsvc_set_up"),
+                button("devsvc_try_again"),
+                BAR_W + GAP,
+            );
             let lines = [
                 ("devsvc_missing", set_up, true),
                 ("devsvc_missing_help", set_up, false),
@@ -352,11 +471,21 @@ mod tests {
                 let words = t!(key, locale = locale, code = 1603, done = 40, total = 40);
                 let width = text_width(&words, if headline { TEXT } else { TEXT_HELP }, INTER);
                 if words.starts_with("devsvc_") || width + beside > room {
-                    too_long.push(format!("{locale} {key}: {width:.0} + {beside:.0} > {room:.0}: {words}"));
+                    too_long.push(format!(
+                        "{locale} {key}: {width:.0} + {beside:.0} > {room:.0}: {words}"
+                    ));
                 }
             }
-            let progress = t!("devsvc_downloading_help", locale = locale, done = 13, total = 40);
-            assert!(progress.contains("13") && progress.contains("40"), "{locale}: {progress}");
+            let progress = t!(
+                "devsvc_downloading_help",
+                locale = locale,
+                done = 13,
+                total = 40
+            );
+            assert!(
+                progress.contains("13") && progress.contains("40"),
+                "{locale}: {progress}"
+            );
         }
         assert!(too_long.is_empty(), "{too_long:#?}");
     }

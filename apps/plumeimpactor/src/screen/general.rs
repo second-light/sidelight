@@ -126,13 +126,23 @@ impl GeneralScreen {
                         .align_y(Center),
                 )
                 .padding(0)
-                .style(move |_, status| button::Style { text_color: colour, ..style::bare(look, status) })
+                .style(move |_, status| button::Style {
+                    text_color: colour,
+                    ..style::bare(look, status)
+                })
                 .on_press(message.clone())
             };
             // Dim, and the text colour (symbol too) under the pointer.
             hover(drawn(look.dim), drawn(look.text))
         };
-        let import = main_button(look, Symbol::Import, t!("import").into(), true, Some(Message::OpenFileDialog)).width(200);
+        let import = main_button(
+            look,
+            Symbol::Import,
+            t!("import").into(),
+            true,
+            Some(Message::OpenFileDialog),
+        )
+        .width(200);
         let foot = row![
             container(
                 row![

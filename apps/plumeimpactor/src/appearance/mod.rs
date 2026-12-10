@@ -5,19 +5,26 @@ pub(crate) mod style;
 mod symbols;
 mod widgets;
 
-pub(crate) use fonts::{HACK, INTER, INTER_MEDIUM, INTER_SEMIBOLD, balance, fit, load_fonts, text_width};
 pub(crate) use drop::drop_back;
+pub(crate) use fonts::{
+    HACK, INTER, INTER_MEDIUM, INTER_SEMIBOLD, balance, fit, load_fonts, text_width,
+};
 pub(crate) use look::Look;
 pub(crate) use symbols::{Symbol, symbol, symbol_stroke};
 pub(crate) use widgets::{
-    Align, MENU_GAP, MENU_GAP_NEAR, dot, field_ring, nudge, popover, radio, ringed, shift, standby, switch, tick,
+    Align, MENU_GAP, MENU_GAP_NEAR, dot, field_ring, nudge, popover, radio, ringed, shift, standby,
+    switch, tick,
 };
 
 /// The Mac's title bar, which the page runs under; Windows draws its own above the page.
 pub(crate) const TITLE_BAR: f32 = if cfg!(target_os = "macos") { 28.0 } else { 0.0 };
 pub(crate) const MARGIN: f32 = 16.0;
 /// The page's top margin: 8 under the Mac's title bar, 12 under Windows' own.
-pub(crate) const PAGE_TOP: f32 = if cfg!(target_os = "macos") { TITLE_BAR + 8.0 } else { 12.0 };
+pub(crate) const PAGE_TOP: f32 = if cfg!(target_os = "macos") {
+    TITLE_BAR + 8.0
+} else {
+    12.0
+};
 pub(crate) const GAP: f32 = 12.0;
 /// Room at the page's right edge for a list's scroll handle: lists run into it, everything else stops short of it.
 pub(crate) const GUTTER: f32 = 10.0;
@@ -36,4 +43,3 @@ pub(crate) const TEXT_TITLE: f32 = 15.0;
 pub(crate) const TEXT_DROP: f32 = 17.0;
 /// Inter's own line height (the boards' "normal"); iced's default is 1.3. For lines stacked one on another.
 pub(crate) const LINE: f32 = 1.21;
-

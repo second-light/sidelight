@@ -60,7 +60,11 @@ fn entry_target() -> Option<PathBuf> {
         let home = PathBuf::from(std::env::var_os("HOME")?);
         let entry = home.join(format!("Library/LaunchAgents/{}.plist", crate::APP_NAME));
         let entry = plist::Value::from_file(entry).ok()?;
-        let program = entry.as_dictionary()?.get("ProgramArguments")?.as_array()?.first()?;
+        let program = entry
+            .as_dictionary()?
+            .get("ProgramArguments")?
+            .as_array()?
+            .first()?;
         Some(PathBuf::from(program.as_string()?))
     }
     #[cfg(target_os = "windows")]
@@ -138,7 +142,10 @@ fn unquoted(command: &str, desktop_entry: bool) -> Option<PathBuf> {
     if !desktop_entry {
         return Some(PathBuf::from(path));
     }
-    let path = path.replace(r"\\$", "$").replace(r"\\`", "`").replace(r#"\\""#, "\"");
+    let path = path
+        .replace(r"\\$", "$")
+        .replace(r"\\`", "`")
+        .replace(r#"\\""#, "\"");
     Some(PathBuf::from(path.replace(r"\\\\", "\\")))
 }
 
@@ -158,11 +165,18 @@ mod tests {
                     continue; // Windows paths can't hold quotes
                 }
                 let line = format!("{} {TRAY_ONLY_ARG}", quoted(path, desktop_entry));
-                assert_eq!(unquoted(&line, desktop_entry), Some(PathBuf::from(path)), "{line}");
+                assert_eq!(
+                    unquoted(&line, desktop_entry),
+                    Some(PathBuf::from(path)),
+                    "{line}"
+                );
             }
         }
         let old = r"C:\old place\Sidelight.exe --tray";
-        assert_eq!(unquoted(old, false), Some(PathBuf::from(r"C:\old place\Sidelight.exe")));
+        assert_eq!(
+            unquoted(old, false),
+            Some(PathBuf::from(r"C:\old place\Sidelight.exe"))
+        );
         assert_eq!(unquoted(r"C:\Sidelight.exe", false), None);
     }
 

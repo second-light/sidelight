@@ -2,11 +2,11 @@
 //! (its numbered screens) with made-up data, so it can be photographed beside it. `SIDELIGHT_PREVIEW_BOARD` = the number,
 //! `SIDELIGHT_PREVIEW_MODE` = `dark` or `light`, `SIDELIGHT_PREVIEW_LONG` = 1 for 40-character names,
 //! `_THREE` = 1 for board 13's 3-app limit, `_PHONES` = how many trusted phones board 19 has.
-use rust_i18n::t;
 use iced::Task;
 use iced::theme::Mode;
 use idevice::usbmuxd::{Connection, UsbmuxdDevice};
 use plume_utils::Device;
+use rust_i18n::t;
 
 use super::{ImpactorScreen, Message, Sidelight, general, package, progress, settings};
 
@@ -17,7 +17,12 @@ pub fn board() -> Option<u8> {
 
 /// The wait before the picture: `SIDELIGHT_PREVIEW_WAIT` (ms), else `ms`.
 pub fn wait_before_shot(ms: u64) -> Task<Message> {
-    wait(std::env::var("SIDELIGHT_PREVIEW_WAIT").ok().and_then(|ms| ms.parse().ok()).unwrap_or(ms))
+    wait(
+        std::env::var("SIDELIGHT_PREVIEW_WAIT")
+            .ok()
+            .and_then(|ms| ms.parse().ok())
+            .unwrap_or(ms),
+    )
 }
 
 pub fn mode() -> Option<Mode> {
@@ -144,8 +149,10 @@ impl Sidelight {
             3 => Task::done(Message::MainScreen(general::Message::FilesHovered)),
             4 => Task::done(Message::DeviceMenu(true)),
             5 => {
-                self.device_service =
-                    Some(super::device_service::preview().unwrap_or(super::device_service::Setup::Missing));
+                self.device_service = Some(
+                    super::device_service::preview()
+                        .unwrap_or(super::device_service::Setup::Missing),
+                );
                 Task::none()
             }
             // The app read here, so what follows comes after it: Auto Refresh on as the boards show; 8 with More options
@@ -170,11 +177,22 @@ impl Sidelight {
                     8 => open.chain(more),
                     // `SIDELIGHT_PREVIEW_OTHER`: the longer question, an app from another Apple ID.
                     10 => open.chain(Task::done(Message::CertificateResetRequested({
-                        let (request, _) = if std::env::var_os("SIDELIGHT_PREVIEW_OTHER").is_some() {
-                            let message = t!("other_id_message", device = "iPhone 17", team = "ABCDE12345");
-                            crate::certificate_reset::ConfirmationRequest::new(&t!("other_id_title"), &message)
+                        let (request, _) = if std::env::var_os("SIDELIGHT_PREVIEW_OTHER").is_some()
+                        {
+                            let message = t!(
+                                "other_id_message",
+                                device = "iPhone 17",
+                                team = "ABCDE12345"
+                            );
+                            crate::certificate_reset::ConfirmationRequest::new(
+                                &t!("other_id_title"),
+                                &message,
+                            )
                         } else {
-                            crate::certificate_reset::ConfirmationRequest::new(&t!("cert_reset_title"), &t!("cert_reset_message"))
+                            crate::certificate_reset::ConfirmationRequest::new(
+                                &t!("cert_reset_title"),
+                                &t!("cert_reset_message"),
+                            )
                         };
                         request
                     }))),
@@ -195,7 +213,10 @@ impl Sidelight {
                 // The last step at 100 finishes the screen.
                 self.current_screen = progress(&t!("progress_installing_step"), 90);
                 Task::done(Message::ProgressScreen(
-                    progress::Message::InstallationProgress(t!("progress_installing_step").to_string(), 100),
+                    progress::Message::InstallationProgress(
+                        t!("progress_installing_step").to_string(),
+                        100,
+                    ),
                 ))
             }
             13 => {
@@ -214,24 +235,41 @@ impl Sidelight {
             // Made-up teams (two, so the picker shows) and, on 17, the phone's apps that take a pairing file.
             14..=17 => {
                 let settings = |m: settings::Message| Task::done(Message::SettingsScreen(m));
-                let team = |name: &str, id: &str| settings::Team { name: name.into(), id: id.into() };
-                let teams = vec![team("Personal Team", "A1B2C3D4E5"), team("Example Studio", "F6G7H8J9K0")];
+                let team = |name: &str, id: &str| settings::Team {
+                    name: name.into(),
+                    id: id.into(),
+                };
+                let teams = vec![
+                    team("Personal Team", "A1B2C3D4E5"),
+                    team("Example Studio", "F6G7H8J9K0"),
+                ];
                 let apps = ["com.SideStore.SideStore", "com.kdt.livecontainer"]
                     .map(|id| plume_utils::SignerAppReal::from_bundle_identifier(Some(id)));
-                Task::done(Message::NavigateToScreen(super::ImpactorScreenType::Settings))
-                    .chain(settings(settings::Message::TeamsLoaded("name@example.com".into(), teams)))
-                    .chain(match board {
-                        14 => settings(settings::Message::Menu(Some(settings::Menu::Account(0)))),
-                        // Scrolled as the boards are, the section's end near the window's.
-                        15 | 16 => wait(500).chain(iced::widget::operation::scroll_to(
-                            settings::SCROLL,
-                            iced::widget::scrollable::AbsoluteOffset { x: None, y: Some(if board == 15 { 134.0 } else { 198.5 }) },
-                        )),
-                        17 => settings(settings::Message::Device(super::utilties::Message::AppsLoaded(devices()[0].udid.clone(), Ok(
-                            apps.into(),
-                        )))),
-                        _ => Task::none(),
-                    })
+                Task::done(Message::NavigateToScreen(
+                    super::ImpactorScreenType::Settings,
+                ))
+                .chain(settings(settings::Message::TeamsLoaded(
+                    "name@example.com".into(),
+                    teams,
+                )))
+                .chain(match board {
+                    14 => settings(settings::Message::Menu(Some(settings::Menu::Account(0)))),
+                    // Scrolled as the boards are, the section's end near the window's.
+                    15 | 16 => wait(500).chain(iced::widget::operation::scroll_to(
+                        settings::SCROLL,
+                        iced::widget::scrollable::AbsoluteOffset {
+                            x: None,
+                            y: Some(if board == 15 { 134.0 } else { 198.5 }),
+                        },
+                    )),
+                    17 => settings(settings::Message::Device(
+                        super::utilties::Message::AppsLoaded(
+                            devices()[0].udid.clone(),
+                            Ok(apps.into()),
+                        ),
+                    )),
+                    _ => Task::none(),
+                })
             }
             // The sign-in window, photographed in place of the main one: board 18 typing the password, 19 the code half in.
             18 | 19 => {
@@ -246,10 +284,17 @@ impl Sidelight {
                         .chain(login(Login::PasswordChanged("made-up-pw".into())))
                         .chain(iced::widget::operation::focus(PASSWORD))
                 } else {
-                    let count = std::env::var("SIDELIGHT_PREVIEW_PHONES").ok().and_then(|n| n.parse().ok()).unwrap_or(1);
+                    let count = std::env::var("SIDELIGHT_PREVIEW_PHONES")
+                        .ok()
+                        .and_then(|n| n.parse().ok())
+                        .unwrap_or(1);
                     let phones = (1..=count).map(|i| (i, format!("{}", 41 + i))).collect();
-                    login(Login::RequestTwoFactor { sms: false, phones, error: None })
-                        .chain(login(Login::TwoFactorCodeChanged("4812".into())))
+                    login(Login::RequestTwoFactor {
+                        sms: false,
+                        phones,
+                        error: None,
+                    })
+                    .chain(login(Login::TwoFactorCodeChanged("4812".into())))
                 };
                 open.chain(fill)
                     .chain(wait_before_shot(1500))

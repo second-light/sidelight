@@ -21,7 +21,12 @@ mod mac {
 
     #[link(name = "IOKit", kind = "framework")]
     unsafe extern "C" {
-        pub fn IOPMAssertionCreateWithName(kind: CFStringRef, level: u32, name: CFStringRef, id: *mut u32) -> i32;
+        pub fn IOPMAssertionCreateWithName(
+            kind: CFStringRef,
+            level: u32,
+            name: CFStringRef,
+            id: *mut u32,
+        ) -> i32;
         pub fn IOPMAssertionRelease(id: u32) -> i32;
         fn IOPSCopyPowerSourcesInfo() -> CFTypeRef;
         fn IOPSGetProvidingPowerSourceType(snapshot: CFTypeRef) -> CFStringRef;
@@ -34,7 +39,8 @@ mod mac {
                 return true; // no power-source information: a desktop Mac
             }
             let kind = IOPSGetProvidingPowerSourceType(snapshot);
-            let mains = !kind.is_null() && CFString::wrap_under_get_rule(kind).to_string() == "AC Power";
+            let mains =
+                !kind.is_null() && CFString::wrap_under_get_rule(kind).to_string() == "AC Power";
             CFRelease(snapshot);
             mains
         }
@@ -44,7 +50,14 @@ mod mac {
         let kind = CFString::new("PreventUserIdleSystemSleep");
         let name = CFString::new("Sidelight is renewing apps");
         let mut id = 0u32;
-        let r = unsafe { IOPMAssertionCreateWithName(kind.as_concrete_TypeRef(), 255, name.as_concrete_TypeRef(), &mut id) };
+        let r = unsafe {
+            IOPMAssertionCreateWithName(
+                kind.as_concrete_TypeRef(),
+                255,
+                name.as_concrete_TypeRef(),
+                &mut id,
+            )
+        };
         (r == 0).then_some(id)
     }
 }
@@ -78,7 +91,9 @@ impl KeepAwake {
         #[cfg(windows)]
         {
             // SetThreadExecutionState holds only while its thread lives: a thread of its own.
-            use windows_sys::Win32::System::Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState};
+            use windows_sys::Win32::System::Power::{
+                ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState,
+            };
             let (stop, wait) = std::sync::mpsc::channel::<()>();
             std::thread::spawn(move || {
                 unsafe { SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED) };
@@ -116,7 +131,11 @@ mod tests {
         for remote_on in [false, true] {
             for due in [false, true] {
                 for mains in [false, true] {
-                    assert_eq!(should_hold(remote_on, due, mains), remote_on && due && mains, "{remote_on} {due} {mains}");
+                    assert_eq!(
+                        should_hold(remote_on, due, mains),
+                        remote_on && due && mains,
+                        "{remote_on} {due} {mains}"
+                    );
                 }
             }
         }
@@ -127,7 +146,10 @@ mod tests {
     #[ignore]
     fn holds_and_lets_go() {
         let listed = || {
-            let out = std::process::Command::new("pmset").args(["-g", "assertions"]).output().unwrap();
+            let out = std::process::Command::new("pmset")
+                .args(["-g", "assertions"])
+                .output()
+                .unwrap();
             String::from_utf8_lossy(&out.stdout).contains("Sidelight is renewing apps")
         };
         println!("on mains: {}", on_mains());

@@ -3,8 +3,8 @@ mod device_service;
 pub(crate) mod general;
 mod package;
 mod parts;
-mod preview;
 mod plain_error;
+mod preview;
 mod progress;
 pub(crate) mod remote;
 pub(crate) mod settings;
@@ -15,10 +15,10 @@ mod windows;
 use std::collections::VecDeque;
 
 use iced::Length::Fill;
-use iced::widget::operation::{focus_next,focus_previous};
-use iced::widget::{column, container, row, stack, text};
 use iced::event::{self, Event, Status};
 use iced::keyboard::{self, Key, key};
+use iced::widget::operation::{focus_next, focus_previous};
+use iced::widget::{column, container, row, stack, text};
 use iced::window;
 use iced::{Element, Subscription, Task};
 
@@ -49,7 +49,10 @@ fn poll_ticks(secs: &u64) -> futures::channel::mpsc::UnboundedReceiver<Message> 
     std::thread::spawn(move || {
         loop {
             std::thread::sleep(every);
-            if tx.unbounded_send(Message::SettingsScreen(settings::Message::PollRemote)).is_err() {
+            if tx
+                .unbounded_send(Message::SettingsScreen(settings::Message::PollRemote))
+                .is_err()
+            {
                 break;
             }
         }
@@ -65,7 +68,9 @@ fn test_commands(path: &String) -> futures::channel::mpsc::UnboundedReceiver<Mes
     let path = path.clone();
     std::thread::spawn(move || {
         // Lines already there are from an earlier run: only new ones are done.
-        let mut done = std::fs::read_to_string(&path).map(|t| t.lines().count()).unwrap_or(0);
+        let mut done = std::fs::read_to_string(&path)
+            .map(|t| t.lines().count())
+            .unwrap_or(0);
         loop {
             std::thread::sleep(std::time::Duration::from_millis(300));
             let text = std::fs::read_to_string(&path).unwrap_or_default();
@@ -112,7 +117,9 @@ pub enum Message {
     NavigateToScreen(ImpactorScreenType),
     NextScreen,
     PreviousScreen,
-    TabPressed { shift: bool },
+    TabPressed {
+        shift: bool,
+    },
 
     // Device management
     /// The device menu opened (true) or closed.
@@ -226,10 +233,16 @@ impl Sidelight {
             (None, Task::none())
         } else {
             let (id, open_task) = window::open(defaults::default_window_settings());
-            (Some(id), open_task.then(window::scale_factor).map(move |scale| Message::Scaled(id, scale)))
+            (
+                Some(id),
+                open_task
+                    .then(window::scale_factor)
+                    .map(move |scale| Message::Scaled(id, scale)),
+            )
         };
-        let previewing =
-            crate::remote::preview().is_some() || device_service::preview().is_some() || preview::board().is_some();
+        let previewing = crate::remote::preview().is_some()
+            || device_service::preview().is_some()
+            || preview::board().is_some();
         let open_task = match main_window {
             Some(id) if previewing => Task::batch([open_task, Self::preview_task(id)]),
             _ => open_task,
@@ -276,8 +289,8 @@ impl Sidelight {
     fn change_settings(
         change: impl FnOnce(&mut AccountStore) -> Result<(), plume_core::Error>,
     ) -> Result<AccountStore, String> {
-        let mut store =
-            AccountStore::load_sync(&Some(crate::remote::store_path())).map_err(|e| e.to_string())?;
+        let mut store = AccountStore::load_sync(&Some(crate::remote::store_path()))
+            .map_err(|e| e.to_string())?;
         change(&mut store).map_err(|e| e.to_string())?;
         Ok(store)
     }
@@ -292,13 +305,21 @@ impl Sidelight {
         let board = preview::board();
         let open = match std::env::var_os("SIDELIGHT_PREVIEW_IPA") {
             _ if board.is_some() => Task::done(Message::PreviewBoard(board.unwrap_or_default())),
-            Some(ipa) => Task::done(Message::MainScreen(general::Message::FilesDropped(vec![ipa.into()]))),
+            Some(ipa) => Task::done(Message::MainScreen(general::Message::FilesDropped(vec![
+                ipa.into(),
+            ]))),
             None if main_page => Task::none(),
             None => Task::done(Message::NavigateToScreen(ImpactorScreenType::Settings)),
         };
         // SIDELIGHT_PREVIEW_FRONT: in front, so macOS draws it (a window behind others gets no frames).
-        let front = if std::env::var_os("SIDELIGHT_PREVIEW_FRONT").is_some() { window::gain_focus(window) } else { Task::none() };
-        front.chain(open).chain(preview::wait(2000))
+        let front = if std::env::var_os("SIDELIGHT_PREVIEW_FRONT").is_some() {
+            window::gain_focus(window)
+        } else {
+            Task::none()
+        };
+        front
+            .chain(open)
+            .chain(preview::wait(2000))
             .chain(match std::env::var_os("SIDELIGHT_PREVIEW_TOP") {
                 _ if board.is_some_and(|n| n != 17) => Task::none(),
                 None if !main_page => iced::widget::operation::snap_to_end(settings::SCROLL),
@@ -335,8 +356,15 @@ impl Sidelight {
         match message {
             Message::ModeChanged(mode) => {
                 self.mode = preview::mode().unwrap_or(mode);
-                let windows = self.main_window.into_iter().chain(self.login_windows.keys().copied());
-                Task::batch(windows.map(|id| colour_title_bar(id, self.look())).collect::<Vec<_>>())
+                let windows = self
+                    .main_window
+                    .into_iter()
+                    .chain(self.login_windows.keys().copied());
+                Task::batch(
+                    windows
+                        .map(|id| colour_title_bar(id, self.look()))
+                        .collect::<Vec<_>>(),
+                )
             }
             Message::WindowOpened(id) => colour_title_bar(id, self.look()),
             Message::PreviewBoard(board) => self.preview_board(board),
@@ -443,7 +471,9 @@ impl Sidelight {
                     return Task::batch([
                         Task::done(Message::SettingsScreen(settings::Message::PollRemote)),
                         screen.refresh_apps().map(Message::SettingsScreen),
-                        screen.fetch_teams(self.account_store.as_ref()).map(Message::SettingsScreen),
+                        screen
+                            .fetch_teams(self.account_store.as_ref())
+                            .map(Message::SettingsScreen),
                     ]);
                 }
 
@@ -470,7 +500,9 @@ impl Sidelight {
             }
             Message::SetUpDeviceService => {
                 use device_service::Setup;
-                if !cfg!(windows) || !matches!(self.device_service, Some(Setup::Missing | Setup::Failed(_))) {
+                if !cfg!(windows)
+                    || !matches!(self.device_service, Some(Setup::Missing | Setup::Failed(_)))
+                {
                     return Task::none();
                 }
                 // Installed meanwhile by other means, but not answering: nothing to download.
@@ -485,16 +517,23 @@ impl Sidelight {
                 Task::none()
             }
             Message::DeviceServiceAnswering(answering) => {
-                self.service_silent_since =
-                    if answering { None } else { self.service_silent_since.or_else(|| Some(std::time::Instant::now())) };
+                self.service_silent_since = if answering {
+                    None
+                } else {
+                    self.service_silent_since
+                        .or_else(|| Some(std::time::Instant::now()))
+                };
                 // A preview keeps the state it shows.
                 if device_service::preview().is_some() {
                     return Task::none();
                 }
                 let line = self.device_service.take();
-                self.device_service = device_service::after_service(line, answering, device_service::can_set_up());
+                self.device_service =
+                    device_service::after_service(line, answering, device_service::can_set_up());
                 match self.device_service {
-                    Some(device_service::Setup::Ready) if !answering => device_service::wait_for_service(),
+                    Some(device_service::Setup::Ready) if !answering => {
+                        device_service::wait_for_service()
+                    }
                     _ => Task::none(),
                 }
             }
@@ -503,17 +542,25 @@ impl Sidelight {
                 Task::none()
             }
             Message::DeviceServiceSetUp(result) => {
-                let phone = self.devices.iter().any(|device| device.device_id != u32::MAX);
+                let phone = self
+                    .devices
+                    .iter()
+                    .any(|device| device.device_id != u32::MAX);
                 let answering = self.service_silent_since.is_none();
                 self.device_service = device_service::after_setup(result, answering, phone);
                 match self.device_service {
-                    Some(device_service::Setup::Ready) if !answering => device_service::wait_for_service(),
+                    Some(device_service::Setup::Ready) if !answering => {
+                        device_service::wait_for_service()
+                    }
                     _ => Task::none(),
                 }
             }
             Message::DeviceServiceWaited => {
                 let line = self.device_service.take();
-                self.device_service = device_service::after_wait(line, self.service_silent_since.map(|since| since.elapsed()));
+                self.device_service = device_service::after_wait(
+                    line,
+                    self.service_silent_since.map(|since| since.elapsed()),
+                );
                 Task::none()
             }
             Message::PreviousScreen => match &self.current_screen {
@@ -609,7 +656,9 @@ impl Sidelight {
                 } else {
                     let (id, open_task) = window::open(defaults::default_window_settings());
                     self.main_window = Some(id);
-                    open_task.then(window::scale_factor).map(move |scale| Message::Scaled(id, scale))
+                    open_task
+                        .then(window::scale_factor)
+                        .map(move |scale| Message::Scaled(id, scale))
                 }
             }
             Message::HideWindow => {
@@ -702,7 +751,9 @@ impl Sidelight {
                             {
                                 let _ = store.account_select_sync(&email);
                             }
-                            screen.fetch_teams(self.account_store.as_ref()).map(Message::SettingsScreen)
+                            screen
+                                .fetch_teams(self.account_store.as_ref())
+                                .map(Message::SettingsScreen)
                         }
                         settings::Message::RemoveAccount(index) => {
                             if let Some(store) = &mut self.account_store
@@ -714,7 +765,8 @@ impl Sidelight {
                         }
                         settings::Message::ExportP12(index) => {
                             let account = self.account_store.as_ref().and_then(|s| {
-                                settings::email_at(s, index).and_then(|email| s.accounts().get(&email).cloned())
+                                settings::email_at(s, index)
+                                    .and_then(|email| s.accounts().get(&email).cloned())
                             });
                             if let Some(account) = account {
                                 std::thread::spawn(move || {
@@ -743,9 +795,15 @@ impl Sidelight {
                             Task::none()
                         }
                         // A preview's teams are made up (preview.rs), never asked of Apple.
-                        settings::Message::FetchTeams(_) if preview::board().is_some() => Task::none(),
+                        settings::Message::FetchTeams(_) if preview::board().is_some() => {
+                            Task::none()
+                        }
                         settings::Message::FetchTeams(ref email) => {
-                            let account = self.account_store.as_ref().and_then(|s| s.accounts().get(email)).cloned();
+                            let account = self
+                                .account_store
+                                .as_ref()
+                                .and_then(|s| s.accounts().get(email))
+                                .cloned();
                             let email = email.clone();
                             // Marked as being read first, so it isn't asked for twice at once.
                             let marked = screen.update(msg).map(Message::SettingsScreen);
@@ -757,7 +815,9 @@ impl Sidelight {
                                 // A failure isn't kept, so the teams are asked for again next time.
                                 move |teams| {
                                     Message::SettingsScreen(match teams {
-                                        Ok(teams) => settings::Message::TeamsLoaded(email.clone(), teams),
+                                        Ok(teams) => {
+                                            settings::Message::TeamsLoaded(email.clone(), teams)
+                                        }
                                         Err(e) => {
                                             log::error!("Failed to fetch teams: {e}");
                                             settings::Message::TeamsFailed(email.clone())
@@ -804,18 +864,23 @@ impl Sidelight {
                                     self.account_store = Some(store)
                                 }
                                 Err(e) => {
-                                    log::error!("Couldn't save the refresh-from-anywhere switch: {e}");
+                                    log::error!(
+                                        "Couldn't save the refresh-from-anywhere switch: {e}"
+                                    );
                                     return Task::none();
                                 }
                             }
                             screen.remote = remote::RemoteSection::default();
                             remote::on_thread(
-                                || async { crate::remote::apply_switch(crate::remote::Switched::ByOwner) },
+                                || async {
+                                    crate::remote::apply_switch(crate::remote::Switched::ByOwner)
+                                },
                                 |_| Message::SettingsScreen(settings::Message::PollRemote),
                             )
                         }
                         settings::Message::PollRemote => {
-                            let Some(store) = self.account_store.as_ref().filter(|s| s.remote_refresh())
+                            let Some(store) =
+                                self.account_store.as_ref().filter(|s| s.remote_refresh())
                             else {
                                 return Task::none();
                             };
@@ -859,7 +924,9 @@ impl Sidelight {
                         }
                         settings::Message::PhonesChecked(_) => {
                             // Where each phone was found, saved by the check.
-                            if let Ok(store) = AccountStore::load_sync(&Some(crate::remote::store_path())) {
+                            if let Ok(store) =
+                                AccountStore::load_sync(&Some(crate::remote::store_path()))
+                            {
                                 self.account_store = Some(store);
                             }
                             screen.update(msg).map(Message::SettingsScreen)
@@ -867,8 +934,10 @@ impl Sidelight {
                         settings::Message::TypedName(udid, typed) => {
                             let typed = remote::typed_value(&typed);
                             let saved = Self::change_settings(|s| {
-                                let mut link =
-                                    s.get_refresh_device(&udid).map(|d| d.remote.clone()).unwrap_or_default();
+                                let mut link = s
+                                    .get_refresh_device(&udid)
+                                    .map(|d| d.remote.clone())
+                                    .unwrap_or_default();
                                 link.typed_name = typed;
                                 s.set_remote_link_sync(&udid, link)
                             });
@@ -904,7 +973,12 @@ impl Sidelight {
                     match msg {
                         package::Message::Back => Task::done(Message::PreviousScreen),
                         package::Message::ChangeAccount => {
-                            if self.account_store.as_ref().and_then(|s| s.selected_account()).is_some() {
+                            if self
+                                .account_store
+                                .as_ref()
+                                .and_then(|s| s.selected_account())
+                                .is_some()
+                            {
                                 Task::done(Message::NavigateToScreen(ImpactorScreenType::Settings))
                             } else {
                                 self.open_login()
@@ -1039,8 +1113,14 @@ impl Sidelight {
                             {
                                 let (phone, app) = (refresh_device.name.clone(), app.clone());
                                 std::thread::spawn(move || {
-                                    if let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() {
-                                        rt.block_on(crate::reminders::remove_reminders(&phone, &[app]));
+                                    if let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                                        .enable_all()
+                                        .build()
+                                    {
+                                        rt.block_on(crate::reminders::remove_reminders(
+                                            &phone,
+                                            &[app],
+                                        ));
                                     }
                                 });
                             }
@@ -1113,9 +1193,17 @@ impl Sidelight {
     /// asks once); off, every reminder Sidelight made goes.
     #[cfg(target_os = "macos")]
     fn remind_every_app(store: &AccountStore, on: bool) {
-        let phones: Vec<_> = store.refreshes().values().filter(|d| !d.is_mac).cloned().collect();
+        let phones: Vec<_> = store
+            .refreshes()
+            .values()
+            .filter(|d| !d.is_mac)
+            .cloned()
+            .collect();
         std::thread::spawn(move || {
-            let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() else {
+            let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            else {
                 return;
             };
             rt.block_on(async {
@@ -1125,7 +1213,9 @@ impl Sidelight {
                         continue;
                     }
                     for app in &phone.apps {
-                        if let Err(e) = crate::reminders::set_reminder(app, &phone.name, true, true).await {
+                        if let Err(e) =
+                            crate::reminders::set_reminder(app, &phone.name, true, true).await
+                        {
                             log::warn!("Reminder not set: {e}");
                         }
                     }
@@ -1136,8 +1226,11 @@ impl Sidelight {
 
     pub fn subscription(&self) -> Subscription<Message> {
         // A board's preview shows its made-up devices only.
-        let device_subscription =
-            if preview::board().is_some() { Subscription::none() } else { subscriptions::device_listener() };
+        let device_subscription = if preview::board().is_some() {
+            Subscription::none()
+        } else {
+            subscriptions::device_listener()
+        };
 
         let tray_subscription = subscriptions::tray_subscription();
 
@@ -1169,16 +1262,24 @@ impl Sidelight {
                     ..
                 }),
                 Status::Ignored,
-            ) => Some(Message::TabPressed { shift: modifiers.shift() }),
+            ) => Some(Message::TabPressed {
+                shift: modifiers.shift(),
+            }),
             _ => None,
         });
 
         // Settings asks the helper every 2 s while a sign-in waits, else every 30 s.
         let remote_subscription = match &self.current_screen {
             ImpactorScreen::Settings(screen)
-                if self.account_store.as_ref().is_some_and(|s| s.remote_refresh()) =>
+                if self
+                    .account_store
+                    .as_ref()
+                    .is_some_and(|s| s.remote_refresh()) =>
             {
-                Subscription::run_with(remote::poll_every(screen.remote.status()).as_secs(), poll_ticks)
+                Subscription::run_with(
+                    remote::poll_every(screen.remote.status()).as_secs(),
+                    poll_ticks,
+                )
             }
             _ => Subscription::none(),
         };
@@ -1241,14 +1342,17 @@ impl Sidelight {
         let has_device = self.selected_device.is_some();
         let screen_content = self.view_current_screen(has_device);
         let mut page = vec![parts::gutter(self.view_top_bar())];
-        if let (ImpactorScreen::Main(_), Some(setup)) = (&self.current_screen, &self.device_service) {
+        if let (ImpactorScreen::Main(_), Some(setup)) = (&self.current_screen, &self.device_service)
+        {
             page.push(parts::gutter(device_service::view(self.look(), setup)));
         }
         page.push(screen_content);
         let margins = iced::Padding::new(appearance::MARGIN)
             .top(appearance::PAGE_TOP)
             .right(appearance::MARGIN - appearance::GUTTER);
-        let base: Element<'_, Message> = container(column(page).spacing(appearance::GAP)).padding(margins).into();
+        let base: Element<'_, Message> = container(column(page).spacing(appearance::GAP))
+            .padding(margins)
+            .into();
 
         if self.certificate_reset_queue.front().is_some() {
             stack![base, self.view_certificate_reset_prompt()].into()
@@ -1261,14 +1365,26 @@ impl Sidelight {
         let screen = match &self.current_screen {
             // Runs its list into the scroll handle's gutter itself.
             ImpactorScreen::Installer(screen) => {
-                let account = self.account_store.as_ref().and_then(|s| s.selected_account()).map(|a| a.email().as_str());
-                return screen.view(self.look(), has_device, account).map(Message::InstallerScreen);
+                let account = self
+                    .account_store
+                    .as_ref()
+                    .and_then(|s| s.selected_account())
+                    .map(|a| a.email().as_str());
+                return screen
+                    .view(self.look(), has_device, account)
+                    .map(Message::InstallerScreen);
             }
-            ImpactorScreen::Main(screen) => screen.view(self.look(), self.scale).map(Message::MainScreen),
+            ImpactorScreen::Main(screen) => screen
+                .view(self.look(), self.scale)
+                .map(Message::MainScreen),
             ImpactorScreen::Settings(screen) => {
-                return screen.view(self.look(), &self.account_store, &self.selected_locale).map(Message::SettingsScreen);
+                return screen
+                    .view(self.look(), &self.account_store, &self.selected_locale)
+                    .map(Message::SettingsScreen);
             }
-            ImpactorScreen::Progress(screen) => screen.view(self.look()).map(Message::ProgressScreen),
+            ImpactorScreen::Progress(screen) => {
+                screen.view(self.look()).map(Message::ProgressScreen)
+            }
         };
         parts::gutter(screen)
     }
@@ -1297,8 +1413,14 @@ impl Sidelight {
                 .padding(iced::padding::top(8).bottom(16).left(25)),
                 parts::choices(
                     look,
-                    (rust_i18n::t!("cancel").into(), Message::CancelCertificateReset),
-                    (rust_i18n::t!("continue").into(), Some(Message::ConfirmCertificateReset)),
+                    (
+                        rust_i18n::t!("cancel").into(),
+                        Message::CancelCertificateReset
+                    ),
+                    (
+                        rust_i18n::t!("continue").into(),
+                        Some(Message::ConfirmCertificateReset)
+                    ),
                 ),
             ]
             .width(Fill),
@@ -1307,13 +1429,18 @@ impl Sidelight {
         .padding(iced::Padding::new(18.0).bottom(16.0))
         .style(move |_| style::menu_box(look, 14.0));
         // Over the whole window, title bar too, as board 10; opaque, so nothing behind it can be pressed meanwhile.
-        iced::widget::opaque(container(dialog).center(Fill).style(move |_| style::scrim(look)))
+        iced::widget::opaque(
+            container(dialog)
+                .center(Fill)
+                .style(move |_| style::scrim(look)),
+        )
     }
 
     /// Back to the start unless an install is running or waiting for a sign-in, so the chosen
     /// app's work folder (12 GB for a big game) isn't kept while Sidelight waits in the menu bar.
     fn let_go_of_package(&mut self) -> bool {
-        let installing = matches!(&self.current_screen, ImpactorScreen::Progress(p) if p.is_installing);
+        let installing =
+            matches!(&self.current_screen, ImpactorScreen::Progress(p) if p.is_installing);
         if installing || self.pending_installation {
             return false;
         }
@@ -1324,9 +1451,9 @@ impl Sidelight {
     /// Settings shows the chosen device: when another is chosen, or it is unplugged, its name and apps instead.
     fn settings_device_changed(&mut self) -> Task<Message> {
         match &mut self.current_screen {
-            ImpactorScreen::Settings(screen) => {
-                screen.device_changed(self.selected_device.clone()).map(Message::SettingsScreen)
-            }
+            ImpactorScreen::Settings(screen) => screen
+                .device_changed(self.selected_device.clone())
+                .map(Message::SettingsScreen),
             _ => Task::none(),
         }
     }
@@ -1421,17 +1548,27 @@ fn colour_title_bar(id: window::Id, look: appearance::Look) -> Task<Message> {
     return window::run(id, move |w| {
         use window::raw_window_handle::RawWindowHandle;
         use windows_sys::Win32::Graphics::Dwm::{
-            DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute,
+            DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE,
+            DwmSetWindowAttribute,
         };
-        let Ok(handle) = w.window_handle() else { return };
-        let RawWindowHandle::Win32(handle) = handle.as_raw() else { return };
+        let Ok(handle) = w.window_handle() else {
+            return;
+        };
+        let RawWindowHandle::Win32(handle) = handle.as_raw() else {
+            return;
+        };
         // A COLORREF: 0x00BBGGRR.
         let colorref = |c: iced::Color| {
             let [r, g, b, _] = c.into_rgba8();
             u32::from(r) | u32::from(g) << 8 | u32::from(b) << 16
         };
         let set = |attribute, value: u32| unsafe {
-            DwmSetWindowAttribute(handle.hwnd.get() as _, attribute as u32, (&raw const value).cast(), 4);
+            DwmSetWindowAttribute(
+                handle.hwnd.get() as _,
+                attribute as u32,
+                (&raw const value).cast(),
+                4,
+            );
         };
         set(DWMWA_USE_IMMERSIVE_DARK_MODE, u32::from(look.dark));
         set(DWMWA_CAPTION_COLOR, colorref(look.bg));

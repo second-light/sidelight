@@ -139,7 +139,9 @@ pub struct TailnetHandle {
 
 impl std::fmt::Debug for TailnetHandle {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("TailnetHandle").field("addr", &self.addr).finish_non_exhaustive()
+        f.debug_struct("TailnetHandle")
+            .field("addr", &self.addr)
+            .finish_non_exhaustive()
     }
 }
 
@@ -153,7 +155,12 @@ impl TailnetHandle {
             .timeout(Duration::from_secs(10))
             .build()
             .unwrap_or_default();
-        Self { addr, proxy_cred, localapi_cred, client }
+        Self {
+            addr,
+            proxy_cred,
+            localapi_cred,
+            client,
+        }
     }
 
     fn localapi(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
@@ -172,12 +179,19 @@ impl TailnetHandle {
         if !resp.status().is_success() {
             return Err(format!("Tailscale status: HTTP {}", resp.status()));
         }
-        let body = resp.text().await.map_err(|e| format!("Tailscale status: {}", e.without_url()))?;
+        let body = resp
+            .text()
+            .await
+            .map_err(|e| format!("Tailscale status: {}", e.without_url()))?;
         parse_status(&body)
     }
 
     /// A TCP connection to a tailnet address through the helper's proxy.
-    pub async fn connect(&self, ip: IpAddr, port: u16) -> Result<Box<dyn idevice::ReadWrite>, String> {
+    pub async fn connect(
+        &self,
+        ip: IpAddr,
+        port: u16,
+    ) -> Result<Box<dyn idevice::ReadWrite>, String> {
         let target = SocketAddr::new(ip, port);
         let st = tokio::time::timeout(
             Duration::from_secs(15),
@@ -353,7 +367,11 @@ pub fn helper_path() -> PathBuf {
     {
         return PathBuf::from(p);
     }
-    let name = if cfg!(windows) { "sidelight-tailnet.exe" } else { "sidelight-tailnet" };
+    let name = if cfg!(windows) {
+        "sidelight-tailnet.exe"
+    } else {
+        "sidelight-tailnet"
+    };
     std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.join(name)))
@@ -389,7 +407,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(st.state, BackendState::NeedsLogin);
-        assert_eq!(st.auth_url.as_deref(), Some("https://login.tailscale.com/a/abc123"));
+        assert_eq!(
+            st.auth_url.as_deref(),
+            Some("https://login.tailscale.com/a/abc123")
+        );
         assert!(st.peers.is_empty());
     }
 
@@ -431,7 +452,10 @@ mod tests {
                         }
                         if line == "\r\n" {
                             let body = r#"{"BackendState":"NeedsLogin"}"#;
-                            let reply = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+                            let reply = format!(
+                                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}",
+                                body.len()
+                            );
                             if conn.write_all(reply.as_bytes()).is_err() {
                                 return;
                             }
@@ -441,13 +465,23 @@ mod tests {
             }
         });
         let handle = TailnetHandle::new(addr, "p".into(), "a".into());
-        let first = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let first = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
         assert!(first.block_on(handle.status()).is_ok());
-        let second = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let second = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
         let started = Instant::now();
         let st = second.block_on(handle.status());
         assert!(st.is_ok(), "{st:?}");
-        assert!(started.elapsed() < Duration::from_secs(2), "{:?}", started.elapsed());
+        assert!(
+            started.elapsed() < Duration::from_secs(2),
+            "{:?}",
+            started.elapsed()
+        );
         drop(first);
     }
 

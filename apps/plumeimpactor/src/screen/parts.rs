@@ -3,25 +3,41 @@ use iced::Alignment::Center;
 use iced::Length::{Fill, Fixed, Shrink};
 use iced::widget::text::LineHeight;
 use iced::widget::{
-    Button, Column, Row, Space, TextInput, button, column, container, row, rule, scrollable, text, text_input,
+    Button, Column, Row, Space, TextInput, button, column, container, row, rule, scrollable, text,
+    text_input,
 };
 use iced::{Color, Element, Length, Padding};
 
 use crate::appearance::{
-    self, Align, GUTTER, INTER_MEDIUM, INTER_SEMIBOLD, LINE, Look, MENU_GAP, RADIUS, Symbol, popover, ringed, style,
-    symbol,
+    self, Align, GUTTER, INTER_MEDIUM, INTER_SEMIBOLD, LINE, Look, MENU_GAP, RADIUS, Symbol,
+    popover, ringed, style, symbol,
 };
 
 /// Cancel and the main button below a question or sign-in: two halves of the full width, at the main buttons' height.
-pub(super) fn choices<'a, M: Clone + 'a>(look: Look, cancel: (String, M), go: (String, Option<M>)) -> Element<'a, M> {
+pub(super) fn choices<'a, M: Clone + 'a>(
+    look: Look,
+    cancel: (String, M),
+    go: (String, Option<M>),
+) -> Element<'a, M> {
     let choice = |label: String, primary: bool| {
         button(text(label).font(INTER_SEMIBOLD).center())
             .width(Fill)
             .height(appearance::MAIN_H)
             .padding(0)
-            .style(move |_, status| if primary { style::primary(look, status) } else { style::secondary(look, status) })
+            .style(move |_, status| {
+                if primary {
+                    style::primary(look, status)
+                } else {
+                    style::secondary(look, status)
+                }
+            })
     };
-    row![choice(cancel.0, false).on_press(cancel.1), choice(go.0, true).on_press_maybe(go.1)].spacing(10).into()
+    row![
+        choice(cancel.0, false).on_press(cancel.1),
+        choice(go.0, true).on_press_maybe(go.1)
+    ]
+    .spacing(10)
+    .into()
 }
 
 /// A main button (Back, Install, Import): its symbol and label, the symbol at 40% too while it can't be pressed.
@@ -33,31 +49,57 @@ pub(super) fn main_button<'a, M: Clone + 'a>(
     message: Option<M>,
 ) -> Button<'a, M> {
     let ink = if primary { look.on_accent } else { look.text };
-    let ink = if message.is_some() { ink } else { ink.scale_alpha(0.4) };
-    let inside = row![symbol(mark, 16.0, ink), text(label).font(INTER_SEMIBOLD)].spacing(8).align_y(Center);
+    let ink = if message.is_some() {
+        ink
+    } else {
+        ink.scale_alpha(0.4)
+    };
+    let inside = row![symbol(mark, 16.0, ink), text(label).font(INTER_SEMIBOLD)]
+        .spacing(8)
+        .align_y(Center);
     button(container(inside).center(Fill))
         .height(appearance::MAIN_H)
         .padding(0)
-        .style(move |_, status| if primary { style::primary(look, status) } else { style::secondary(look, status) })
+        .style(move |_, status| {
+            if primary {
+                style::primary(look, status)
+            } else {
+                style::secondary(look, status)
+            }
+        })
         .on_press_maybe(message)
 }
 
 pub(super) fn words<'a>(content: impl Into<String>, size: f32, color: Color) -> text::Text<'a> {
-    text(content.into()).size(size).color(color).line_height(LINE)
+    text(content.into())
+        .size(size)
+        .color(color)
+        .line_height(LINE)
 }
 
 /// Small print a line or more long: help under a status or a menu row, an error.
 pub(super) fn help<'a>(content: impl Into<String>, color: Color) -> text::Text<'a> {
-    text(content.into()).size(appearance::TEXT_HELP).color(color).line_height(1.35)
+    text(content.into())
+        .size(appearance::TEXT_HELP)
+        .color(color)
+        .line_height(1.35)
 }
 
 pub(super) fn note<'a>(look: Look, words: impl Into<String>) -> text::Text<'a> {
-    text(words.into()).size(appearance::TEXT_HELP).color(look.dim).line_height(1.4)
+    text(words.into())
+        .size(appearance::TEXT_HELP)
+        .color(look.dim)
+        .line_height(1.4)
 }
 
 /// A group's own padding: its rows' 12-point sides, with their own top and bottom.
 pub(super) fn in_group(top: f32, bottom: f32) -> Padding {
-    Padding { top, bottom, left: 12.0, right: 12.0 }
+    Padding {
+        top,
+        bottom,
+        left: 12.0,
+        right: 12.0,
+    }
 }
 
 /// A page part that stops short of the scroll handle's gutter (`appearance::GUTTER`).
@@ -82,7 +124,11 @@ pub(super) fn page_list<'a, M: 'a>(
 }
 
 /// An options group: its name, then its box.
-pub(super) fn group<'a, M: 'a>(look: Look, title: impl Into<String>, body: impl Into<Element<'a, M>>) -> Element<'a, M> {
+pub(super) fn group<'a, M: 'a>(
+    look: Look,
+    title: impl Into<String>,
+    body: impl Into<Element<'a, M>>,
+) -> Element<'a, M> {
     headed(look, title, None, false, body)
 }
 
@@ -100,17 +146,25 @@ pub(super) fn headed<'a, M: 'a>(
     } else {
         words(title, appearance::TEXT_HELP, look.dim)
     };
-    let head = Row::new().push(name.font(INTER_SEMIBOLD).width(Fill)).push(control).align_y(Center);
+    let head = Row::new()
+        .push(name.font(INTER_SEMIBOLD).width(Fill))
+        .push(control)
+        .align_y(Center);
     let gap = if strong { 8.0 } else { 6.0 };
     column![
         container(head).padding(iced::padding::left(4).bottom(gap)),
-        container(body).width(Fill).padding(1).style(move |_| style::group(look)),
+        container(body)
+            .width(Fill)
+            .padding(1)
+            .style(move |_| style::group(look)),
     ]
     .into()
 }
 
 pub(super) fn line<'a, M: 'a>(look: Look) -> Element<'a, M> {
-    rule::horizontal(1).style(move |_| style::divider(look)).into()
+    rule::horizontal(1)
+        .style(move |_| style::divider(look))
+        .into()
 }
 
 /// A setting's row: its name (and a line of help) on the left, its control on the right.
@@ -126,7 +180,9 @@ pub(super) fn setting<'a, M: 'a>(
         .width(Fill);
     // At least 40 points tall, as a row with only a switch is.
     let tall = Space::new().height(appearance::SMALL_H);
-    container(row![names, Space::new().width(12), control.into(), tall].align_y(Center)).padding([6, 12]).into()
+    container(row![names, Space::new().width(12), control.into(), tall].align_y(Center))
+        .padding([6, 12])
+        .into()
 }
 
 /// The small 28-point buttons; an empty label makes a square one for its symbol.
@@ -136,14 +192,22 @@ pub(super) fn small<M: Clone + 'static>(
     mark: Option<Symbol>,
     message: Option<M>,
 ) -> Element<'static, M> {
-    let ink = if message.is_some() { look.text } else { look.text.scale_alpha(0.4) };
+    let ink = if message.is_some() {
+        look.text
+    } else {
+        look.text.scale_alpha(0.4)
+    };
     let square = label.is_empty();
     let inside = row![]
         .push(mark.map(|mark| symbol(mark, 13.0, ink)))
         .push((!square).then(|| text(label).size(12.5).font(INTER_MEDIUM).line_height(LINE)))
         .spacing(6)
         .align_y(Center);
-    let (width, across, side) = if square { (Fixed(appearance::SMALL_H), Fill, 0.0) } else { (Shrink, Shrink, 13.0) };
+    let (width, across, side) = if square {
+        (Fixed(appearance::SMALL_H), Fill, 0.0)
+    } else {
+        (Shrink, Shrink, 13.0)
+    };
     button(container(inside).center_y(Fill).center_x(across))
         .height(appearance::SMALL_H)
         .width(width)
@@ -159,11 +223,19 @@ pub(super) fn labelled<'a, M: 'a>(
     name: impl Into<String>,
     control: impl Into<Element<'a, M>>,
 ) -> Column<'a, M> {
-    column![words(name, appearance::TEXT_HELP, look.dim).font(INTER_MEDIUM), control.into()].spacing(4)
+    column![
+        words(name, appearance::TEXT_HELP, look.dim).font(INTER_MEDIUM),
+        control.into()
+    ]
+    .spacing(4)
 }
 
 /// A typed field at the fields' 32-point height (wrap it in `appearance::field_ring`).
-pub(super) fn text_field<'a, M: Clone + 'a>(look: Look, hint: &str, value: &str) -> TextInput<'a, M> {
+pub(super) fn text_field<'a, M: Clone + 'a>(
+    look: Look,
+    hint: &str,
+    value: &str,
+) -> TextInput<'a, M> {
     text_input(hint, value)
         .size(appearance::TEXT)
         .line_height(LineHeight::Absolute(16.0.into()))
@@ -230,17 +302,26 @@ pub(super) fn select<M: Clone + 'static>(
     } else {
         (look.fill, RADIUS, appearance::TEXT, appearance::FIELD_H)
     };
-    let inside = row![words(value, size, look.text).width(if mini { Shrink } else { Fill }), symbol(Symbol::Chev, 14.0, look.dim)]
-        .spacing(8)
-        .height(Fill)
-        .align_y(Center);
+    let inside = row![
+        words(value, size, look.text).width(if mini { Shrink } else { Fill }),
+        symbol(Symbol::Chev, 14.0, look.dim)
+    ]
+    .spacing(8)
+    .height(Fill)
+    .align_y(Center);
     let field = button(inside)
         .width(width)
         .height(height)
         .padding(iced::padding::left(11).right(10))
         .style(move |_, status| style::select(look, open, fill, radius, status))
         .on_press(toggle);
-    popover(ringed(open, look, radius, field), open.then(menu), Align::Right, MENU_GAP, dismiss)
+    popover(
+        ringed(open, look, radius, field),
+        open.then(menu),
+        Align::Right,
+        MENU_GAP,
+        dismiss,
+    )
 }
 
 /// A menu's box round its rows.
