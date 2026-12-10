@@ -27,6 +27,18 @@ pub(crate) fn load_fonts() -> Vec<Cow<'static, [u8]>> {
 
 /// How wide `text` is drawn at `size` in `font`, measured by the text engine that draws it.
 pub(crate) fn text_width(text: &str, size: f32, font: Font) -> f32 {
+    shaped(text, size, font)
+        .layout_runs()
+        .map(|run| run.line_w)
+        .fold(0.0, f32::max)
+}
+
+/// `text` laid out by the text engine that draws it, unwrapped (one line per paragraph).
+fn shaped(
+    text: &str,
+    size: f32,
+    font: Font,
+) -> iced::advanced::graphics::text::cosmic_text::Buffer {
     use iced::advanced::graphics::text::{cosmic_text as ct, font_system, to_attributes};
     let mut system = font_system().write().unwrap_or_else(|e| e.into_inner());
     let raw = system.raw();
@@ -34,9 +46,6 @@ pub(crate) fn text_width(text: &str, size: f32, font: Font) -> f32 {
     buffer.set_size(raw, None, None);
     buffer.set_text(raw, text, &to_attributes(font), ct::Shaping::Advanced, None);
     buffer
-        .layout_runs()
-        .map(|run| run.line_w)
-        .fold(0.0, f32::max)
 }
 
 /// `text` in the fewest lines that fit `width`, each as near the same length as can be (the boards' `text-wrap: balance`).
@@ -47,8 +56,45 @@ pub(crate) fn balance(text: &str, width: f32, size: f32, font: Font) -> String {
     if let Some(found) = MADE.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
         return found.clone();
     }
+    // Chinese and Japanese break between their own letters too, so their lines are measured from one shaping.
+    let wide = text.chars().any(chinese_or_japanese);
+    let (paragraphs, x) = match wide {
+        true => (pieces(text), positions(text, size, font)),
+        false => Default::default(),
+    };
     let wrap = |w: f32| {
         let mut lines: Vec<String> = Vec::new();
+        if wide {
+            // Within a point of the room, measured exactly: a line drawn a hair too wide would be wrapped again.
+            let fits = |a: usize, b: usize| match (x.get(&a), x.get(&b)) {
+                (Some(start), Some(end)) if (end - start - w).abs() > 1.0 => end - start <= w,
+                _ => text_width(&text[a..b], size, font) <= w,
+            };
+            for paragraph in &paragraphs {
+                let mut line: Option<(usize, usize)> = None;
+                for words in paragraph {
+                    let (start, end) = (words[0].start, words[words.len() - 1].end);
+                    // A Latin phrase ("Apple ID") moves whole; only one too long for any line breaks at its spaces.
+                    let whole = [start..end];
+                    let parts = match line.is_some_and(|(a, _)| fits(a, end)) || fits(start, end) {
+                        true => &whole[..],
+                        false => &words[..],
+                    };
+                    for part in parts {
+                        line = match line {
+                            Some((a, _)) if fits(a, part.end) => Some((a, part.end)),
+                            Some((a, b)) => {
+                                lines.push(text[a..b].to_string());
+                                Some((part.start, part.end))
+                            }
+                            None => Some((part.start, part.end)),
+                        };
+                    }
+                }
+                lines.extend(line.map(|(a, b)| text[a..b].to_string()));
+            }
+            return lines;
+        }
         for word in text.split_whitespace() {
             match lines.last_mut() {
                 Some(line) if text_width(&format!("{line} {word}"), size, font) <= w => {
@@ -75,6 +121,66 @@ pub(crate) fn balance(text: &str, width: f32, size: f32, font: Font) -> String {
         .unwrap_or_else(|e| e.into_inner())
         .insert(key, made.clone());
     made
+}
+
+/// Where Chinese or Japanese `text` may end a line: each paragraph's groups of words, as byte ranges without their
+/// trailing spaces. A group ends between Chinese or Japanese letters where Unicode's line-breaking rules allow (never
+/// before "。" or "、", never after "（"), at a space beside one of them, and at "\n"; a space between Latin words
+/// ("Apple ID") only splits words inside a group.
+fn pieces(text: &str) -> Vec<Vec<Vec<std::ops::Range<usize>>>> {
+    use unicode_linebreak::BreakOpportunity::Mandatory;
+    let wide = |c: Option<char>| c.is_some_and(chinese_or_japanese);
+    let mut paragraphs = vec![vec![Vec::new()]];
+    let mut start = 0;
+    for (end, kind) in unicode_linebreak::linebreaks(text) {
+        let piece = text[start..end].trim_end();
+        let after = text[end..].chars().next();
+        let ends_group = kind == Mandatory || wide(piece.chars().last()) || wide(after);
+        if !ends_group && piece.len() == end - start {
+            continue; // a Latin break without a space (after "-" or "/"): kept whole, as in other languages
+        }
+        let first = start + (piece.len() - piece.trim_start().len());
+        let paragraph = paragraphs.last_mut().unwrap();
+        if first < start + piece.len() {
+            paragraph
+                .last_mut()
+                .unwrap()
+                .push(first..start + piece.len());
+        }
+        if kind == Mandatory && after.is_some() {
+            paragraphs.push(vec![Vec::new()]);
+        } else if ends_group && !paragraph.last().unwrap().is_empty() {
+            paragraph.push(Vec::new());
+        }
+        start = end;
+    }
+    for paragraph in &mut paragraphs {
+        paragraph.retain(|words| !words.is_empty());
+    }
+    paragraphs
+}
+
+/// Where each letter of `text` starts and ends, by byte, laid out in one line per paragraph as the text engine draws it.
+fn positions(text: &str, size: f32, font: Font) -> HashMap<usize, f32> {
+    let mut x = HashMap::new();
+    for run in shaped(text, size, font).layout_runs() {
+        let line = text
+            .lines()
+            .take(run.line_i)
+            .map(|l| l.len() + 1)
+            .sum::<usize>();
+        for glyph in run.glyphs {
+            x.entry(line + glyph.start).or_insert(glyph.x);
+            x.insert(line + glyph.end, glyph.x + glyph.w);
+        }
+    }
+    x
+}
+
+/// A Chinese or Japanese letter or mark: Han, kana, their punctuation and full-width forms.
+fn chinese_or_japanese(c: char) -> bool {
+    matches!(c as u32, 0x3000..=0x30FF | 0x31F0..=0x31FF | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF
+        | 0xFF00..=0xFFEF | 0x20000..=0x3FFFF)
 }
 
 /// `text` cut to fit `width`, ending in "…" when cut (iced draws no ellipsis of its own). Kept, as names are few.
@@ -131,6 +237,62 @@ mod tests {
         let wider = fit(long, 160.0, size, font);
         assert!(wider.chars().count() > cut.chars().count(), "{wider}");
         assert_eq!(fit("", 10.0, size, font), "");
+    }
+
+    /// Chinese and Japanese are balanced between their own letters, not only at spaces (which left "このApple" alone on
+    /// a line and the rest in one run for iced to wrap), never inside "Apple ID", never before "。", and lose no words.
+    #[test]
+    fn chinese_and_japanese_lines_are_balanced() {
+        iced::advanced::graphics::text::font_system()
+            .write()
+            .unwrap()
+            .load_font(include_bytes!("./InterVariable.ttf").as_slice().into());
+        let details = "インストールに失敗しました：The device refused the app because its provisioning profile for this Apple ID has expired.";
+        for line in balance(details, 292.0, 13.0, INTER).lines() {
+            assert!(text_width(line, 13.0, INTER) <= 292.0, "{line}");
+        }
+        for locale in ["ja", "zh_cn", "zh_tw"] {
+            for key in [
+                "progress_signing_blocked",
+                "progress_three_apps",
+                "login_only_set_to_fruit",
+                "login_apple_limits",
+                "cert_reset_message",
+            ] {
+                let text = rust_i18n::t!(key, locale = locale, ends = "2027/6/28").to_string();
+                for width in [292.0, 320.0, 340.0] {
+                    let made = balance(&text, width, 13.0, INTER);
+                    let lines: Vec<&str> = made.lines().collect();
+                    for (i, line) in lines.iter().enumerate() {
+                        assert!(
+                            text_width(line, 13.0, INTER) <= width,
+                            "{locale} {key}: {line}"
+                        );
+                        assert!(
+                            !line.starts_with(['。', '、', '，', '）']),
+                            "{locale} {key}: {made}"
+                        );
+                        assert!(
+                            !(line.ends_with("Apple")
+                                && lines.get(i + 1).is_some_and(|l| l.starts_with("ID")))
+                        );
+                    }
+                    let squeeze = |s: &str| s.split_whitespace().collect::<String>();
+                    assert_eq!(squeeze(&made), squeeze(&text), "{locale} {key}");
+                    let widths: Vec<f32> =
+                        lines.iter().map(|l| text_width(l, 13.0, INTER)).collect();
+                    let (short, long) = widths
+                        .iter()
+                        .fold((f32::MAX, 0f32), |(s, l), &w| (s.min(w), l.max(w)));
+                    if lines.len() > 1 && !text.contains('\n') {
+                        assert!(
+                            short > long * 0.6,
+                            "{locale} {key} at {width}: a short line in\n{made}"
+                        );
+                    }
+                }
+            }
+        }
     }
 
     /// Right-to-left words are drawn inside their own measured width, however much room they are offered, and wrapped

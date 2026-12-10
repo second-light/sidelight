@@ -29,6 +29,7 @@ wgpu = { version = "27.0", default-features = false, features = ["std"] }
 tiny-skia = "0.11.4"
 rust-i18n = "4.0"
 current_locale = "0.1"
+unicode-linebreak = "0.1.5" # where Chinese and Japanese lines may break, for balanced lines
 # Around the window: tray, file pickers, links, notifications, one copy at a time, starting at login, the Bin.
 tray-icon = { version = "0.21", default-features = false }
 rfd = "0.16"
