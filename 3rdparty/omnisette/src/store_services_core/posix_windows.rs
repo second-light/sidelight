@@ -3,11 +3,12 @@ use libc::{O_CREAT, O_RDONLY, O_RDWR, O_WRONLY};
 use log::debug;
 use std::ffi::{CStr, CString};
 use std::mem::MaybeUninit;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-#[link(name = "ucrt")]
+// From the C runtime the whole program links (msvcrt). Naming the UCRT here once split the program's memory functions
+// between the two runtimes, so memory from one was freed by the other.
 unsafe extern "C" {
     fn _errno() -> *mut libc::c_int;
-    fn _timespec64_get(__ts: *mut libc::timespec, __base: libc::c_int) -> libc::c_int;
     fn _chsize(handle: i64, length: u64) -> usize;
 }
 
@@ -61,17 +62,18 @@ impl PosixTimespec {
 #[sysv64]
 pub unsafe fn gettimeofday(timeval: *mut PosixTimeval, _tz: *mut PosixTimezone) -> isize {
     debug!("gettimeofday: Windows specific implementation called!");
-    let mut ts = MaybeUninit::<libc::timespec>::zeroed();
-
-    let ret = _timespec64_get(ts.as_mut_ptr(), 1);
-    let ts = ts.assume_init();
-
-    *timeval = PosixTimeval {
-        tv_sec: ts.tv_sec as _,
-        tv_usec: (ts.tv_nsec / 1000) as _,
+    // As the UCRT's `_timespec64_get(TIME_UTC)` did: the same clock, 1 on success, 0 and zero time on failure.
+    let (time, ret) = match SystemTime::now().duration_since(UNIX_EPOCH) {
+        Ok(time) => (time, 1),
+        Err(_) => (Duration::ZERO, 0),
     };
 
-    ret as _
+    *timeval = PosixTimeval {
+        tv_sec: time.as_secs(),
+        tv_usec: time.subsec_micros() as _,
+    };
+
+    ret
 }
 
 #[repr(C)]
