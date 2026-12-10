@@ -1,0 +1,228 @@
+//! What was chosen for one signing: the app's new name and look, how it is signed and where it goes.
+
+use std::{fmt, path::PathBuf};
+
+#[derive(Clone, Debug, Default)]
+pub struct SignerOptions {
+    pub custom_name: Option<String>,
+    pub custom_identifier: Option<String>,
+    pub custom_version: Option<String>,
+    pub custom_icon: Option<PathBuf>,
+    /// Used in place of the profile's entitlements, and only with `single_profile`.
+    pub custom_entitlements: Option<PathBuf>,
+    pub features: SignerFeatures,
+    pub embedding: SignerEmbedding,
+    pub mode: SignerMode,
+    pub install_mode: SignerInstallMode,
+    pub tweaks: Option<Vec<PathBuf>>,
+    pub app: SignerApp,
+    /// Refreshed automatically before the signature runs out.
+    pub refresh: bool,
+}
+
+impl SignerOptions {
+    /// The starting choices for a known app: LiveContainer carries one profile for everything inside it.
+    pub fn new_for_app(app: SignerApp) -> Self {
+        let single_profile = matches!(app, SignerApp::LiveContainer | SignerApp::LiveContainerAndSideStore);
+        Self { app, embedding: SignerEmbedding { single_profile }, ..Self::default() }
+    }
+}
+
+/// Changes to the app's Info.plist and program, each off unless chosen.
+#[derive(Clone, Debug, Default)]
+pub struct SignerFeatures {
+    pub support_minimum_os_version: bool,
+    pub support_file_sharing: bool,
+    pub support_ipad_fullscreen: bool,
+    pub support_game_mode: bool,
+    pub support_pro_motion: bool,
+    pub support_liquid_glass: bool,
+    pub support_ellekit: bool,
+    pub remove_url_schemes: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct SignerEmbedding {
+    /// One profile, the main app's, signs every part.
+    pub single_profile: bool,
+}
+
+/// Whether the signed app goes onto a device or into a file.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SignerInstallMode {
+    #[default]
+    Install,
+    Export,
+}
+
+impl fmt::Display for SignerInstallMode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Install => "Install",
+            Self::Export => "Export",
+        })
+    }
+}
+
+/// How the app is signed: with the Apple ID's certificate, ad hoc, or left exactly as it came.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SignerMode {
+    #[default]
+    Pem,
+    Adhoc,
+    None,
+}
+
+impl fmt::Display for SignerMode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Pem => "Apple ID",
+            Self::Adhoc => "Adhoc",
+            Self::None => "No Modify",
+        })
+    }
+}
+
+/// An installed or chosen app: which kind it is, and its own bundle ID.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SignerAppReal {
+    pub app: SignerApp,
+    pub bundle_id: Option<String>,
+}
+
+impl SignerAppReal {
+    pub fn from_bundle_identifier(identifier: Option<&str>) -> Self {
+        Self::from_bundle_identifier_and_name(identifier, None)
+    }
+
+    pub fn from_bundle_identifier_and_name(identifier: Option<&str>, name: Option<&str>) -> Self {
+        Self {
+            app: SignerApp::from_bundle_identifier_or_name(identifier, name),
+            bundle_id: identifier.map(str::to_owned),
+        }
+    }
+}
+
+/// The apps that get special handling: a pairing file, a certificate inside, or one profile for all.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SignerApp {
+    #[default]
+    Default,
+    Antrag,
+    Feather,
+    Protokolle,
+    AltStore,
+    SideStore,
+    LiveContainer,
+    LiveContainerAndSideStore,
+    StikDebug,
+    SparseBox,
+    EnsWilde,
+    ByeTunes,
+    StikStore,
+    Reynard,
+    Ksign,
+    AutoCapture,
+}
+
+/// Bundle IDs the apps are published under; an ID containing one of these is that app. First match wins.
+const BY_IDENTIFIER: [(&str, SignerApp); 15] = [
+    ("com.kdt.livecontainer", SignerApp::LiveContainer),
+    ("thewonderofyou.syslog", SignerApp::Protokolle),
+    ("thewonderofyou.antrag2", SignerApp::Antrag),
+    ("thewonderofyou.Feather", SignerApp::Feather),
+    ("com.SideStore.SideStore", SignerApp::SideStore),
+    ("com.rileytestut.AltStore", SignerApp::AltStore),
+    ("com.stik.sj", SignerApp::StikDebug),
+    ("com.kdt.SparseBox", SignerApp::SparseBox),
+    ("com.yangjiii.EnsWilde", SignerApp::EnsWilde),
+    ("com.EduAlexxis.MusicManager", SignerApp::ByeTunes),
+    ("me.stik.store", SignerApp::StikStore),
+    ("app.stik.store", SignerApp::StikStore),
+    ("com.minh-ton.Reynard", SignerApp::Reynard),
+    ("nya.asami.ksign", SignerApp::Ksign),
+    ("com.halfeatentoast.devcapture", SignerApp::AutoCapture),
+];
+
+/// Words in an app's name, for copies re-signed under another ID. Matched against the name in lower case with
+/// only letters and digits kept, so the last can never match; it is kept as it always was.
+const BY_NAME: [(&str, SignerApp); 14] = [
+    ("livecontainer", SignerApp::LiveContainer),
+    ("sidestore", SignerApp::SideStore),
+    ("altstore", SignerApp::AltStore),
+    ("feather", SignerApp::Feather),
+    ("antrag", SignerApp::Antrag),
+    ("protokolle", SignerApp::Protokolle),
+    ("stikdebug", SignerApp::StikDebug),
+    ("sparsebox", SignerApp::SparseBox),
+    ("enswilde", SignerApp::EnsWilde),
+    ("byetunes", SignerApp::ByeTunes),
+    ("stikstore", SignerApp::StikStore),
+    ("reynard", SignerApp::Reynard),
+    ("ksign", SignerApp::Ksign),
+    ("dev auto capture", SignerApp::AutoCapture),
+];
+
+impl SignerApp {
+    pub fn from_bundle_identifier(identifier: Option<impl AsRef<str>>) -> Self {
+        let Some(identifier) = identifier else { return Self::Default };
+        let identifier = identifier.as_ref();
+        BY_IDENTIFIER
+            .iter()
+            .find(|(known, _)| identifier.contains(known))
+            .map_or(Self::Default, |&(_, app)| app)
+    }
+
+    /// By bundle ID first, then by name.
+    pub fn from_bundle_identifier_or_name(
+        identifier: Option<impl AsRef<str>>,
+        name: Option<impl AsRef<str>>,
+    ) -> Self {
+        let by_identifier = Self::from_bundle_identifier(identifier);
+        let Some(name) = name.filter(|_| by_identifier == Self::Default) else { return by_identifier };
+        let plain: String = name
+            .as_ref()
+            .chars()
+            .filter(char::is_ascii_alphanumeric)
+            .map(|c| c.to_ascii_lowercase())
+            .collect();
+        BY_NAME
+            .iter()
+            .find(|(word, _)| plain.contains(word))
+            .map_or(Self::Default, |&(_, app)| app)
+    }
+
+    /// Takes a pairing file when installed from the signing screen.
+    pub fn supports_pairing_file(&self) -> bool {
+        !matches!(self, Self::Default | Self::LiveContainer | Self::AltStore)
+    }
+
+    /// Takes a pairing file from the utilities screen, which also reaches LiveContainer's SideStore.
+    pub fn supports_pairing_file_alt(&self) -> bool {
+        !matches!(self, Self::Default | Self::AltStore)
+    }
+
+    /// Where in the app's own Documents folder its pairing file goes.
+    pub fn pairing_file_path(&self) -> Option<&'static str> {
+        Some(match self {
+            Self::SideStore => "/Documents/ALTPairingFile.mobiledevicepairing",
+            Self::LiveContainer | Self::LiveContainerAndSideStore => {
+                "/Documents/SideStore/Documents/ALTPairingFile.mobiledevicepairing"
+            }
+            Self::ByeTunes => "/Documents/pairing file/pairingFile.plist",
+            Self::AutoCapture => "/Documents/rpPairingFile.plist",
+            Self::Default | Self::AltStore => return None,
+            _ => "/Documents/pairingFile.plist",
+        })
+    }
+}
+
+impl fmt::Display for SignerApp {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::LiveContainerAndSideStore => f.write_str("LiveContainer"),
+            Self::AutoCapture => f.write_str("Dev Auto Capture"),
+            other => fmt::Debug::fmt(other, f),
+        }
+    }
+}
