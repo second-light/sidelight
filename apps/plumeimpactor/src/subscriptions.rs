@@ -455,12 +455,12 @@ pub(crate) async fn run_installation(
                             options.custom_identifier.as_ref(),
                             options.app.pairing_file_path(),
                         ) {
-                            let _ = dev
-                                .install_pairing_record(
-                                    custom_identifier,
-                                    &pairing_file_bundle_path,
-                                )
-                                .await;
+                            crate::remote::setup::send_pairing_file(
+                                dev,
+                                custom_identifier.clone(),
+                                pairing_file_bundle_path.to_string(),
+                            )
+                            .await;
                         }
                     }
                 } else {

@@ -55,6 +55,11 @@ The first release of Sidelight, built on Impactor 2.7.3.
 - **Anisette data reset by itself.** When Apple's answers show the computer's sign-in identity has gone bad (-22410 or
   -45061 at the password step, or a new code asked for after two accepted ones), the sign-in gives that route a new
   identity and carries on, once. Reset Anisette Data in Settings stays as a last resort. ([sign-in.md](docs/sign-in.md))
+- **Ready without the cable.** Once a phone on the cable trusts the computer, Sidelight switches on the phone's own
+  setting for being found over Wi-Fi (Finder's "Show this iPhone when on Wi-Fi"), and Settings' This device says
+  whether the phone can be used without the cable. Use Remote Pairing is now **Give apps the newer pairing file**: it
+  is remembered between launches, and the pairing file sent after an install follows it too.
+  ([without-the-cable.md](docs/without-the-cable.md))
 
 ### Fixed
 - **Sign-in loop.** The verification code never arrived, or the code box kept coming back, and accounts that only get

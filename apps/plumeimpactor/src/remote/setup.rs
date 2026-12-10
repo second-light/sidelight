@@ -142,6 +142,38 @@ fn pairing_ended(udid: &str) {
     }
 }
 
+/// Settings' "Give apps the newer pairing file": Install Pairing and the file sent after an install follow it.
+pub fn newer_pairing_files() -> bool {
+    AccountStore::load_sync(&Some(store_path())).is_ok_and(|s| s.newer_pairing_files())
+}
+
+/// The pairing file sent to `app` after it's installed: this computer's own record, or, with the switch on, the newer
+/// kind (this file) on a thread of its own, as the phone may ask to Trust first and the install shouldn't wait.
+pub async fn send_pairing_file(device: &Device, app: String, path: String) {
+    if !newer_pairing_files() {
+        let _ = device.install_pairing_record(&app, &path).await;
+        return;
+    }
+    let device = device.clone();
+    std::thread::spawn(move || {
+        let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+        else {
+            return;
+        };
+        let send = device.install_remote_pairing_record(&app, &path, get_data_path());
+        match rt.block_on(tokio::time::timeout(TRUST_WAIT, send)) {
+            Ok(Ok(())) => log::info!("Pairing file: the newer kind sent to {app}"),
+            Ok(Err(e)) => log::warn!("Pairing file: the newer kind for {app} failed: {e}"),
+            Err(_) => log::warn!(
+                "Pairing file: no Trust from {} within 3 minutes",
+                device.name
+            ),
+        }
+    });
+}
+
 /// The phone's remote pairing file, made by Utilities or by `pair_phone`.
 pub fn pairing_path(udid: &str) -> PathBuf {
     get_data_path().join(format!("plume_{udid}.plist"))

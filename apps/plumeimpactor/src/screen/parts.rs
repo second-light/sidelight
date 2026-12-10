@@ -151,8 +151,9 @@ pub(super) fn headed<'a, M: 'a>(
         .push(control)
         .align_y(Center);
     let gap = if strong { 8.0 } else { 6.0 };
+    // Its control on the line of the rows' controls (12 points in, past the group's 1-point border).
     column![
-        container(head).padding(iced::padding::left(4).bottom(gap)),
+        container(head).padding(iced::padding::left(4).right(13).bottom(gap)),
         container(body)
             .width(Fill)
             .padding(1)

@@ -11,6 +11,7 @@ pub(crate) mod settings;
 mod top_bar;
 mod trust;
 mod utilties;
+mod wifi;
 mod windows;
 
 use std::collections::VecDeque;
@@ -116,6 +117,8 @@ pub enum Message {
     DeviceServiceWaited,
     /// How a phone on the cable (by its number) stands with trusting this computer.
     Trust(u32, plume_utils::trust::Seen),
+    /// How a phone's "find me over Wi-Fi" setting stands (by its UDID).
+    Wifi(String, wifi::Wifi),
     // Navigation
     NavigateToScreen(ImpactorScreenType),
     NextScreen,
@@ -196,6 +199,8 @@ pub struct Sidelight {
     device_service: Option<device_service::Setup>,
     /// Phones on the cable (by number) that don't trust this computer yet, each with a line on the main page.
     untrusted: std::collections::BTreeMap<u32, plume_utils::trust::Seen>,
+    /// Phones (by UDID) whose Wi-Fi setting was checked once they trusted this computer, for Settings' Wi-Fi row.
+    wifi: std::collections::BTreeMap<String, wifi::Wifi>,
     /// Since when Apple's device service hasn't answered; `None` while it answers (the listener says when that changes).
     service_silent_since: Option<std::time::Instant>,
     tray: Option<ImpactorTray>,
@@ -267,6 +272,7 @@ impl Sidelight {
                 chosen: None,
                 device_service: device_service::preview(),
                 untrusted: Default::default(),
+                wifi: Default::default(),
                 service_silent_since: None,
                 tray: Some(tray),
                 main_window,
@@ -441,9 +447,11 @@ impl Sidelight {
                     return Task::none();
                 }
                 self.untrusted.remove(&id);
+                self.wifi.insert(device.udid.clone(), wifi::Wifi::Checking);
+                let check = wifi::check(device.clone());
                 // Refresh from anywhere: an Auto Refresh phone plugged in by cable gets its pairing, which needs this one.
                 crate::remote::setup::pair_in_background(device);
-                match &self.current_screen {
+                let apps = match &self.current_screen {
                     ImpactorScreen::Settings(screen)
                         if screen.device.device.as_ref().map(|d| d.device_id) == Some(id) =>
                     {
@@ -452,7 +460,14 @@ impl Sidelight {
                         )))
                     }
                     _ => Task::none(),
+                };
+                Task::batch([check, apps])
+            }
+            Message::Wifi(udid, state) => {
+                if self.devices.iter().any(|d| d.udid == udid) {
+                    self.wifi.insert(udid, state);
                 }
+                Task::none()
             }
             Message::DeviceDisconnected(id) => {
                 let udid = self
@@ -463,6 +478,8 @@ impl Sidelight {
 
                 self.devices.retain(|d| d.device_id != id);
                 self.untrusted.remove(&id);
+                self.wifi
+                    .retain(|udid, _| self.devices.iter().any(|d| &d.udid == udid));
                 self.device_menu &= !self.devices.is_empty();
 
                 if self.selected_device.as_ref().map(|d| d.device_id) == Some(id) {
@@ -979,6 +996,16 @@ impl Sidelight {
                             screen.remote.name_saved(&udid);
                             Task::done(Message::SettingsScreen(settings::Message::CheckNow))
                         }
+                        settings::Message::Device(utilties::Message::ToggleRPPairing(on)) => {
+                            match Self::change_settings(|s| s.set_newer_pairing_files_sync(on)) {
+                                Ok(store) => self.account_store = Some(store),
+                                Err(e) => {
+                                    log::error!("Couldn't save the pairing-file switch: {e}");
+                                    return Task::none();
+                                }
+                            }
+                            screen.update(msg).map(Message::SettingsScreen)
+                        }
                         settings::Message::ToggleRemindOnPhone(on) => {
                             match Self::change_settings(|s| s.set_remind_on_phone_sync(on)) {
                                 Ok(store) => {
@@ -1414,7 +1441,12 @@ impl Sidelight {
                 .map(Message::MainScreen),
             ImpactorScreen::Settings(screen) => {
                 return screen
-                    .view(self.look(), &self.account_store, &self.selected_locale)
+                    .view(
+                        self.look(),
+                        &self.account_store,
+                        &self.selected_locale,
+                        &self.wifi,
+                    )
                     .map(Message::SettingsScreen);
             }
             ImpactorScreen::Progress(screen) => {

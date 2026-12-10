@@ -52,7 +52,6 @@ pub struct UtilitiesScreen {
     pub status_message: Option<StatusMessage>,
     app_statuses: HashMap<String, StatusMessage>,
     pub loading: bool,
-    pub rppairing_enabled: bool,
 }
 
 impl UtilitiesScreen {
@@ -63,7 +62,6 @@ impl UtilitiesScreen {
             status_message: None,
             app_statuses: HashMap::new(),
             loading: false,
-            rppairing_enabled: false,
         }
     }
 
@@ -140,12 +138,10 @@ impl UtilitiesScreen {
                     let udid = device.udid.clone();
                     let (tx, rx) = std::sync::mpsc::sync_channel(1);
 
-                    let rppairing_enabled = self.rppairing_enabled;
-
                     std::thread::spawn(move || {
                         let rt = tokio::runtime::Runtime::new().unwrap();
                         let result = rt.block_on(async move {
-                            if rppairing_enabled {
+                            if crate::remote::setup::newer_pairing_files() {
                                 device
                                     .install_remote_pairing_record(
                                         &bundle_id,
@@ -189,10 +185,8 @@ impl UtilitiesScreen {
                 self.app_statuses.insert(app_key, status);
                 Task::none()
             }
-            Message::ToggleRPPairing(enabled) => {
-                self.rppairing_enabled = enabled;
-                Task::done(Message::RefreshApps)
-            }
+            // Saved by the app; the apps' answers were for the other kind of file.
+            Message::ToggleRPPairing(_) => Task::done(Message::RefreshApps),
         }
     }
 

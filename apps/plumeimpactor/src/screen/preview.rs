@@ -2,6 +2,7 @@
 //! (its numbered screens) with made-up data, so it can be photographed beside it. `SIDELIGHT_PREVIEW_BOARD` = the number,
 //! `SIDELIGHT_PREVIEW_MODE` = `dark` or `light`, `SIDELIGHT_PREVIEW_LONG` = 1 for 40-character names,
 //! `_THREE` = 1 for board 13's 3-app limit, `_PHONES` = how many trusted phones board 19 has, `_TRUST` the Trust line.
+//! Also `_WIFI` (Settings' Wi-Fi row) and `_MENU` (board 14's open menu).
 use iced::Task;
 use iced::theme::Mode;
 use idevice::usbmuxd::{Connection, UsbmuxdDevice};
@@ -128,6 +129,9 @@ impl Sidelight {
         self.selected_device = self.devices.first().cloned();
         if let (Some(seen), Some(phone)) = (super::trust::preview(), self.devices.first()) {
             self.untrusted.insert(phone.device_id, seen);
+        }
+        if let (Some(state), Some(phone)) = (super::wifi::preview(), self.devices.first()) {
+            self.wifi.insert(phone.udid.clone(), state);
         }
         let ipa = || std::env::var_os("SIDELIGHT_PREVIEW_IPA").map(std::path::PathBuf::from);
         let device = self.selected_device.clone();
@@ -259,7 +263,13 @@ impl Sidelight {
                     teams,
                 )))
                 .chain(match board {
-                    14 => settings(settings::Message::Menu(Some(settings::Menu::Account(0)))),
+                    14 => settings(settings::Message::Menu(Some(
+                        match std::env::var("SIDELIGHT_PREVIEW_MENU").as_deref() {
+                            Ok("language") => settings::Menu::Language,
+                            Ok("team") => settings::Menu::Team,
+                            _ => settings::Menu::Account(0),
+                        },
+                    ))),
                     // As the boards are scrolled; 17 to the end (`snap_to_end` doesn't take here).
                     15..=17 => {
                         let apps = settings(settings::Message::Device(

@@ -23,6 +23,8 @@ pub struct AccountStore {
     remote_refresh: bool, // Settings' "Refresh from anywhere"
     #[serde(default = "yes")]
     remind_on_phone: bool, // the reminder on the phone (Mac only)
+    #[serde(default)]
+    newer_pairing_files: bool, // Settings' "Give apps the newer pairing file"
     #[serde(skip)]
     path: Option<PathBuf>,
 }
@@ -36,6 +38,7 @@ impl Default for AccountStore {
             locale: None,
             remote_refresh: false,
             remind_on_phone: true,
+            newer_pairing_files: false,
             path: None,
         }
     }
@@ -266,6 +269,15 @@ impl AccountStore {
         self.save_sync()
     }
 
+    pub fn newer_pairing_files(&self) -> bool {
+        self.newer_pairing_files
+    }
+
+    pub fn set_newer_pairing_files_sync(&mut self, on: bool) -> Result<(), Error> {
+        self.newer_pairing_files = on;
+        self.save_sync()
+    }
+
     /// After a new certificate: every app of the account must be signed and installed again.
     pub fn mark_resign_owed_sync(&mut self, account: &str) -> Result<(), Error> {
         for device in self.refreshes.values_mut().filter(|d| d.account == account) {
@@ -317,6 +329,7 @@ mod tests {
         let store: AccountStore = serde_json::from_str(OLD_FILE).unwrap();
         assert!(!store.remote_refresh());
         assert!(store.remind_on_phone());
+        assert!(!store.newer_pairing_files());
         let device = store.get_refresh_device("U1").unwrap();
         assert_eq!(device.remote, RemoteLink::default());
         assert_eq!(device.apps.len(), 1);
@@ -343,6 +356,7 @@ mod tests {
         };
         store.set_remote_refresh_sync(true).unwrap();
         store.set_remind_on_phone_sync(false).unwrap();
+        store.set_newer_pairing_files_sync(true).unwrap();
         store.set_remote_link_sync("U1", link.clone()).unwrap();
         store.set_remote_link_sync("unknown", link.clone()).unwrap();
 
@@ -350,6 +364,7 @@ mod tests {
         std::fs::remove_file(&path).ok();
         assert!(loaded.remote_refresh());
         assert!(!loaded.remind_on_phone());
+        assert!(loaded.newer_pairing_files());
         assert_eq!(loaded.get_refresh_device("U1").unwrap().remote, link);
         assert!(loaded.get_refresh_device("unknown").is_none());
     }

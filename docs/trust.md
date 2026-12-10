@@ -50,8 +50,9 @@ trusts the computer, refuses, or is unplugged:
      Trust" ("UserDeniedPairing") ends the watch with the second line.
    - **macOS and Linux:** the system raises the box itself (macOS's own device service, and Linux's usbmuxd), so
      Sidelight only looks again every 2 seconds, and never raises a second box over the system's.
-4. Once trusted, the line goes; refresh from anywhere then makes the phone's RemotePairing file if the phone is on the
-   Auto Refresh list and the switch is on, which needs the pairing first.
+4. Once trusted, the line goes, and the phone's setting for being found over Wi-Fi is switched on if it's off
+   ([without-the-cable.md](without-the-cable.md)); refresh from anywhere then makes the phone's RemotePairing file if
+   the phone is on the Auto Refresh list and the switch is on, which needs the pairing first.
 
 Pairing works only over a cable: over Wi-Fi a phone refuses to be asked ("this request was prohibited"), and is listed
 over Wi-Fi only once it already trusts the computer. The watch runs for phones on the cable only, and `Device::pair`

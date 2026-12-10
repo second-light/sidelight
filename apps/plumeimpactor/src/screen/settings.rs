@@ -1,6 +1,6 @@
 //! Settings (boards 14 to 17): the Apple IDs, General, Refresh from anywhere, This device, Pairing files and
 //! Troubleshooting, in one page that scrolls.
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use iced::Alignment::Center;
 use iced::Length::{Fill, Shrink};
@@ -16,6 +16,7 @@ use super::parts::{
 };
 use super::remote::RemoteSection;
 use super::utilties::{self, UtilitiesScreen};
+use super::wifi::Wifi;
 use crate::appearance::{
     self, Align, HACK, Look, MENU_GAP_NEAR, Symbol, popover, radio, ringed, style, switch, symbol,
 };
@@ -123,15 +124,13 @@ impl SettingsScreen {
         }
     }
 
-    /// The chosen device changed: its name, UDID and apps instead (Use Remote Pairing stays as it was).
+    /// The chosen device changed: its name, UDID and apps instead.
     pub fn device_changed(&mut self, device: Option<Device>) -> Task<Message> {
         let now = device.as_ref().map(|d| d.device_id);
         if self.device.device.as_ref().map(|d| d.device_id) == now {
             return Task::none();
         }
-        let remote_pairing = self.device.rppairing_enabled;
         self.device = UtilitiesScreen::new(device);
-        self.device.rppairing_enabled = remote_pairing;
         self.refresh_apps()
     }
 
@@ -248,6 +247,7 @@ impl SettingsScreen {
         look: Look,
         account_store: &'a Option<AccountStore>,
         selected_locale: &'a Option<String>,
+        wifi: &BTreeMap<String, Wifi>,
     ) -> Element<'a, Message> {
         let Some(store) = account_store else {
             return words(t!("settings_loading_accounts"), appearance::TEXT, look.dim).into();
@@ -257,11 +257,11 @@ impl SettingsScreen {
             self.accounts(look, store),
             self.general(look, selected_locale, any_auto_refresh),
             self.remote.view(look, store),
-            self.this_device(look),
+            self.this_device(look, wifi),
         ]
         .spacing(14);
         if self.device.device.as_ref().is_some_and(|d| !d.is_mac) {
-            page = page.push(self.pairing_files(look));
+            page = page.push(self.pairing_files(look, store));
         }
         let reset = small(
             look,
@@ -446,8 +446,8 @@ impl SettingsScreen {
         container(field).width(LANGUAGE_W).into()
     }
 
-    /// The chosen device's name and UDID (pressed, it is copied).
-    fn this_device(&self, look: Look) -> Element<'_, Message> {
+    /// The chosen device's name, UDID (pressed, it is copied) and, for a phone, its Wi-Fi.
+    fn this_device(&self, look: Look, wifi: &BTreeMap<String, Wifi>) -> Element<'_, Message> {
         let utilities = &self.device;
         let Some(device) = &utilities.device else {
             let none = note_row(t!("utilities_no_device_connected").into(), look.dim);
@@ -468,6 +468,12 @@ impl SettingsScreen {
             line(look),
             setting(look, t!("settings_udid"), None, udid),
         ];
+        if !device.is_mac {
+            let state = wifi.get(&device.udid);
+            body = body
+                .push(line(look))
+                .push(super::wifi::view(look, device, state));
+        }
         if let Some(status) = &utilities.status_message {
             body = body
                 .push(line(look))
@@ -476,8 +482,8 @@ impl SettingsScreen {
         group(look, t!("settings_this_device"), body)
     }
 
-    /// Use Remote Pairing, then each app that takes a pairing file, with Install Pairing.
-    fn pairing_files(&self, look: Look) -> Element<'_, Message> {
+    /// The newer-file switch, then each app that takes a pairing file, with Install Pairing.
+    fn pairing_files(&self, look: Look, store: &AccountStore) -> Element<'_, Message> {
         let utilities = &self.device;
         let busy = utilities.loading;
         let label = if busy {
@@ -492,7 +498,7 @@ impl SettingsScreen {
             Some(Symbol::Refresh),
             (!busy).then_some(again),
         );
-        let remote = switch(look, utilities.rppairing_enabled, |on| {
+        let remote = switch(look, store.newer_pairing_files(), |on| {
             Message::Device(utilties::Message::ToggleRPPairing(on))
         });
         let help = Some(t!("settings_remote_pairing_help").into());
@@ -502,10 +508,8 @@ impl SettingsScreen {
             help,
             remote
         )];
-        for (i, app) in utilities.installed_apps.iter().enumerate() {
-            if i > 0 {
-                body = body.push(line(look));
-            }
+        for app in &utilities.installed_apps {
+            body = body.push(line(look));
             let id = app.bundle_id.clone().unwrap_or_default();
             let mut names = column![
                 words(app.app.to_string(), appearance::TEXT, look.text),

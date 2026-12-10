@@ -12,6 +12,7 @@ mod signer;
 mod stage;
 mod tweak;
 pub mod trust;
+mod wifi;
 mod update;
 
 use std::path::Path;

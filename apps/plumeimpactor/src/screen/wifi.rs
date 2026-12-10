@@ -1,0 +1,84 @@
+//! Settings' Wi-Fi row in This device: whether the phone can be used without the cable. Once a phone on the cable
+//! trusts this computer, its "find me over Wi-Fi" setting is switched on (`plume_utils::wifi`).
+
+use iced::widget::row;
+use iced::{Alignment::Center, Element};
+use plume_utils::Device;
+use rust_i18n::t;
+
+use super::Message;
+use super::parts::{setting, words};
+use crate::appearance::{self, Look};
+
+/// Where the setting stands for a phone on the cable.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Wifi {
+    Checking,
+    Ready,
+    /// It couldn't be switched on (why is in the log).
+    Failed,
+}
+
+/// Switches the phone's setting on, telling the app how it went.
+pub fn check(device: Device) -> iced::Task<Message> {
+    let udid = device.udid.clone();
+    super::remote::on_thread(
+        move || async move {
+            match device.show_on_wifi().await {
+                Ok(switched) => {
+                    let how = if switched { " (switched on)" } else { "" };
+                    log::info!("Wi-Fi of {}: on{how}", device.name);
+                    Wifi::Ready
+                }
+                Err(e) => {
+                    log::warn!("Wi-Fi of {}: {e}", device.name);
+                    Wifi::Failed
+                }
+            }
+        },
+        move |state| Message::Wifi(udid.clone(), state),
+    )
+}
+
+/// The row for `device`: a phone already on Wi-Fi is ready; one on the cable is as its check left it, or waits for Trust.
+pub fn view<'a, M: 'a>(look: Look, device: &Device, state: Option<&Wifi>) -> Element<'a, M> {
+    let quiet = look.dim.scale_alpha(0.55);
+    let ready = (
+        look.green,
+        t!("settings_wifi_ready"),
+        Some(t!("settings_wifi_ready_help").into()),
+    );
+    let (colour, value, help) = match state {
+        _ if !plume_utils::on_cable(device) => ready,
+        Some(Wifi::Ready) => ready,
+        Some(Wifi::Checking) => (quiet, t!("remote_checking"), None),
+        Some(Wifi::Failed) => (
+            look.red,
+            t!("settings_wifi_failed"),
+            Some(t!("settings_wifi_failed_help").into()),
+        ),
+        None => (
+            quiet,
+            t!("settings_wifi_waiting"),
+            Some(t!("settings_wifi_waiting_help").into()),
+        ),
+    };
+    let value = row![
+        appearance::dot(colour),
+        words(value, appearance::TEXT, look.text)
+    ]
+    .spacing(8)
+    .align_y(Center);
+    setting(look, t!("wifi"), help, value)
+}
+
+/// A test build's row on the boards with Settings: `SIDELIGHT_PREVIEW_WIFI` = `checking`, `waiting` or `failed`
+/// (otherwise ready).
+pub fn preview() -> Option<Wifi> {
+    match std::env::var("SIDELIGHT_PREVIEW_WIFI").as_deref() {
+        Ok("checking") => Some(Wifi::Checking),
+        Ok("failed") => Some(Wifi::Failed),
+        Ok("waiting") => None,
+        _ => Some(Wifi::Ready),
+    }
+}

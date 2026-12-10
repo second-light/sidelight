@@ -80,9 +80,11 @@ The line under it says why:
 ### The phone shows on the cable but never over Wi-Fi
 - Cause: Apple's device service lists a phone over Wi-Fi only when Wi-Fi syncing is on for it and it is on the same
   network as the computer.
-- What to do: turn on Wi-Fi syncing once, with the phone on the cable: in Finder on a Mac ("Show this iPhone when on
-  Wi-Fi") or in iTunes on Windows ("Sync with this iPhone over Wi-Fi"). The phone keeps the setting. A phone on Wi-Fi
-  is listed as `[WiFi]`, on the cable as `[USB]`; a phone that is both is listed twice.
+- What to do: plug it in by cable once and let it trust the computer: Sidelight then switches the setting on (Finder's
+  "Show this iPhone when on Wi-Fi", iTunes' "Sync with this iPhone over Wi-Fi"), and Settings' This device says
+  "Ready without the cable". The phone keeps the setting. Then check both are on the same Wi-Fi. A phone on Wi-Fi is
+  marked Wi-Fi in the device menu, on the cable USB; a phone that is both is listed twice.
+  ([without-the-cable.md](without-the-cable.md))
 
 ### A phone is listed with no name
 - Cause: the phone didn't say its name within 10 seconds of attaching.
