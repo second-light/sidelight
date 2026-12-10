@@ -52,6 +52,31 @@ pub(crate) fn keep_auto_start_current() {
     }
 }
 
+/// Apps renew only while Sidelight runs, so the first app kept for Auto Refresh switches Launch
+/// on Startup on, once: switched off afterwards, it stays off. Settings then says why it's on.
+pub(crate) fn switch_on_for_auto_refresh(data: &std::path::Path) {
+    let mark = data.join(AUTO_REFRESH_MARK);
+    if let Err(e) = switch_on_once(&mark, auto_start_enabled, || set_auto_start_enabled(true)) {
+        log::warn!("Couldn't switch on Launch on Startup for Auto Refresh: {e}");
+    }
+}
+
+const AUTO_REFRESH_MARK: &str = "startup-switched-on-for-auto-refresh";
+
+fn switch_on_once(
+    mark: &std::path::Path,
+    enabled: impl FnOnce() -> bool,
+    enable: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    if mark.exists() {
+        return Ok(());
+    }
+    if !enabled() {
+        enable()?;
+    }
+    std::fs::write(mark, b"").map_err(|e| e.to_string())
+}
+
 /// The program the start-at-login entry runs, if there is one.
 fn entry_target() -> Option<PathBuf> {
     #[cfg(target_os = "macos")]
@@ -151,6 +176,38 @@ fn unquoted(command: &str, desktop_entry: bool) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn auto_refresh_switches_startup_on_only_once() {
+        let dir = std::env::temp_dir().join(format!("sidelight-startup-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mark = dir.join(AUTO_REFRESH_MARK);
+        std::fs::remove_file(&mark).ok();
+
+        // Refused (an app not yet moved out of Downloads): no mark, so the next app tries again.
+        let refused = switch_on_once(&mark, || false, || Err("move it first".into()));
+        assert!(refused.is_err() && !mark.exists());
+
+        let mut switched = false;
+        switch_on_once(
+            &mark,
+            || false,
+            || {
+                switched = true;
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert!(switched && mark.exists());
+
+        // Switched off by hand later: the next app leaves it off.
+        switch_on_once(&mark, || false, || panic!("switched on twice")).unwrap();
+
+        std::fs::remove_file(&mark).unwrap();
+        switch_on_once(&mark, || true, || panic!("already on")).unwrap();
+        assert!(mark.exists());
+        std::fs::remove_dir_all(&dir).ok();
+    }
 
     #[test]
     fn entry_paths_survive_quoting() {

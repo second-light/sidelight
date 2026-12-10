@@ -550,6 +550,7 @@ pub(crate) async fn run_installation(
                     .add_or_update_refresh_device_sync(refresh_device)
                     .map_err(|e| e.to_string())?;
                 crate::remote::setup::pair_in_background((*dev).clone());
+                crate::startup::switch_on_for_auto_refresh(&crate::defaults::get_data_path());
 
                 // The copy kept for the earlier install isn't needed any more.
                 if let Some(old) =

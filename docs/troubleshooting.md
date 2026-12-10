@@ -250,7 +250,7 @@ Apple doesn't publish these numbers; they are what sideloading tools consistentl
 
 ## Auto Refresh
 Auto Refresh needs Sidelight running (closing the window leaves it in the menu bar or tray; "Launch on Startup" in
-Settings starts it with the computer), the computer on and awake, and the phone reachable: plugged in, unlocked on the
+Settings, switched on by the first app kept for Auto Refresh, starts it with the computer), the computer on and awake, and the phone reachable: plugged in, unlocked on the
 same Wi-Fi, or, with refresh from anywhere, on any Wi-Fi with Tailscale on. An app is due 3 days before its profile
 ends, and Sidelight checks every 3 minutes ([auto-refresh.md](auto-refresh.md)).
 

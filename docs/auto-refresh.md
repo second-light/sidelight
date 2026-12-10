@@ -17,8 +17,8 @@ What it does now:
 
 1. Add your Apple ID in Settings. Auto Refresh works only with Apple ID signing.
 2. Open an app file, tick "Auto Refresh" on the install page, and install it on the iPhone or iPad, by cable or over Wi-Fi. Sidelight keeps a signed copy of the app for later ("Saving for refresh...").
-3. Leave Sidelight running. Closing the window leaves it in the menu bar (Mac) or the system tray (Windows). To have it start with the computer, tick "Launch on Startup" in Settings; it then starts in the menu bar or tray with no window.
-4. Let the phone be reachable now and then: plugged in, or on the same Wi-Fi as the computer with Wi-Fi syncing turned on for it (Finder on a Mac; iTunes or the Apple Devices app on Windows). With [refresh from anywhere](refresh-from-anywhere.md) on, any Wi-Fi network will do.
+3. Leave Sidelight running. Closing the window leaves it in the menu bar (Mac) or the system tray (Windows). So that it starts again with the computer, the first app kept for Auto Refresh switches "Launch on Startup" on in Settings, which then says why ("Switched on for Auto Refresh"); it starts in the menu bar or tray with no window. Switched off by hand, it stays off.
+4. Let the phone be reachable now and then: plugged in, or on the same Wi-Fi as the computer. Once a phone on the cable trusts the computer, Sidelight switches on the phone's own setting for being found over Wi-Fi ([without-the-cable.md](without-the-cable.md)). With [refresh from anywhere](refresh-from-anywhere.md) on, any Wi-Fi network will do.
 
 An app is renewed 3 days before its profile ends. A free account's app is therefore due 4 days after it was installed.
 
@@ -92,6 +92,10 @@ Launch on Startup (`apps/plumeimpactor/src/startup.rs`, through the `auto-launch
 In 2.7.3 the entry named whichever copy of Impactor ticked the box. Moved, replaced by a copy in another folder, or ticked in a copy macOS was running from a temporary place (App Translocation, for a downloaded app not yet moved), it started nothing. Now:
 
 - At every launch, `keep_auto_start_current()` reads the program the entry names and points it at the running copy when that program is gone, or, on a Mac, when the running copy is in an Applications folder. Any other copy, such as a development build run from elsewhere, leaves the entry alone.
+- The first app kept for Auto Refresh switches it on (`switch_on_for_auto_refresh()`, called where the app is saved for
+  refreshing), once: a mark file in the data folder, `startup-switched-on-for-auto-refresh`, stops it happening again,
+  so switched off by hand it stays off. If switching on fails (a translocated copy), no mark is left and the next app
+  tries again.
 - Ticking the box in a translocated copy is refused with "Move Sidelight into the Applications folder first, then tick Launch on Startup again."
 - On Windows and Linux the path is written in quotes (`quoted()`). `auto-launcher` writes `<path> --tray` as it is, and a space in the path then makes Windows try each part in turn (`C:\Program.exe` first, for a path under `C:\Program Files`) and splits a Linux desktop entry. An unquoted entry written by an earlier version is still read (`unquoted()`).
 
