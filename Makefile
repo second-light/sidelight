@@ -32,7 +32,7 @@ BIN2 ?=
 
 HELPER := tools/sidelight-tailnet
 APP := dist/Sidelight.app
-OUT := target/$(PROFILE)
+OUT := $(or $(CARGO_TARGET_DIR),target)/$(PROFILE)
 CARGO_BUILD := cargo build --profile $(if $(filter debug,$(PROFILE)),dev,$(PROFILE))
 APPDIR := /tmp/Sidelight.AppDir
 # The workspace's version, for the Mac bundle and the installer.
