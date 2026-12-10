@@ -163,11 +163,6 @@ fn unzip(ipa: &Path, name: &str, to: &Path) {
 
 const BINARY: &str = "Payload/UpdateTest.app/UpdateTest";
 
-/// `device` names `--mac` in its conflicts, and `--mac` exists only on Apple-silicon Macs, so elsewhere a debug build
-/// of today's plumesign stops on clap's own check before doing anything (release builds skip that check).
-const DEVICE_RUNS: bool =
-    cfg!(all(target_os = "macos", target_arch = "aarch64")) || !cfg!(debug_assertions);
-
 #[test]
 fn commands_answer_as_recorded() {
     let signing = fixtures().join("signing");
@@ -179,9 +174,7 @@ fn commands_answer_as_recorded() {
         .run(&["--version"])
         .run(&["frobnicate"]);
     for command in ["sign", "mach-o", "account", "device", "check"] {
-        if command != "device" || DEVICE_RUNS {
-            help.run(&[command]).run(&[command, "--help"]);
-        }
+        help.run(&[command]).run(&[command, "--help"]);
     }
     for sub in [
         "login",
@@ -345,33 +338,11 @@ fn commands_answer_as_recorded() {
 
 /// `--mac` exists only on Apple-silicon Macs; elsewhere its help lines are left out of what's expected.
 fn expected_here(expected: &str) -> String {
-    let expected = if DEVICE_RUNS {
-        expected.to_string()
-    } else {
-        without_device(expected)
-    };
-    let expected = expected.as_str();
     if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
         expected.to_string()
     } else {
         without_mac(expected)
     }
-}
-
-/// Each run of `plumesign device`, from its command line to the next.
-fn without_device(expected: &str) -> String {
-    let mut skipping = false;
-    let mut kept = String::new();
-    for line in expected.lines() {
-        if line.starts_with("$ ") || line.starts_with("## ") {
-            skipping = line == "$ plumesign device" || line.starts_with("$ plumesign device ");
-        }
-        if !skipping {
-            kept += line;
-            kept += "\n";
-        }
-    }
-    kept
 }
 
 fn without_mac(expected: &str) -> String {
@@ -401,8 +372,6 @@ fn the_other_platforms_expect_no_mac_option() {
         .replace("\r\n", "\n");
     let other = without_mac(&expected);
     assert_eq!(expected.lines().count() - other.lines().count(), 6);
-    let no_device = without_device(&expected);
-    assert!(!no_device.contains("$ plumesign device") && no_device.contains("$ plumesign check\n"));
     assert!(
         !other.contains("--mac  ")
             && !other.contains("-m, --mac")
