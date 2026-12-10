@@ -268,7 +268,7 @@ impl CertificateIdentity {
         }
         self.serial_number = Some(request.serial_num.clone());
         self.new = true;
-        // The new certificate is in the team's list straight away.
+        // Expected to be in the team's list straight away.
         service
             .list(team_id)
             .await?
@@ -418,6 +418,7 @@ mod tests {
         identity: Result<CertificateIdentity, Error>,
         key_file: Option<String>,
         asked: usize,
+        new_keys: usize,
     }
 
     /// Runs the identity against `apple`, with a key file holding `saved` and a reset question answered `answer`.
@@ -433,12 +434,11 @@ mod tests {
             fs::create_dir_all(key_path.parent().unwrap()).unwrap();
             fs::write(&key_path, text).unwrap();
         }
-        let mut asked = 0;
-        let mut question = |_: bool| {
+        let (mut asked, mut new_keys) = (0, 0);
+        let mut agree = || {
             asked += 1;
             answer.unwrap()
         };
-        let mut agree = || question(true);
         let reset: Option<&mut dyn FnMut() -> bool> = answer.map(|_| &mut agree as _);
         let identity =
             tokio::runtime::Runtime::new()
@@ -450,7 +450,10 @@ mod tests {
                     &"TEAM".to_string(),
                     export,
                     reset,
-                    || Ok(key()),
+                    || {
+                        new_keys += 1;
+                        Ok(key())
+                    },
                 ));
         let key_file = fs::read_to_string(&key_path).ok();
         fs::remove_dir_all(&dir).unwrap();
@@ -458,6 +461,7 @@ mod tests {
             identity,
             key_file,
             asked,
+            new_keys,
         }
     }
 
@@ -466,7 +470,10 @@ mod tests {
     }
 
     fn saved_key() -> String {
-        key().to_pkcs8_pem(Default::default()).unwrap().to_string()
+        key()
+            .to_pkcs8_pem(rsa::pkcs8::LineEnding::LF)
+            .unwrap()
+            .to_string()
     }
 
     fn opens_with(identity: &CertificateIdentity, password: &str) -> bool {
@@ -479,7 +486,9 @@ mod tests {
 
     #[test]
     fn saved_key_finds_its_certificate() {
-        for export in [false, true] {
+        // A saved key is used as it is: with other line endings, a rewrite would show.
+        let crlf = saved_key().replace('\n', "\r\n");
+        for (export, saved) in [(false, saved_key()), (true, saved_key()), (false, crlf)] {
             let apple = Apple {
                 lists: RefCell::new(
                     [vec![
@@ -491,10 +500,11 @@ mod tests {
                 ),
                 ..Default::default()
             };
-            let run = run(&apple, Some(&saved_key()), Some(true), export);
+            let run = run(&apple, Some(&saved), Some(true), export);
             let id = run.identity.unwrap();
             assert_eq!(calls(&apple), ["list"]);
-            assert_eq!(run.key_file.as_deref(), Some(saved_key().as_str()));
+            assert_eq!(run.key_file, Some(saved));
+            assert_eq!(run.new_keys, 0);
             assert!(!id.new && id.cert.is_some() && id.key.is_some());
             assert_eq!(id.serial_number.as_deref(), Some("S1"));
             assert_eq!(id.machine_id.as_deref(), Some("machine-of-S1"));
@@ -527,6 +537,7 @@ mod tests {
             assert_eq!(id.serial_number.as_deref(), Some("S2"));
             assert_eq!(id.machine_id.as_deref(), Some("new-machine"));
             assert_eq!(run.key_file, Some(saved_key()));
+            assert_eq!(run.new_keys, 1);
             assert!(opens_with(&id, "new-machine"));
         }
     }
@@ -548,6 +559,7 @@ mod tests {
         let run = run(&apple, None, Some(true), false);
         assert!(run.identity.unwrap().new);
         assert_eq!(run.asked, 1);
+        assert_eq!(run.new_keys, 1);
         assert_eq!(
             calls(&apple),
             [

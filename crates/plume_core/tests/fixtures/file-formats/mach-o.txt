@@ -118,6 +118,78 @@ arm32 sdk "1.2.3.4": error: Failed to parse; file 49166e0eaa10ca92
 arm32 sdk "300.400.500": 18944 bytes cd81371963bae093 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
 arm32 sdk "+1.0.0": 18944 bytes 2fb43db8506d9292 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
 arm32 sdk "": error: Failed to parse; file 49166e0eaa10ca92
+arm32-tight as made: 2560 bytes bccb97d91e2cb5ae | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm32-tight add @rpath/New.dylib: error: Failed to parse; file bccb97d91e2cb5ae
+arm32-tight add /usr/lib/libSystem.B.dylib: 18944 bytes ca19b09289ea1d11 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm32-tight add @rpath/Lazy.dylib: 18944 bytes ca19b09289ea1d11 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm32-tight add @rpath/Lib.dylib: error: Failed to parse; file bccb97d91e2cb5ae
+arm32-tight add @executable_path/Frameworks: 18944 bytes ca19b09289ea1d11 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm32-tight add /usr/lib/dyld: 18944 bytes ca19b09289ea1d11 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm32-tight add @rpath/LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL: error: Failed to parse; file bccb97d91e2cb5ae
+arm32-tight replace /usr/lib/libSystem.B.dylib with /usr/lib/libS.dylib: 18944 bytes 1b8ae75bac5b9fb1 | /usr/lib/libS.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm32-tight replace @rpath/Weak.dylib with @rpath/Weaker.dylib: error: Failed to parse; file bccb97d91e2cb5ae
+arm32-tight replace @rpath/Weak.dylib with @rpath/MuchLongerThanTheOldName.dylib: error: Failed to parse; file bccb97d91e2cb5ae
+arm32-tight replace @rpath/Reexported.dylib with @rpath/R.dylib: 18944 bytes 2b0e6383980025cc | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/R.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm32-tight replace @rpath/Lib.dylib with @rpath/Other.dylib: 18944 bytes ca19b09289ea1d11 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm32-tight replace @executable_path/Frameworks with @rpath/X: 18944 bytes ca19b09289ea1d11 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm32-tight replace @rpath/Missing.dylib with @rpath/X.dylib: 18944 bytes ca19b09289ea1d11 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm32-tight replace /usr/lib/libSystem.B.dylib with @rpath/LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL: error: Failed to parse; file bccb97d91e2cb5ae
+arm32-tight sdk "26.0.0": 18944 bytes 3c7699f40bd3651c | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm32-tight sdk "18.4.1": 18944 bytes 3dde10822fc65615 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm32-tight sdk "1.2": error: Failed to parse; file bccb97d91e2cb5ae
+arm32-tight sdk "a.b.c": error: Failed to parse; file bccb97d91e2cb5ae
+arm32-tight sdk "1.2.3.4": error: Failed to parse; file bccb97d91e2cb5ae
+arm32-tight sdk "300.400.500": 18944 bytes d2c00d22d365afa6 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm32-tight sdk "+1.0.0": 18944 bytes 012c8a7045828b7e | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm32-tight sdk "": error: Failed to parse; file bccb97d91e2cb5ae
+arm64-data-early as made: 2560 bytes 4f5184046e983516 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-data-early add @rpath/New.dylib: 18944 bytes 0a714b7528b5ee8d | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib, @rpath/New.dylib | entitlements false | groups None
+arm64-data-early add /usr/lib/libSystem.B.dylib: 18944 bytes 24a59ebac8573d2d | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-data-early add @rpath/Lazy.dylib: 18944 bytes 24a59ebac8573d2d | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-data-early add @rpath/Lib.dylib: 18944 bytes 0ff233803ef38c7a | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib, @rpath/Lib.dylib | entitlements false | groups None
+arm64-data-early add @executable_path/Frameworks: 18944 bytes 24a59ebac8573d2d | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-data-early add /usr/lib/dyld: 18944 bytes 24a59ebac8573d2d | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-data-early add @rpath/LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL: error: Failed to parse; file 4f5184046e983516
+arm64-data-early replace /usr/lib/libSystem.B.dylib with /usr/lib/libS.dylib: 18944 bytes 8bfa8d8764e55e81 | /usr/lib/libS.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-data-early replace @rpath/Weak.dylib with @rpath/Weaker.dylib: 18944 bytes 37d488d07d97bb33 | /usr/lib/libSystem.B.dylib, @rpath/Weaker.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-data-early replace @rpath/Weak.dylib with @rpath/MuchLongerThanTheOldName.dylib: error: Failed to parse; file 4f5184046e983516
+arm64-data-early replace @rpath/Reexported.dylib with @rpath/R.dylib: 18944 bytes ff81147edb436468 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/R.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-data-early replace @rpath/Lib.dylib with @rpath/Other.dylib: 18944 bytes 24a59ebac8573d2d | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-data-early replace @executable_path/Frameworks with @rpath/X: 18944 bytes 24a59ebac8573d2d | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-data-early replace @rpath/Missing.dylib with @rpath/X.dylib: 18944 bytes 24a59ebac8573d2d | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-data-early replace /usr/lib/libSystem.B.dylib with @rpath/LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL: error: Failed to parse; file 4f5184046e983516
+arm64-data-early sdk "26.0.0": 18944 bytes 52145dae89426d97 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-data-early sdk "18.4.1": 18944 bytes 3535eb8da4479713 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-data-early sdk "1.2": error: Failed to parse; file 4f5184046e983516
+arm64-data-early sdk "a.b.c": error: Failed to parse; file 4f5184046e983516
+arm64-data-early sdk "1.2.3.4": error: Failed to parse; file 4f5184046e983516
+arm64-data-early sdk "300.400.500": 18944 bytes 47d72cd301600ba5 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-data-early sdk "+1.0.0": 18944 bytes a90a645d0c9d95c2 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-data-early sdk "": error: Failed to parse; file 4f5184046e983516
+arm64-zerofill as made: 2560 bytes 4ab0b00926084412 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-zerofill add @rpath/New.dylib: 18944 bytes 0334f260b67401f1 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib, @rpath/New.dylib | entitlements false | groups None
+arm64-zerofill add /usr/lib/libSystem.B.dylib: 18944 bytes 92012fe0d196620a | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-zerofill add @rpath/Lazy.dylib: 18944 bytes 92012fe0d196620a | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-zerofill add @rpath/Lib.dylib: 18944 bytes b73cc3dac4764919 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib, @rpath/Lib.dylib | entitlements false | groups None
+arm64-zerofill add @executable_path/Frameworks: 18944 bytes 92012fe0d196620a | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-zerofill add /usr/lib/dyld: 18944 bytes 92012fe0d196620a | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-zerofill add @rpath/LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL: 18944 bytes 5b3952c01160f45a | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib, @rpath/LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL.dylib | entitlements false | groups None
+arm64-zerofill replace /usr/lib/libSystem.B.dylib with /usr/lib/libS.dylib: 18944 bytes c50b234176782f68 | /usr/lib/libS.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-zerofill replace @rpath/Weak.dylib with @rpath/Weaker.dylib: 18944 bytes 1f4e0123901d9fc8 | /usr/lib/libSystem.B.dylib, @rpath/Weaker.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-zerofill replace @rpath/Weak.dylib with @rpath/MuchLongerThanTheOldName.dylib: error: Failed to parse; file 4ab0b00926084412
+arm64-zerofill replace @rpath/Reexported.dylib with @rpath/R.dylib: 18944 bytes 96943e5519cec546 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/R.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-zerofill replace @rpath/Lib.dylib with @rpath/Other.dylib: 18944 bytes 92012fe0d196620a | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-zerofill replace @executable_path/Frameworks with @rpath/X: 18944 bytes 92012fe0d196620a | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-zerofill replace @rpath/Missing.dylib with @rpath/X.dylib: 18944 bytes 92012fe0d196620a | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-zerofill replace /usr/lib/libSystem.B.dylib with @rpath/LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL: error: Failed to parse; file 4ab0b00926084412
+arm64-zerofill sdk "26.0.0": 18944 bytes 3aceffd53ce6e052 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-zerofill sdk "18.4.1": 18944 bytes 321de9dfd1294ea4 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-zerofill sdk "1.2": error: Failed to parse; file 4ab0b00926084412
+arm64-zerofill sdk "a.b.c": error: Failed to parse; file 4ab0b00926084412
+arm64-zerofill sdk "1.2.3.4": error: Failed to parse; file 4ab0b00926084412
+arm64-zerofill sdk "300.400.500": 18944 bytes 1070eb4036504141 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-zerofill sdk "+1.0.0": 18944 bytes 683c59e1f9d413e8 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
+arm64-zerofill sdk "": error: Failed to parse; file 4ab0b00926084412
 fat as made: 35328 bytes 1fb3acd92c82e19b | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None
 fat add @rpath/New.dylib: 35328 bytes 5f99159a20c3d693 | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib, @rpath/New.dylib | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib, @rpath/New.dylib | entitlements false | groups None
 fat add /usr/lib/libSystem.B.dylib: 35328 bytes 1fb3acd92c82e19b | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | /usr/lib/libSystem.B.dylib, @rpath/Weak.dylib, @rpath/Reexported.dylib, @rpath/Lazy.dylib, /usr/lib/libUpward.dylib | entitlements false | groups None

@@ -17,6 +17,7 @@ fixture: data same true | bundle Some("*") | expires 2099-12-31T00:00:00Z
 </plist>
 no plist: error: Entitlements not found
 no end: error: Entitlements not found
+end before start: error: Entitlements not found
 broken: error: Plist error: InvalidXmlSyntax (offset 47)
 no expiry: error: Entitlements not found
 no entitlements: error: Entitlements not found

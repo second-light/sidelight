@@ -1,10 +1,11 @@
 //! The file formats (`plume_core`'s Mach-O programs, signing identities and provisioning profiles), recorded as text in
-//! `fixtures/file-formats/expected.txt`. The Mach-O programs are made up here, byte by byte, to reach every case the
+//! `fixtures/file-formats/`, one file per test. The Mach-O programs are made up here, byte by byte, to reach every case the
 //! signing test can't: fat files, Intel and 32-bit slices, little room for a new library, every kind of load command.
 //! `SIDELIGHT_RECORD_FORMATS=1` writes the record again, for a deliberate change only.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
+use std::sync::Once;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use apple_codesign::{MachOSigner, SettingsScope, SigningSettings, UniversalBinaryBuilder};
@@ -17,13 +18,20 @@ fn signing_fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
+/// A file in its own folder; earlier runs' folders are binned on first use.
 fn scratch(name: &str, bytes: &[u8]) -> PathBuf {
     static N: AtomicUsize = AtomicUsize::new(0);
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
-        "file-formats-{}-{}",
-        std::process::id(),
-        N.fetch_add(1, Ordering::Relaxed)
-    ));
+    static TIDY: Once = Once::new();
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("file-formats");
+    let run = format!("{}-", std::process::id());
+    TIDY.call_once(|| {
+        for entry in std::fs::read_dir(&root).into_iter().flatten().flatten() {
+            if !entry.file_name().to_string_lossy().starts_with(&run) {
+                let _ = std::fs::remove_dir_all(entry.path());
+            }
+        }
+    });
+    let dir = root.join(format!("{run}{}", N.fetch_add(1, Ordering::Relaxed)));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join(name);
     std::fs::write(&path, bytes).unwrap();
@@ -200,6 +208,20 @@ fn program(cputype: u32, id: Option<&str>, room: usize) -> Vec<u8> {
     out
 }
 
+/// An arm64 program whose `__data` section starts 64 bytes after the load commands: with contents in the file, or zero-fill.
+fn data_early(zero_fill: bool) -> Vec<u8> {
+    let mut out = program(ARM64, None, 256);
+    let at = |out: &[u8], name: &[u8]| out.windows(16).position(|w| w.starts_with(name)).unwrap();
+    let text = at(&out, b"__text\0");
+    let code = u32::from_le_bytes(out[text + 48..text + 52].try_into().unwrap());
+    let data = at(&out, b"__data\0");
+    out[data + 48..data + 52].copy_from_slice(&(code - 192).to_le_bytes());
+    if zero_fill {
+        out[data + 64..data + 68].copy_from_slice(&1u32.to_le_bytes());
+    }
+    out
+}
+
 fn fat(slices: &[Vec<u8>]) -> Vec<u8> {
     let mut builder = UniversalBinaryBuilder::default();
     for slice in slices {
@@ -260,6 +282,9 @@ fn mach_o() {
         ("arm64-dylib", program(ARM64, Some("@rpath/Lib.dylib"), 256)),
         ("x86_64", program(X86_64, None, 256)),
         ("arm32", program(ARM, None, 256)),
+        ("arm32-tight", program(ARM, None, 12)),
+        ("arm64-data-early", data_early(false)),
+        ("arm64-zerofill", data_early(true)),
         (
             "fat",
             fat(&[program(ARM64, None, 256), program(X86_64, None, 64)]),
@@ -418,6 +443,10 @@ fn profiles() {
     for (name, bytes) in [
         ("no plist", b"nothing here".to_vec()),
         ("no end", b"<plist version=\"1.0\"><dict>".to_vec()),
+        (
+            "end before start",
+            b"</plist> <plist version=\"1.0\"><dict>".to_vec(),
+        ),
         (
             "broken",
             b"<plist version=\"1.0\"><dict><key>a</key></plist>".to_vec(),
