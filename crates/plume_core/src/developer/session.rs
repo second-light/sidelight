@@ -34,8 +34,7 @@ impl DeveloperSession {
             .ok_or(Error::Parse)?;
         let xcode_gs_token = account
             .get_app_token("com.apple.gs.xcode.auth")
-            .await?
-            .auth_token;
+            .await?;
 
         Ok(DeveloperSession {
             anisette: account.anisette.clone(),
