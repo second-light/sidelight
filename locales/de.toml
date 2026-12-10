@@ -1,4 +1,4 @@
-_language_name = "German"
+_language_name = "Deutsch"
 
 install = "Installieren"
 export = "Exportieren"
@@ -43,7 +43,7 @@ settings_system_language = "System"
 settings_reset_adi = "Anisette-Daten zurücksetzen"
 
 utilities_loading = "Laden…"
-utilities_refresh_installed_apps = "Installierte Apps reinstallieren"
+utilities_refresh_installed_apps = "Installierte Apps neu laden"
 utilities_pairing = "Pairing…"
 utilities_trust_device = "Gerät vertrauen"
 utilities_install_pairing = "Installiere Pairing"
@@ -56,7 +56,7 @@ utilities_mac_devices_not_supported = "macOS Geräte werden nicht unterstützt"
 progress_finished = "Fertig!"
 progress_failed = "Installation fehlgeschlagen"
 
-login_only_set_to_fruit = "Deine Apple ID wird verwendet um apps zu installieren. Die Daten werden nur an Apple gesendet."
+login_only_set_to_fruit = "Deine Apple ID wird verwendet, um Apps zu installieren. Die Daten werden nur an Apple gesendet."
 login_email = "Email"
 login_password = "Password"
 login_loading = "Anmelden…"
