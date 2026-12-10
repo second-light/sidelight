@@ -1,10 +1,9 @@
 //! One way to a phone's services: usbmuxd (cable or Wi-Fi sync) or the RemotePairing tunnel.
 
-use idevice::afc::AfcClient;
-use idevice::installation_proxy::InstallationProxyClient;
-use idevice::misagent::MisagentClient;
-use idevice::provider::UsbmuxdProvider;
-use idevice::{IdeviceService, RsdService};
+use idevice::{
+    IdeviceService, RsdService, afc::AfcClient, installation_proxy::InstallationProxyClient,
+    misagent::MisagentClient, provider::UsbmuxdProvider,
+};
 
 use crate::Error;
 use crate::remote::TunnelLink;

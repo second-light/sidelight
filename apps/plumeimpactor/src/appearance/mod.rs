@@ -1,5 +1,5 @@
 mod drop;
-mod fonts;
+mod fonts; // Inter and Hack, and fitting text to a width
 mod look;
 pub(crate) mod style;
 mod symbols;

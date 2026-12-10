@@ -10,6 +10,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
+use notify_rust::Notification;
 use plume_store::{AccountStore, RefreshDevice};
 use rust_i18n::t;
 
@@ -452,13 +453,14 @@ pub async fn notice_keys(store: &AccountStore) {
     let due = notices_due(warnings, &hub_lock().key_noticed, now);
     for (key, text) in due {
         hub_lock().key_noticed.insert(key, now);
-        log::info!("Notice: {text}");
-        notify_rust::Notification::new()
-            .summary("Sidelight")
-            .body(&text)
-            .show()
-            .ok();
+        notice(&text);
     }
+}
+
+/// A notice from Sidelight among the system's notifications, and in the log.
+pub(crate) fn notice(text: &str) {
+    log::info!("Notice: {text}");
+    let _ = Notification::new().summary("Sidelight").body(text).show();
 }
 
 /// The Bin, reached through the file manager on the Mac rather than by asking Finder (which puts a

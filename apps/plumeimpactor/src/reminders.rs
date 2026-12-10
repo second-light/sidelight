@@ -175,12 +175,7 @@ fn usable() -> bool {
             rust_i18n::t!("reminders_unreachable")
         }
         .to_string();
-        log::info!("Notice: {text}");
-        notify_rust::Notification::new()
-            .summary("Sidelight")
-            .body(&text)
-            .show()
-            .ok();
+        crate::remote::notice(&text);
     }
     ok
 }

@@ -3,6 +3,7 @@
 //! 127.0.0.1, each behind a password made at its start (docs/refresh-from-anywhere.md).
 //! Never logged: the login link, the two passwords, the account's email.
 
+use std::fmt;
 use std::io::{BufRead, BufReader, Read};
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
@@ -137,8 +138,8 @@ pub struct TailnetHandle {
     client: reqwest::Client,
 }
 
-impl std::fmt::Debug for TailnetHandle {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Debug for TailnetHandle {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         f.debug_struct("TailnetHandle")
             .field("addr", &self.addr)
             .finish_non_exhaustive()
@@ -262,8 +263,8 @@ pub struct TailnetStatus {
     pub peers: Vec<Peer>,
 }
 
-impl std::fmt::Debug for TailnetStatus {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Debug for TailnetStatus {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         f.debug_struct("TailnetStatus")
             .field("state", &self.state)
             .field("auth_url", &self.auth_url.as_ref().map(|_| "<hidden>"))

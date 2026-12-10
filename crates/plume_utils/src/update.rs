@@ -17,6 +17,11 @@ use crate::Error;
 
 type Files = BTreeMap<String, (u64, String)>; // path in the bundle -> (size, sha256)
 
+/// The progress report every install step takes: called with a percentage and awaited. The install
+/// it is handed on to needs it cloneable and able to move between threads.
+pub(crate) trait Progress<S>: FnMut(i32) -> S + Send + Clone + 'static {}
+impl<F: FnMut(i32) -> S + Send + Clone + 'static, S> Progress<S> for F {}
+
 /// What was last installed: the device's record of it, and every file of it.
 struct Record {
     installed: String,
@@ -148,7 +153,7 @@ async fn upload(afc: &mut AfcClient, local: &Path, remote: &str) -> Result<(), E
 /// install its record (`updates/<udid>/<bundle id>.txt`) describes; otherwise sends it all. Either
 /// way the record is written, so the next update can send only what changed. Nothing is sent when
 /// it would be more than `max_send` bytes (`NeedsFullInstall`).
-pub(crate) async fn install<F, Fut>(
+pub(crate) async fn install<F: Progress<S>, S: Future<Output = ()> + Send>(
     link: &DeviceLink,
     udid: &str,
     app: &PathBuf,
@@ -156,11 +161,7 @@ pub(crate) async fn install<F, Fut>(
     try_changes: bool,
     max_send: Option<u64>,
     progress: F,
-) -> Result<(), Error>
-where
-    F: FnMut(i32) -> Fut + Send + Clone + 'static,
-    Fut: std::future::Future<Output = ()> + Send,
-{
+) -> Result<(), Error> {
     let bundle_id = Value::from_file(app.join("Info.plist"))?
         .as_dictionary()
         .and_then(|d| d.get("CFBundleIdentifier"))
@@ -199,7 +200,7 @@ where
     Ok(())
 }
 
-async fn send_changes<F, Fut>(
+async fn send_changes<F: Progress<S>, S: Future<Output = ()> + Send>(
     link: &DeviceLink,
     app: &Path,
     bundle_id: &str,
@@ -207,11 +208,7 @@ async fn send_changes<F, Fut>(
     old: &Record,
     max_send: Option<u64>,
     mut progress: F,
-) -> Result<(), Error>
-where
-    F: FnMut(i32) -> Fut + Send + Clone + 'static,
-    Fut: std::future::Future<Output = ()> + Send,
-{
+) -> Result<(), Error> {
     let size = changes_size(files, &old.files);
     if max_send.is_some_and(|max| size > max) {
         return Err(Error::NeedsFullInstall(size));
@@ -292,17 +289,13 @@ fn changes_size(files: &Files, old: &Files) -> u64 {
 }
 
 /// The normal full install, read from disk in pieces rather than whole files at once.
-async fn send_all<F, Fut>(
+async fn send_all<F: Progress<S>, S: Future<Output = ()> + Send>(
     link: &DeviceLink,
     app: &Path,
     files: &Files,
     folders: &[String],
     mut progress: F,
-) -> Result<(), Error>
-where
-    F: FnMut(i32) -> Fut + Send + Clone + 'static,
-    Fut: std::future::Future<Output = ()> + Send,
-{
+) -> Result<(), Error> {
     let remote = format!("PublicStaging/{}", app.file_name().unwrap().to_string_lossy());
     let mut afc = link.afc().await?;
     afc.mk_dir("PublicStaging").await.ok();
@@ -314,7 +307,7 @@ where
 
 /// Uploads `names` from `app` into the folder `remote`, after making `folders` there, and the
 /// files' own folders on the way.
-async fn send_files<F, Fut>(
+async fn send_files<F: FnMut(i32) -> S, S: Future<Output = ()>>(
     afc: &mut AfcClient,
     app: &Path,
     remote: &str,
@@ -322,11 +315,7 @@ async fn send_files<F, Fut>(
     folders: &[String],
     names: &[&String],
     progress: &mut F,
-) -> Result<(), Error>
-where
-    F: FnMut(i32) -> Fut,
-    Fut: std::future::Future<Output = ()>,
-{
+) -> Result<(), Error> {
     let total: u64 = names.iter().map(|name| files[*name].0).sum();
     log::info!(
         "Sending {} of {} files, {} of {} bytes",
@@ -354,16 +343,12 @@ where
     Ok(())
 }
 
-async fn run_install<F, Fut>(
+async fn run_install<F: Progress<S>, S: Future<Output = ()> + Send>(
     link: &DeviceLink,
     package: &str,
     options: &[(&str, Value)],
     progress: F,
-) -> Result<(), Error>
-where
-    F: FnMut(i32) -> Fut + Send + Clone + 'static,
-    Fut: std::future::Future<Output = ()> + Send,
-{
+) -> Result<(), Error> {
     let mut dict = plist::Dictionary::new();
     dict.insert("PackageType".into(), Value::from("Developer"));
     for (key, value) in options {

@@ -233,12 +233,7 @@ pub async fn pair_phone(device: &Device) {
 
     if !pairing_path(&udid).exists() {
         let text = t!("remote_trust_notice", phone = device.name).to_string();
-        log::info!("Notice: {text}");
-        notify_rust::Notification::new()
-            .summary("Sidelight")
-            .body(&text)
-            .show()
-            .ok();
+        super::notice(&text);
         hub()
             .lock()
             .unwrap_or_else(|e| e.into_inner())

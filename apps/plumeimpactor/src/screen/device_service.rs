@@ -65,8 +65,8 @@ pub fn can_set_up() -> bool {
 /// Runs Set up on a thread of its own; its steps, and how it ended, come back as messages.
 #[cfg(windows)]
 pub fn set_up() -> iced::Task<Message> {
-    use iced::futures::{SinkExt, StreamExt, channel::mpsc};
-    let messages = iced::stream::channel(100, |mut output: mpsc::Sender<Message>| async move {
+    use iced::futures::{StreamExt, channel::mpsc};
+    let messages = iced::stream::channel(100, |output: mpsc::Sender<Message>| async move {
         let (tx, mut rx) = mpsc::unbounded::<Message>();
         std::thread::spawn(move || {
             let steps = tx.clone();
@@ -79,9 +79,7 @@ pub fn set_up() -> iced::Task<Message> {
             });
             let _ = tx.unbounded_send(Message::DeviceServiceSetUp(result));
         });
-        while let Some(message) = rx.next().await {
-            let _ = output.send(message).await;
-        }
+        let _ = rx.map(Ok).forward(output).await;
     });
     iced::Task::run(messages, |message| message)
 }

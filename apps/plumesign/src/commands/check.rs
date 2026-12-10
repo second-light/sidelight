@@ -17,8 +17,9 @@ use plume_utils::Device;
 
 use super::account::get_authenticated_account;
 
-#[derive(Debug, Args)]
-#[command(arg_required_else_help = true)]
+/// `plumesign check`: one of the checks below, or its help when given none.
+#[derive(Args, Debug)]
+#[command(arg_required_else_help(true))]
 pub struct CheckArgs {
     #[command(subcommand)]
     pub command: CheckCommands,

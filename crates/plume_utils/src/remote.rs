@@ -1,5 +1,6 @@
 //! Reaching a phone through Apple's RemotePairing tunnel (docs/refresh-from-anywhere.md).
 
+use std::fmt;
 use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
@@ -78,8 +79,8 @@ where
 #[derive(Clone)]
 pub struct TunnelLink(pub Arc<tokio::sync::Mutex<(AdapterHandle, RsdHandshake)>>);
 
-impl std::fmt::Debug for TunnelLink {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Debug for TunnelLink {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         f.write_str("TunnelLink")
     }
 }

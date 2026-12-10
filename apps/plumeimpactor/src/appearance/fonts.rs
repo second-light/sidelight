@@ -1,14 +1,8 @@
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
 use iced::{Font, font};
-
-pub(crate) fn load_fonts() -> Vec<std::borrow::Cow<'static, [u8]>> {
-    vec![
-        include_bytes!("./InterVariable.ttf").as_slice().into(),
-        include_bytes!("./Hack-Regular.ttf").as_slice().into(),
-    ]
-}
 
 /// Inter (one variable file: the text engine draws each weight from it), and Hack for the UDID only.
 pub(crate) const INTER: Font = Font::with_name("Inter Variable");
@@ -21,6 +15,15 @@ pub(crate) const INTER_SEMIBOLD: Font = Font {
     ..INTER
 };
 pub(crate) const HACK: Font = Font::with_name("Hack");
+
+/// The font files, handed to iced at start-up.
+pub(crate) fn load_fonts() -> Vec<Cow<'static, [u8]>> {
+    let files: [&'static [u8]; 2] = [
+        include_bytes!("InterVariable.ttf"),
+        include_bytes!("Hack-Regular.ttf"),
+    ];
+    files.map(Cow::Borrowed).into()
+}
 
 /// How wide `text` is drawn at `size` in `font`, measured by the text engine that draws it.
 pub(crate) fn text_width(text: &str, size: f32, font: Font) -> f32 {

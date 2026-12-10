@@ -1,12 +1,13 @@
 //! Pieces the screens share: groups and their rows, the buttons, typed fields, fields you choose from and their menus.
 use iced::Alignment::Center;
 use iced::Length::{Fill, Fixed, Shrink};
-use iced::widget::text::LineHeight;
-use iced::widget::{
-    Button, Column, Row, Space, TextInput, button, column, container, row, rule, scrollable, text,
-    text_input,
+use iced::{
+    Color, Element, Length, Padding,
+    widget::{
+        Button, Column, Row, Space, TextInput, button, column, container, row, rule, scrollable,
+        text, text::LineHeight, text_input,
+    },
 };
-use iced::{Color, Element, Length, Padding};
 
 use crate::appearance::{
     self, Align, GUTTER, INTER_MEDIUM, INTER_SEMIBOLD, LINE, Look, MENU_GAP, RADIUS, Symbol,
