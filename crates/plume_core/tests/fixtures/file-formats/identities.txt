@@ -1,0 +1,23 @@
+both: cert 1cd6849414937bcd key true serial None p12 false new false
+certificate: cert 1cd6849414937bcd key false serial None p12 false new false
+key: cert  key true serial None p12 false new false
+rsa key: cert  key true serial None p12 false new false
+unknown tag: cert  key false serial None p12 false new false
+text: cert  key false serial None p12 false new false
+broken: error: Certificate PEM error: invalid data: Invalid symbol 33, offset 0.
+bad certificate: error: X509 certificate error: error when decoding ASN.1 data: missing further values (at position 0)
+bad key: error: Codesign error: certificate error: when parsing PKCS#8 data: PKCS#8 ASN.1 error: unknown/unsupported ASN.1 DER tag: 0x00
+no files: cert  key false serial None p12 false new false
+two files: cert 1cd6849414937bcd key true serial None p12 false new false
+missing file: true
+settings from both: None | signer true | chain 0 | team None
+settings from certificate: Some("Missing certificate PEM data") | signer false | chain 0 | team None
+settings from key: Some("Missing certificate PEM data") | signer false | chain 0 | team None
+p12 pkcs8 export false: entries 1 | alias plume | key same true | key id 6790dc2097842354 | chain 1cd6849414937bcd
+p12 pkcs8 export true: entries 1 | alias plume | key same true | key id 6790dc2097842354 | chain 1cd6849414937bcd
+p12 pkcs1 export false: entries 1 | alias plume | key same true | key id edcc8abbec5fa496 | chain 1cd6849414937bcd
+p12 pkcs1 export true: entries 1 | alias plume | key same true | key id edcc8abbec5fa496 | chain 1cd6849414937bcd
+p12 not pem export false: none
+p12 not pem export true: none
+p12 not a certificate export false: none
+p12 not a certificate export true: none

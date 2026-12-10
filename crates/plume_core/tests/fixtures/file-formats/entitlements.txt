@@ -1,0 +1,4 @@
+none: None | groups None
+empty: Some([]) | groups None
+groups: Some(["com.apple.security.application-groups"]) | groups Some(["group.a", "group.b"])
+groups-not-a-list: Some(["com.apple.security.application-groups"]) | groups None

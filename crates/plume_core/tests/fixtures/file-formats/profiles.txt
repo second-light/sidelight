@@ -1,0 +1,32 @@
+fixture: data same true | bundle Some("*") | expires 2099-12-31T00:00:00Z
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>application-identifier</key>
+	<string>ABCDE12345.*</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>ABCDE12345.*</string>
+	</array>
+	<key>get-task-allow</key>
+	<true/>
+	<key>com.apple.developer.team-identifier</key>
+	<string>ABCDE12345</string>
+</dict>
+</plist>
+no plist: error: Entitlements not found
+no end: error: Entitlements not found
+broken: error: Plist error: InvalidXmlSyntax (offset 47)
+no expiry: error: Entitlements not found
+no entitlements: error: Entitlements not found
+entitlements not a dict: error: Entitlements not found
+expiry not a date: error: Entitlements not found
+not a dict: error: Entitlements not found
+no app id: data same true | bundle None | expires 2027-03-01T12:00:00Z
+app id number: data same true | bundle None | expires 2027-03-01T12:00:00Z
+team prefix: data same true | bundle Some("com.example.app") | expires 2027-03-01T12:00:00Z
+lower-case prefix: data same true | bundle Some("abcde12345.com.example") | expires 2027-03-01T12:00:00Z
+no prefix: data same true | bundle Some("com.example.app") | expires 2027-03-01T12:00:00Z
+short prefix: data same true | bundle Some("ABCDE1234.x") | expires 2027-03-01T12:00:00Z
+two plists: error: Plist error: InvalidXmlUtf8 (offset 239)

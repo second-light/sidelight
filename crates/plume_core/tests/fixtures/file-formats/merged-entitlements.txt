@@ -1,0 +1,349 @@
+team Some("TEAMID1234"), binary no entitlements: Some("Entitlements not found")
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.team-identifier</key>
+	<string>TEAMID1234</string>
+	<key>application-identifier</key>
+	<string>TEAMID1234.*</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>TEAMID1234.*</string>
+		<string>com.apple.token</string>
+	</array>
+	<key>nested</key>
+	<dict>
+		<key>list</key>
+		<array>
+			<string>a*b*</string>
+			<integer>7</integer>
+			<dict>
+				<key>deep</key>
+				<string>*</string>
+			</dict>
+		</array>
+	</dict>
+	<key>get-task-allow</key>
+	<true/>
+</dict>
+</plist>
+team Some("TEAMID1234"), binary no groups: None
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.team-identifier</key>
+	<string>TEAMID1234</string>
+	<key>application-identifier</key>
+	<string>TEAMID1234.com.example.app</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>TEAMID1234.com.example.app</string>
+	</array>
+	<key>nested</key>
+	<dict>
+		<key>list</key>
+		<array>
+			<string>acom.example.appbcom.example.app</string>
+			<integer>7</integer>
+			<dict>
+				<key>deep</key>
+				<string>com.example.app</string>
+			</dict>
+		</array>
+	</dict>
+	<key>get-task-allow</key>
+	<true/>
+</dict>
+</plist>
+team Some("TEAMID1234"), binary groups: None
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.team-identifier</key>
+	<string>TEAMID1234</string>
+	<key>application-identifier</key>
+	<string>TEAMID1234.com.example.app</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>TEAMID1234.com.example.shared</string>
+		<string>TEAMID1234.*</string>
+		<string>TEAMID1234.</string>
+	</array>
+	<key>nested</key>
+	<dict>
+		<key>list</key>
+		<array>
+			<string>acom.example.appbcom.example.app</string>
+			<integer>7</integer>
+			<dict>
+				<key>deep</key>
+				<string>com.example.app</string>
+			</dict>
+		</array>
+	</dict>
+	<key>get-task-allow</key>
+	<true/>
+</dict>
+</plist>
+team Some("TEAMID1234"), binary groups not a list: None
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.team-identifier</key>
+	<string>TEAMID1234</string>
+	<key>application-identifier</key>
+	<string>TEAMID1234.com.example.app</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>TEAMID1234.com.example.app</string>
+	</array>
+	<key>nested</key>
+	<dict>
+		<key>list</key>
+		<array>
+			<string>acom.example.appbcom.example.app</string>
+			<integer>7</integer>
+			<dict>
+				<key>deep</key>
+				<string>com.example.app</string>
+			</dict>
+		</array>
+	</dict>
+	<key>get-task-allow</key>
+	<true/>
+</dict>
+</plist>
+team None, binary no entitlements: Some("Entitlements not found")
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>application-identifier</key>
+	<string>TEAMID1234.*</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>TEAMID1234.*</string>
+		<string>com.apple.token</string>
+	</array>
+	<key>nested</key>
+	<dict>
+		<key>list</key>
+		<array>
+			<string>a*b*</string>
+			<integer>7</integer>
+			<dict>
+				<key>deep</key>
+				<string>*</string>
+			</dict>
+		</array>
+	</dict>
+	<key>get-task-allow</key>
+	<true/>
+</dict>
+</plist>
+team None, binary no groups: None
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>application-identifier</key>
+	<string>TEAMID1234.com.example.app</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>TEAMID1234.com.example.app</string>
+	</array>
+	<key>nested</key>
+	<dict>
+		<key>list</key>
+		<array>
+			<string>acom.example.appbcom.example.app</string>
+			<integer>7</integer>
+			<dict>
+				<key>deep</key>
+				<string>com.example.app</string>
+			</dict>
+		</array>
+	</dict>
+	<key>get-task-allow</key>
+	<true/>
+</dict>
+</plist>
+team None, binary groups: None
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>application-identifier</key>
+	<string>TEAMID1234.com.example.app</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>OTHERTEAM1.com.example.shared</string>
+		<string>OTHERTEAM1.*</string>
+		<string>OTHERTEAM1.</string>
+	</array>
+	<key>nested</key>
+	<dict>
+		<key>list</key>
+		<array>
+			<string>acom.example.appbcom.example.app</string>
+			<integer>7</integer>
+			<dict>
+				<key>deep</key>
+				<string>com.example.app</string>
+			</dict>
+		</array>
+	</dict>
+	<key>get-task-allow</key>
+	<true/>
+</dict>
+</plist>
+team None, binary groups not a list: None
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>application-identifier</key>
+	<string>TEAMID1234.com.example.app</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>TEAMID1234.com.example.app</string>
+	</array>
+	<key>nested</key>
+	<dict>
+		<key>list</key>
+		<array>
+			<string>acom.example.appbcom.example.app</string>
+			<integer>7</integer>
+			<dict>
+				<key>deep</key>
+				<string>com.example.app</string>
+			</dict>
+		</array>
+	</dict>
+	<key>get-task-allow</key>
+	<true/>
+</dict>
+</plist>
+team Some("NEWTEAM999"), binary no entitlements: Some("Entitlements not found")
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.team-identifier</key>
+	<string>NEWTEAM999</string>
+	<key>application-identifier</key>
+	<string>TEAMID1234.*</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>TEAMID1234.*</string>
+		<string>com.apple.token</string>
+	</array>
+	<key>nested</key>
+	<dict>
+		<key>list</key>
+		<array>
+			<string>a*b*</string>
+			<integer>7</integer>
+			<dict>
+				<key>deep</key>
+				<string>*</string>
+			</dict>
+		</array>
+	</dict>
+	<key>get-task-allow</key>
+	<true/>
+</dict>
+</plist>
+team Some("NEWTEAM999"), binary no groups: None
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.team-identifier</key>
+	<string>NEWTEAM999</string>
+	<key>application-identifier</key>
+	<string>TEAMID1234.com.example.app</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>NEWTEAM999.com.example.app</string>
+	</array>
+	<key>nested</key>
+	<dict>
+		<key>list</key>
+		<array>
+			<string>acom.example.appbcom.example.app</string>
+			<integer>7</integer>
+			<dict>
+				<key>deep</key>
+				<string>com.example.app</string>
+			</dict>
+		</array>
+	</dict>
+	<key>get-task-allow</key>
+	<true/>
+</dict>
+</plist>
+team Some("NEWTEAM999"), binary groups: None
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.team-identifier</key>
+	<string>NEWTEAM999</string>
+	<key>application-identifier</key>
+	<string>TEAMID1234.com.example.app</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>NEWTEAM999.com.example.shared</string>
+		<string>NEWTEAM999.*</string>
+		<string>NEWTEAM999.</string>
+	</array>
+	<key>nested</key>
+	<dict>
+		<key>list</key>
+		<array>
+			<string>acom.example.appbcom.example.app</string>
+			<integer>7</integer>
+			<dict>
+				<key>deep</key>
+				<string>com.example.app</string>
+			</dict>
+		</array>
+	</dict>
+	<key>get-task-allow</key>
+	<true/>
+</dict>
+</plist>
+team Some("NEWTEAM999"), binary groups not a list: None
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.team-identifier</key>
+	<string>NEWTEAM999</string>
+	<key>application-identifier</key>
+	<string>TEAMID1234.com.example.app</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>NEWTEAM999.com.example.app</string>
+	</array>
+	<key>nested</key>
+	<dict>
+		<key>list</key>
+		<array>
+			<string>acom.example.appbcom.example.app</string>
+			<integer>7</integer>
+			<dict>
+				<key>deep</key>
+				<string>com.example.app</string>
+			</dict>
+		</array>
+	</dict>
+	<key>get-task-allow</key>
+	<true/>
+</dict>
+</plist>

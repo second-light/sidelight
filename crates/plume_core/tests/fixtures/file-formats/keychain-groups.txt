@@ -1,0 +1,90 @@
+team None, groups ["T.x"]
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>T.a</string>
+	</array>
+</dict>
+</plist>
+team Some("TEAMID1234"), groups []
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.team-identifier</key>
+	<string>TEAMID1234</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>TEAMID1234.a</string>
+	</array>
+</dict>
+</plist>
+team Some("TEAMID1234"), groups ["OTHER.x"]
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.team-identifier</key>
+	<string>TEAMID1234</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>TEAMID1234.a</string>
+	</array>
+</dict>
+</plist>
+team Some("TEAMID1234"), groups ["TEAMID1234.b", "OTHER.x", "TEAMID1234.c", "TEAMID1234.c"]
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.team-identifier</key>
+	<string>TEAMID1234</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>TEAMID1234.b</string>
+		<string>TEAMID1234.c</string>
+		<string>TEAMID1234.c</string>
+		<string>TEAMID1234.a</string>
+	</array>
+</dict>
+</plist>
+team Some("TEAMID1234"), groups ["TEAMID1234.c"]
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.team-identifier</key>
+	<string>TEAMID1234</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>TEAMID1234.c</string>
+	</array>
+</dict>
+</plist>
+team Some("TEAMID1234"), groups ["TEAMID1234.c"]
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.team-identifier</key>
+	<string>TEAMID1234</string>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>TEAMID1234.c</string>
+	</array>
+</dict>
+</plist>
+team Some("TEAMID1234"), groups ["TEAMID12345.c", "TEAMID1234c"]
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.team-identifier</key>
+	<string>TEAMID1234</string>
+	<key>keychain-access-groups</key>
+	<array/>
+</dict>
+</plist>
