@@ -77,8 +77,8 @@ fn switch_on_once(
     std::fs::write(mark, b"").map_err(|e| e.to_string())
 }
 
-/// The launch agent's folder, made when missing: a new account's home has none, and the library
-/// writes the file without making it.
+/// The launch agent's folder, made when missing with every folder above it (the library makes
+/// only the last one, so a home without `Library`, such as a test's, failed).
 #[cfg(target_os = "macos")]
 fn agents_folder(home: &Path) -> Result<(), String> {
     let folder = home.join("Library/LaunchAgents");

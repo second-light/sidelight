@@ -52,6 +52,10 @@ fn main() -> iced::Result {
         return Ok(());
     }
 
+    // Before the single-instance check: a copy started while an older one (perhaps under the old
+    // program name) waits in the tray still points the start-at-login entry here.
+    startup::keep_auto_start_current();
+
     // Held until Sidelight quits. A second start wakes the first and goes.
     let _only_copy = match single_instance::SingleInstance::new(&relaunch::lock_name()) {
         Ok(lock) if lock.is_single() => Some(lock),
@@ -72,7 +76,6 @@ fn main() -> iced::Result {
     #[cfg(target_os = "linux")]
     gtk::init().expect("GTK init failed");
 
-    startup::keep_auto_start_current();
     // Work folders left by a run that was quit or crashed, now and every hour.
     std::thread::spawn(|| {
         loop {

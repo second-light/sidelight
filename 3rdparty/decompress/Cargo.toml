@@ -3,7 +3,7 @@ name = "decompress"
 edition.workspace = true
 version = "0.6.0"
 authors = ["Dotan Nahum <dotan@rng0.io>"]
-license = "Apache-2.0"
+license = "Apache-2.0 AND MIT"
 repository = "https://github.com/rusty-ferris-club/decompress"
 
 [features]

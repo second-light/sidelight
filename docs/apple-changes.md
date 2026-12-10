@@ -220,7 +220,7 @@ sidelight-cli check profile --team <TEAM> --udid <UDID>
 ```
 
 Checks that Apple still issues a profile and the device still takes it, with the saved sign-in (the selected account
-in the data folder, which the app and `sidelight-cli account login` share). It registers an App ID named "Sidelight Watch"
+in the data folder, which the app and `sidelight-cli account login` share). It registers an App ID named "Impactor Watch"
 (`watch.impactor.<team>`) once per team and keeps it, asks Apple for that App ID's team provisioning profile, installs
 the profile on the device (by cable or Wi-Fi), and removes the device's older profiles for that App ID. No app, data
 or other profile on the device is touched. It prints `installed <expiry date> <n> old removed`, or

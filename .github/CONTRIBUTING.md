@@ -25,11 +25,11 @@ The project is seperated in multiple modules, all serve single or multiple uses 
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/sidelight`          | GUI interface for the crates shown below, backend using Iced.                                                                     |
 | `apps/sidelight-cli`              | Simple CLI interface for signing, using `clap`.                                                                                   |
-| `crates/plume_compression`.   | Handles compression logic, copied and modified from https://github.com/rusty-ferris-club/decompress.                              |
 | `crates/sidelight_core`.          | Handles all api request used for communicating with Apple developer services, along with providing auth for Apple's grandslam.    |
 | `crates/sidelight_gestalt`        | Wrapper for `libMobileGestalt.dylib`, used for obtaining your Mac's UDID for Apple Silicon sideloading.                           |
 | `crates/sidelight_utils`          | Shared code between GUI and CLI, contains signing and modification logic, and helpers.                                            |
-| `crates/plume_shared`         | Shared code between GUI and CLI, contains keychain functionality and shared datapaths.                                            |
+| `crates/sidelight_store`          | Saved accounts and the Auto Refresh list (`accounts.json`).                                                                       |
+| `3rdparty/decompress`             | Archive unpacking, copied and modified from https://github.com/rusty-ferris-club/decompress.                                      |
 
 ### Building
 
