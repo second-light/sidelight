@@ -1,3 +1,4 @@
+use rust_i18n::t;
 use iced::{Subscription, window};
 use idevice::usbmuxd::UsbmuxdAddr;
 use std::sync::Arc;
@@ -290,7 +291,7 @@ pub(crate) async fn run_installation(
         let _ = tx.send((msg, progress));
     };
 
-    send("Preparing package...".to_string(), 10);
+    send(t!("progress_preparing").to_string(), 10);
 
     match options.mode {
         SignerMode::Pem => {
@@ -298,7 +299,7 @@ pub(crate) async fn run_installation(
                 return Err("GSA account is required for PEM signing".to_string());
             };
 
-            send("Ensuring account is valid...".to_string(), 20);
+            send(t!("progress_account").to_string(), 20);
 
             let session = DeveloperSession::new(
                 account.adsid().clone(),
@@ -331,7 +332,7 @@ pub(crate) async fn run_installation(
             };
 
             let mut on_certificate_reset = || {
-                send(crate::certificate_reset::WARNING.to_string(), 20);
+                send(t!("cert_reset_message").to_string(), 20);
                 crate::certificate_reset::confirm()
             };
             let identity = CertificateIdentity::new_with_session(
@@ -345,7 +346,7 @@ pub(crate) async fn run_installation(
             .await
             .map_err(|e| e.to_string())?;
 
-            send("Ensuring device is registered...".to_string(), 30);
+            send(t!("progress_device").to_string(), 30);
 
             if let Some(dev) = &device {
                 session
@@ -354,13 +355,13 @@ pub(crate) async fn run_installation(
                     .map_err(|e| e.to_string())?;
             }
 
-            send("Extracting package...".to_string(), 50);
+            send(t!("progress_extracting").to_string(), 50);
 
             let mut signer = Signer::new(Some(identity), options.clone());
 
             let bundle = package.get_package_bundle().map_err(|e| e.to_string())?;
 
-            send("Signing package...".to_string(), 70);
+            send(t!("progress_signing").to_string(), 70);
 
             signer
                 .modify_bundle(&bundle, &Some(team_id.clone()))
@@ -368,14 +369,8 @@ pub(crate) async fn run_installation(
                 .map_err(|e| e.to_string())?;
             if let Some(dev) = &device {
                 if let Some(other) = signer.keep_installed_keychain(&bundle, dev, team_id).await {
-                    let message = format!(
-                        "This app is already on {} from another Apple ID (team {other}). Installing over it keeps its files, but it can't read what it kept in the keychain: some apps, games especially, then start again from nothing and can save over the earlier progress. To keep it, install with the Apple ID used before.",
-                        dev.name
-                    );
-                    if !crate::certificate_reset::request_confirmation(
-                        "Installed with another Apple ID",
-                        &message,
-                    ) {
+                    let message = t!("other_id_message", device = dev.name, team = other);
+                    if !crate::certificate_reset::request_confirmation(&t!("other_id_title"), &message) {
                         return Err("Installation cancelled".to_string());
                     }
                 }
@@ -393,13 +388,13 @@ pub(crate) async fn run_installation(
             package_file = bundle;
         }
         SignerMode::Adhoc => {
-            send("Extracting package...".to_string(), 50);
+            send(t!("progress_extracting").to_string(), 50);
 
             let mut signer = Signer::new(None, options.clone());
 
             let bundle = package.get_package_bundle().map_err(|e| e.to_string())?;
 
-            send("Signing package...".to_string(), 70);
+            send(t!("progress_signing").to_string(), 70);
 
             signer
                 .modify_bundle(&bundle, &None)
@@ -414,7 +409,7 @@ pub(crate) async fn run_installation(
             package_file = bundle;
         }
         _ => {
-            send("Extracting package...".to_string(), 50);
+            send(t!("progress_extracting").to_string(), 50);
 
             let bundle = package.get_package_bundle().map_err(|e| e.to_string())?;
 
@@ -426,7 +421,7 @@ pub(crate) async fn run_installation(
         SignerInstallMode::Install => {
             if let Some(dev) = &device {
                 if !dev.is_mac {
-                    send("Sending to device...".to_string(), 70);
+                    send(t!("progress_sending").to_string(), 70);
 
                     let tx_clone = tx.clone();
                     let progress = move |progress: i32| {
@@ -434,7 +429,7 @@ pub(crate) async fn run_installation(
                         // Some libraries expect this future to be processed.
                         // We ensure it sends and resolves immediately.
                         Box::pin(async move {
-                            let _ = tx.send(("Installing...".to_string(), 70 + (progress / 5)));
+                            let _ = tx.send((t!("progress_installing_step").to_string(), 70 + (progress / 5)));
                         })
                     };
                     // Sends only what changed when the app is already on the phone; otherwise the whole app.
@@ -463,7 +458,7 @@ pub(crate) async fn run_installation(
                         }
                     }
                 } else {
-                    send("Installing...".to_string(), 90);
+                    send(t!("progress_installing_step").to_string(), 90);
 
                     plume_utils::install_app_mac(&package_file.bundle_dir())
                         .await
@@ -474,14 +469,14 @@ pub(crate) async fn run_installation(
             }
         }
         SignerInstallMode::Export => {
-            send("Exporting...".to_string(), 90);
+            send(t!("progress_exporting").to_string(), 90);
 
             let archive_path = package
                 .get_archive_based_on_path(&package_file.bundle_dir())
                 .map_err(|e| e.to_string())?;
 
             let file = rfd::AsyncFileDialog::new()
-                .set_title("Save Package As")
+                .set_title(t!("dialog_save_package"))
                 .set_file_name(
                     archive_path
                         .file_name()
@@ -500,7 +495,7 @@ pub(crate) async fn run_installation(
     }
 
     if options.refresh && options.mode == SignerMode::Pem {
-        send("Saving for refresh...".to_string(), 75);
+        send(t!("progress_saving").to_string(), 75);
         let path = get_data_path().join("refresh_store");
         tokio::fs::create_dir_all(&path)
             .await
@@ -572,7 +567,7 @@ pub(crate) async fn run_installation(
         }
     }
 
-    send("Finished!".to_string(), 100);
+    send(t!("progress_finished").to_string(), 100);
 
     Ok(())
 }
@@ -633,7 +628,7 @@ pub(crate) async fn export_certificate(account: plume_store::GsaAccount) -> Resu
         .map_err(|e| e.to_string())?;
 
     let file = rfd::AsyncFileDialog::new()
-        .set_title("Save Certificate As")
+        .set_title(t!("dialog_save_certificate"))
         .set_file_name(
             archive_path
                 .file_name()

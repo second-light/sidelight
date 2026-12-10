@@ -1,3 +1,4 @@
+use rust_i18n::t;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -816,6 +817,16 @@ pub(crate) fn keeps_awake(app: &plume_store::RefreshApp, now: DateTime<Utc>, pai
 }
 
 /// "3 days" (to the nearest day), "20 hours" or "less than an hour".
+/// `time_left` in the reader's language, for the tray menu.
+pub(crate) fn time_left_shown(left: chrono::Duration) -> String {
+    match left.num_hours() {
+        h if h >= 48 => t!("time_days", count = (h + 12) / 24).to_string(),
+        h if h >= 2 => t!("time_hours", count = h).to_string(),
+        1 => t!("time_an_hour").to_string(),
+        _ => t!("time_under_an_hour").to_string(),
+    }
+}
+
 pub(crate) fn time_left(left: chrono::Duration) -> String {
     match left.num_hours() {
         h if h >= 48 => format!("{} days", (h + 12) / 24),

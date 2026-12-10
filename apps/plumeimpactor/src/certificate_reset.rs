@@ -1,6 +1,6 @@
+use rust_i18n::t;
 use std::sync::{Mutex, OnceLock, mpsc};
 
-pub(crate) const WARNING: &str = "Sidelight needs to reset your certificate. This breaks existing SideStore and AltStore installs.";
 
 #[derive(Debug, Clone)]
 pub struct ConfirmationRequest {
@@ -60,8 +60,9 @@ pub fn request_confirmation(title: &str, message: &str) -> bool {
 }
 
 pub fn confirm() -> bool {
-    log::warn!("{WARNING}");
-    request_confirmation("Certificate reset required", WARNING)
+    let message = t!("cert_reset_message");
+    log::warn!("{message}");
+    request_confirmation(&t!("cert_reset_title"), &message)
 }
 
 pub fn wait_for_request() -> Option<ConfirmationRequest> {

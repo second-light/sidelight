@@ -1,3 +1,4 @@
+use rust_i18n::t;
 mod device_service;
 pub(crate) mod general;
 mod package;
@@ -1438,7 +1439,7 @@ impl Sidelight {
                     .await
                     {
                         Ok(_) => {
-                            let _ = tx.send(("Installation complete!".to_string(), 100));
+                            let _ = tx.send((t!("progress_complete").to_string(), 100));
                         }
                         Err(e) => {
                             let _ = tx_error.send((format!("Error: {}", e), -1));

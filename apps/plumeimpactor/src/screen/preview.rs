@@ -2,6 +2,7 @@
 //! can be photographed beside the boards (`design/screens-6`). `SIDELIGHT_PREVIEW_BOARD` = the board's number,
 //! `SIDELIGHT_PREVIEW_MODE` = `dark` or `light`, `SIDELIGHT_PREVIEW_LONG` = 1 for 40-character names,
 //! `_THREE` = 1 for board 13's 3-app limit.
+use rust_i18n::t;
 use iced::Task;
 use iced::theme::Mode;
 use idevice::usbmuxd::{Connection, UsbmuxdDevice};
@@ -67,7 +68,6 @@ fn long() -> bool {
     std::env::var_os("SIDELIGHT_PREVIEW_LONG").is_some()
 }
 
-const OTHER: &str = "This app is already on iPhone 17 from another Apple ID (team ABCDE12345). Installing over it keeps its files, but it can't read what it kept in the keychain: some apps, games especially, then start again from nothing and can save over the earlier progress. To keep it, install with the Apple ID used before.";
 const EXPIRED: &str = "Error: Developer API error 1100: Your session has expired. Please log in.";
 
 /// Apple's own words for its limit of 3 apps from a free Apple ID (as a tester met them), with made-up apps.
@@ -171,12 +171,10 @@ impl Sidelight {
                     // `SIDELIGHT_PREVIEW_OTHER`: the longer question, an app from another Apple ID.
                     10 => open.chain(Task::done(Message::CertificateResetRequested({
                         let (request, _) = if std::env::var_os("SIDELIGHT_PREVIEW_OTHER").is_some() {
-                            crate::certificate_reset::ConfirmationRequest::new("Installed with another Apple ID", OTHER)
+                            let message = t!("other_id_message", device = "iPhone 17", team = "ABCDE12345");
+                            crate::certificate_reset::ConfirmationRequest::new(&t!("other_id_title"), &message)
                         } else {
-                            crate::certificate_reset::ConfirmationRequest::new(
-                                "Certificate reset required",
-                                crate::certificate_reset::WARNING,
-                            )
+                            crate::certificate_reset::ConfirmationRequest::new(&t!("cert_reset_title"), &t!("cert_reset_message"))
                         };
                         request
                     }))),
@@ -190,18 +188,18 @@ impl Sidelight {
                 }
             }
             11 => {
-                self.current_screen = progress("Signing package...", 70);
+                self.current_screen = progress(&t!("progress_signing"), 70);
                 Task::none()
             }
             12 => {
                 // The last step at 100 finishes the screen.
-                self.current_screen = progress("Installing...", 90);
+                self.current_screen = progress(&t!("progress_installing_step"), 90);
                 Task::done(Message::ProgressScreen(
-                    progress::Message::InstallationProgress("Installing...".into(), 100),
+                    progress::Message::InstallationProgress(t!("progress_installing_step").to_string(), 100),
                 ))
             }
             13 => {
-                self.current_screen = progress("Installing...", 80);
+                self.current_screen = progress(&t!("progress_installing_step"), 80);
                 Task::done(Message::ProgressScreen(
                     progress::Message::InstallationError(
                         if std::env::var_os("SIDELIGHT_PREVIEW_THREE").is_some() {

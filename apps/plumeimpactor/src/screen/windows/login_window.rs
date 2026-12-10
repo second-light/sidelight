@@ -94,7 +94,7 @@ impl LoginWindow {
             }
             Message::LoginSubmit => {
                 if self.email.trim().is_empty() || self.password.is_empty() {
-                    self.login_error = Some("Email and password required".to_string());
+                    self.login_error = Some(t!("login_required").to_string());
                     return Task::none();
                 }
 

@@ -1,3 +1,4 @@
+use rust_i18n::t;
 use std::collections::HashMap;
 use tray_icon::{
     Icon, TrayIcon, TrayIconBuilder,
@@ -46,8 +47,8 @@ pub(crate) struct ImpactorTray {
 impl ImpactorTray {
     pub(crate) fn new() -> Self {
         let tray_menu = Menu::new();
-        let show_item = MenuItem::new("Open", true, None);
-        let quit_item = MenuItem::new(format!("Quit {}", crate::APP_NAME), true, None);
+        let show_item = MenuItem::new(t!("tray_open"), true, None);
+        let quit_item = MenuItem::new(t!("tray_quit", app = crate::APP_NAME), true, None);
 
         let show_item_id = show_item.id().clone();
         let quit_item_id = quit_item.id().clone();
@@ -69,7 +70,7 @@ impl ImpactorTray {
 
     pub(crate) fn update_refresh_apps(&mut self, store: &plume_store::AccountStore) {
         let new_menu = Menu::new();
-        let show_item = MenuItem::new("Open", true, None);
+        let show_item = MenuItem::new(t!("tray_open"), true, None);
 
         let mut action_map = HashMap::new();
         action_map.insert(show_item.id().clone(), TrayAction::Show);
@@ -80,7 +81,7 @@ impl ImpactorTray {
         let has_apps = store.refreshes().values().any(|d| !d.apps.is_empty());
 
         if has_apps {
-            let refresh_submenu = Submenu::new("Auto-Refresh Apps", true);
+            let refresh_submenu = Submenu::new(t!("tray_auto_refresh"), true);
 
             for (udid, refresh_device) in store.refreshes() {
                 if refresh_device.apps.is_empty() {
@@ -98,19 +99,19 @@ impl ImpactorTray {
                 for app in &refresh_device.apps {
                     let left = crate::refresh::runs_out(app) - chrono::Utc::now();
                     let state = if left > chrono::Duration::zero() {
-                        format!("runs out in {}", crate::refresh::time_left(left))
+                        t!("tray_runs_out_in", time = crate::refresh::time_left_shown(left)).to_string()
                     } else {
-                        "has run out".to_string()
+                        t!("tray_run_out").to_string()
                     };
 
-                    let away = if crate::remote::hub_lock().away.contains(udid) { " · away" } else { "" };
+                    let away = if crate::remote::hub_lock().away.contains(udid) { format!(" · {}", t!("tray_away")) } else { String::new() };
                     let app_submenu = Submenu::new(
                         &format!("{}: {state}{away}", crate::refresh::app_name(app)),
                         true,
                     );
 
-                    let refresh_item = MenuItem::new("Refresh Now", true, None);
-                    let forget_item = MenuItem::new("Forget App", true, None);
+                    let refresh_item = MenuItem::new(t!("tray_refresh_now"), true, None);
+                    let forget_item = MenuItem::new(t!("tray_forget"), true, None);
 
                     action_map.insert(
                         refresh_item.id().clone(),
@@ -140,7 +141,7 @@ impl ImpactorTray {
             let _ = new_menu.append(&PredefinedMenuItem::separator());
         }
 
-        let quit_item = MenuItem::new(format!("Quit {}", crate::APP_NAME), true, None);
+        let quit_item = MenuItem::new(t!("tray_quit", app = crate::APP_NAME), true, None);
         action_map.insert(quit_item.id().clone(), TrayAction::Quit);
         let _ = new_menu.append(&quit_item);
 

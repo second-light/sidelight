@@ -273,8 +273,8 @@ impl PackageScreen {
             Message::AddTweak => Task::perform(
                 async {
                     rfd::FileDialog::new()
-                        .add_filter("Tweak files", &["deb", "dylib"])
-                        .set_title("Select Tweak File(s)")
+                        .add_filter(t!("filter_tweaks"), &["deb", "dylib"])
+                        .set_title(t!("dialog_tweaks"))
                         .pick_files()
                 },
                 |paths| Message::SelectedPaths(SelectionKind::Tweak, paths.unwrap_or_default()),
@@ -282,7 +282,7 @@ impl PackageScreen {
             Message::AddBundle => Task::perform(
                 async {
                     rfd::FileDialog::new()
-                        .set_title("Select Bundle Folder(s)")
+                        .set_title(t!("dialog_bundles"))
                         .pick_folders()
                         .unwrap_or_default()
                 },
@@ -336,8 +336,8 @@ impl PackageScreen {
             Message::SetCustomIcon => Task::perform(
                 async {
                     rfd::FileDialog::new()
-                        .add_filter("Image files", &["png", "jpg", "jpeg"])
-                        .set_title("Select App Icon")
+                        .add_filter(t!("filter_images"), &["png", "jpg", "jpeg"])
+                        .set_title(t!("dialog_icon"))
                         .pick_file()
                 },
                 |path| Message::SelectedPaths(SelectionKind::Image, path.into_iter().collect()),
@@ -351,8 +351,8 @@ impl PackageScreen {
             Message::SetCustomEntitlements => Task::perform(
                 async {
                     rfd::FileDialog::new()
-                        .add_filter("Entitlements plist", &["plist", "xml", "entitlements"])
-                        .set_title("Select Entitlements File")
+                        .add_filter(t!("filter_entitlements"), &["plist", "xml", "entitlements"])
+                        .set_title(t!("dialog_entitlements"))
                         .pick_file()
                 },
                 |path| {
@@ -975,10 +975,10 @@ fn ticked<const N: usize>(
             .spacing(9)
             .align_y(Center);
         rows = rows.push(
-            button(container(row).height(Fill).align_y(Center))
+            // Grows with a label that wraps; one line is 29 high (30 for the first).
+            button(row)
                 .width(Fill)
-                .height(if i > 0 { 29 } else { 30 })
-                .padding([0, 12])
+                .padding([if i > 0 { 6.5 } else { 7.0 }, 12.0])
                 .style(move |_, status| style::bare(look, status))
                 .on_press(message(!on)),
         );
