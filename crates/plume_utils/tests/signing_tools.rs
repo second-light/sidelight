@@ -803,7 +803,10 @@ fn packages() {
     }
     std::fs::write(dir.join("not a zip.ipa"), "words").unwrap();
     writeln!(out, "== not a zip\n{}", result(Package::new(dir.join("not a zip.ipa")))).unwrap();
-    writeln!(out, "== missing\n{}", result(Package::new(dir.join("missing.ipa")))).unwrap();
+    // Windows words "os error 2" its own way; the record keeps the Mac's.
+    let missing = result(Package::new(dir.join("missing.ipa")))
+        .replace("The system cannot find the file specified.", "No such file or directory");
+    writeln!(out, "== missing\n{missing}").unwrap();
     check("packages", &out);
 }
 
@@ -843,6 +846,7 @@ fn repacked_package() {
     lines.sort();
     check("repacked", &lines.join("\n"));
     let stage = pkg.package_file().parent().unwrap().to_path_buf();
+    drop(zip); // Windows can't remove a folder holding an open file.
     drop(bundle);
     drop(pkg);
     assert!(!stage.exists(), "the work folder goes with the package");
