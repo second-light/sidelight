@@ -348,7 +348,7 @@ impl Sidelight {
     /// The Apple ID sign-in window.
     fn open_login(&mut self) -> Task<Message> {
         let (window, opened) = login_window::LoginWindow::new();
-        let id = window.window_id().expect("a sign-in window has its window");
+        let id = window.id();
         self.login_windows.insert(id, window);
         opened.map(move |message| Message::SignIn(id, message))
     }
@@ -717,13 +717,13 @@ impl Sidelight {
     /// The sign-in window's own steps; at its end (signed in, or cancelled) it closes and the Apple IDs are read
     /// again, and an install waiting for it goes ahead.
     fn sign_in(&mut self, id: window::Id, message: login_window::Message) -> Task<Message> {
-        use login_window::Message::{LoginCancel, LoginSuccess, TwoFactorCancel};
+        use login_window::Message::{Cancel, SignedIn};
         let Some(window) = self.login_windows.get_mut(&id) else {
             return Task::none();
         };
         let next = window.update(message.clone());
-        let signed_in = matches!(message, LoginSuccess(_));
-        if !signed_in && !matches!(message, LoginCancel | TwoFactorCancel) {
+        let signed_in = matches!(message, SignedIn(_));
+        if !signed_in && !matches!(message, Cancel) {
             return next.map(move |message| Message::SignIn(id, message));
         }
         self.login_windows.remove(&id);
@@ -794,7 +794,7 @@ impl Sidelight {
             Event::Window(window::Event::Rescaled(scale)) => Some(Message::Scaled(id, scale)),
             // A sign-in window closed with its own button is a cancel (other windows are ignored).
             Event::Window(window::Event::Closed) => {
-                Some(Message::SignIn(id, login_window::Message::LoginCancel))
+                Some(Message::SignIn(id, login_window::Message::Cancel))
             }
             _ => None,
         });

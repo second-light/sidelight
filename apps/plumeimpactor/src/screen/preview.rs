@@ -170,8 +170,9 @@ impl Sidelight {
                     return Task::none();
                 };
                 let install = |m: package::Message| Task::done(Message::Install(m));
-                let open = Task::done(Message::Main(general::Message::Opened(app)))
-                    .chain(install(package::Message::ToggleRefresh(true)));
+                let open = Task::done(Message::Main(general::Message::Opened(app))).chain(install(
+                    package::Message::Set(package::Flag::AutoRefresh, true),
+                ));
                 let more = wait(1000).chain(install(package::Message::MoreOptions));
                 match board {
                     // `SIDELIGHT_PREVIEW_CLOSE`: More options opened and closed again first, to time the closing.
@@ -299,13 +300,11 @@ impl Sidelight {
                 let fill = if board == 18 {
                     let refused = plume_core::Error::SignInRefused("HTTP 503".into());
                     let failed = match said {
-                        true => login(Login::LoginFailed(super::plain_error::sign_in_error(
-                            &refused,
-                        ))),
+                        true => login(Login::Failed(super::plain_error::sign_in_error(&refused))),
                         false => Task::none(),
                     };
-                    login(Login::EmailChanged("name@example.com".into()))
-                        .chain(login(Login::PasswordChanged("made-up-pw".into())))
+                    login(Login::Email("name@example.com".into()))
+                        .chain(login(Login::Password("made-up-pw".into())))
                         .chain(failed)
                         .chain(iced::widget::operation::focus(PASSWORD))
                 } else {
@@ -314,7 +313,7 @@ impl Sidelight {
                         .and_then(|n| n.parse().ok())
                         .unwrap_or(1);
                     let phones = (1..=count).map(|i| (i, format!("{}", 41 + i))).collect();
-                    login(Login::RequestTwoFactor {
+                    login(Login::AskCode {
                         sms: false,
                         phones,
                         error: said.then(|| {
@@ -324,7 +323,7 @@ impl Sidelight {
                     // Typing clears the message, so the board with one shows the code empty.
                     .chain(match said {
                         true => Task::none(),
-                        false => login(Login::TwoFactorCodeChanged("4812".into())),
+                        false => login(Login::Code("4812".into())),
                     })
                 };
                 open.chain(fill)
