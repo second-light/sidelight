@@ -345,7 +345,8 @@ impl LoginWindow {
                         .on_press_maybe((!self.is_logging_in).then_some(Message::SendCodeViaSms(*id))),
                 );
             }
-            body = body.push(container(phones).center_x(Fill));
+            // One phone sits beside the words; more go on to further lines rather than off the window's edge.
+            body = body.push(container(phones.wrap().vertical_spacing(8).align_x(Center)).center_x(Fill));
         }
 
         let go = if self.is_logging_in { t!("login_verifying") } else { t!("login_verify") };

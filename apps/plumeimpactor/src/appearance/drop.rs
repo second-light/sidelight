@@ -23,13 +23,13 @@ pub(crate) fn drop_back<'a, M: 'a>(look: Look, lit: bool, scale: f32) -> Element
 
 /// Kept, as it changes only with the window's size and scale, the mode and a file held over it.
 fn handle(look: Look, lit: bool, width: f32, height: f32, scale: f32) -> image::Handle {
-    type Key = (u32, u32, bool, bool, u8);
+    type Key = (u32, u32, u32, bool, bool, u8);
     static MADE: LazyLock<Mutex<HashMap<Key, image::Handle>>> = LazyLock::new(Default::default);
     let (w, h) = (
         (width * scale).round() as u32,
         (height * scale).round() as u32,
     );
-    let key = (w, h, look.dark, lit, look.bg.into_rgba8()[3]);
+    let key = (w, h, scale.to_bits(), look.dark, lit, look.bg.into_rgba8()[3]);
     let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
     if made.len() > 8 {
         made.clear();
@@ -162,5 +162,13 @@ mod tests {
             .map(|x| pixel(look, false, x, 0) == look.dash.into_rgba8())
             .collect();
         assert!(top.iter().any(|&on| on) && top.iter().any(|&on| !on));
+    }
+
+    #[test]
+    fn the_same_pixels_at_another_scale_are_drawn_again() {
+        let look = Look::LIGHT;
+        let retina = handle(look, false, 300.0, 200.0, 2.0);
+        assert_ne!(handle(look, false, 600.0, 400.0, 1.0).id(), retina.id());
+        assert_eq!(handle(look, false, 300.0, 200.0, 2.0).id(), retina.id());
     }
 }

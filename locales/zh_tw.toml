@@ -51,7 +51,6 @@ utilities_use_remote_pairing = "使用遠端配對 (iOS 17.4+)"
 utilities_no_device_connected = "尚未連線裝置"
 utilities_device_paired_success = "配對檔案安裝成功！"
 utilities_paired_success = "裝置配對成功！"
-utilities_mac_devices_not_supported = "不支援 Mac 裝置"
 
 progress_finished = "安裝成功"
 progress_failed = "安裝失敗"

@@ -1,7 +1,6 @@
 use rust_i18n::t;
 use std::sync::{Mutex, OnceLock, mpsc};
 
-
 #[derive(Debug, Clone)]
 pub struct ConfirmationRequest {
     pub title: String,

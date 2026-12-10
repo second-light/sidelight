@@ -51,7 +51,6 @@ utilities_use_remote_pairing = "Uzaktan Eşleştirme Kullan (17.4+)"
 utilities_no_device_connected = "Bağlı Cihaz Yok"
 utilities_device_paired_success = "Eşleştirme dosyası başarıyla yüklendi!"
 utilities_paired_success = "Cihaz başarıyla eşleştirildi!"
-utilities_mac_devices_not_supported = "macOS cihazlar desteklenmemektedir"
 
 progress_finished = "Bitti!"
 progress_failed = "Yükleme Başarısız Oldu"

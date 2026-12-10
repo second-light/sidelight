@@ -816,7 +816,6 @@ pub(crate) fn keeps_awake(app: &plume_store::RefreshApp, now: DateTime<Utc>, pai
     paired && !waits_for_local && app.scheduled_refresh <= now && runs_out(app) > now
 }
 
-/// "3 days" (to the nearest day), "20 hours" or "less than an hour".
 /// `time_left` in the reader's language, for the tray menu.
 pub(crate) fn time_left_shown(left: chrono::Duration) -> String {
     match left.num_hours() {
@@ -827,6 +826,7 @@ pub(crate) fn time_left_shown(left: chrono::Duration) -> String {
     }
 }
 
+/// "3 days" (to the nearest day), "20 hours" or "less than an hour".
 pub(crate) fn time_left(left: chrono::Duration) -> String {
     match left.num_hours() {
         h if h >= 48 => format!("{} days", (h + 12) / 24),

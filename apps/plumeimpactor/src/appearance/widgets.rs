@@ -624,8 +624,102 @@ impl<M> Widget<M, Theme, Renderer> for Shift<'_, M> {
         renderer: &Renderer,
         operation: &mut dyn widget::Operation,
     ) {
-        self.content
-            .as_widget_mut()
-            .operate(&mut tree.children[0], layout, renderer, operation);
+        let content = self.content.as_widget_mut();
+        if self.live {
+            content.operate(&mut tree.children[0], layout, renderer, operation);
+        } else {
+            content.operate(&mut tree.children[0], layout, renderer, &mut Hidden(operation));
+        }
+    }
+}
+
+/// An operation as a hidden view takes it: its fields are let go of and never offered, so Tab can't land in them.
+struct Hidden<'a>(&'a mut dyn widget::Operation);
+
+impl widget::Operation for Hidden<'_> {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn widget::Operation)) {
+        self.0.traverse(&mut |inner| operate(&mut Hidden(inner)));
+    }
+
+    fn container(&mut self, id: Option<&widget::Id>, bounds: Rectangle) {
+        self.0.container(id, bounds);
+    }
+
+    fn scrollable(
+        &mut self,
+        id: Option<&widget::Id>,
+        bounds: Rectangle,
+        content_bounds: Rectangle,
+        translation: Vector,
+        state: &mut dyn widget::operation::Scrollable,
+    ) {
+        self.0.scrollable(id, bounds, content_bounds, translation, state);
+    }
+
+    fn focusable(&mut self, _: Option<&widget::Id>, _: Rectangle, state: &mut dyn widget::operation::Focusable) {
+        state.unfocus();
+    }
+
+    fn text(&mut self, id: Option<&widget::Id>, bounds: Rectangle, text: &str) {
+        self.0.text(id, bounds, text);
+    }
+
+    fn custom(&mut self, id: Option<&widget::Id>, bounds: Rectangle, state: &mut dyn std::any::Any) {
+        self.0.custom(id, bounds, state);
+    }
+
+    fn finish(&self) -> widget::operation::Outcome<()> {
+        self.0.finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use iced::advanced::widget::operation::Focusable;
+
+    struct Field(bool);
+
+    impl Focusable for Field {
+        fn is_focused(&self) -> bool {
+            self.0
+        }
+        fn focus(&mut self) {
+            self.0 = true;
+        }
+        fn unfocus(&mut self) {
+            self.0 = false;
+        }
+    }
+
+    #[derive(Default)]
+    struct Seen {
+        fields: usize,
+        containers: usize,
+    }
+
+    impl widget::Operation for Seen {
+        fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn widget::Operation)) {
+            operate(self);
+        }
+        fn container(&mut self, _: Option<&widget::Id>, _: Rectangle) {
+            self.containers += 1;
+        }
+        fn focusable(&mut self, _: Option<&widget::Id>, _: Rectangle, _: &mut dyn Focusable) {
+            self.fields += 1;
+        }
+    }
+
+    #[test]
+    fn a_hidden_view_has_no_fields_to_tab_to() {
+        let mut seen = Seen::default();
+        let mut field = Field(true);
+        let mut hidden = Hidden(&mut seen);
+        widget::Operation::container(&mut hidden, None, Rectangle::default());
+        widget::Operation::focusable(&mut hidden, None, Rectangle::default(), &mut field);
+        widget::Operation::traverse(&mut hidden, &mut |op| op.focusable(None, Rectangle::default(), &mut Field(false)));
+        assert_eq!((seen.fields, seen.containers), (0, 1));
+        // A field left focused as its view hid is let go of.
+        assert!(!field.0);
     }
 }

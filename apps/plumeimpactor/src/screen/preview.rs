@@ -1,7 +1,7 @@
 //! Test builds only (made with SIDELIGHT_TEST_SWITCHES): the app put into one board's state with made-up data, so it
 //! can be photographed beside the boards (`design/screens-6`). `SIDELIGHT_PREVIEW_BOARD` = the board's number,
 //! `SIDELIGHT_PREVIEW_MODE` = `dark` or `light`, `SIDELIGHT_PREVIEW_LONG` = 1 for 40-character names,
-//! `_THREE` = 1 for board 13's 3-app limit.
+//! `_THREE` = 1 for board 13's 3-app limit, `_PHONES` = how many trusted phones board 19 has.
 use rust_i18n::t;
 use iced::Task;
 use iced::theme::Mode;
@@ -227,7 +227,7 @@ impl Sidelight {
                             settings::SCROLL,
                             iced::widget::scrollable::AbsoluteOffset { x: None, y: Some(if board == 15 { 134.0 } else { 198.5 }) },
                         )),
-                        17 => settings(settings::Message::Device(super::utilties::Message::AppsLoaded(Ok(
+                        17 => settings(settings::Message::Device(super::utilties::Message::AppsLoaded(devices()[0].udid.clone(), Ok(
                             apps.into(),
                         )))),
                         _ => Task::none(),
@@ -246,7 +246,9 @@ impl Sidelight {
                         .chain(login(Login::PasswordChanged("made-up-pw".into())))
                         .chain(iced::widget::operation::focus(PASSWORD))
                 } else {
-                    login(Login::RequestTwoFactor { sms: false, phones: vec![(1, "42".into())], error: None })
+                    let count = std::env::var("SIDELIGHT_PREVIEW_PHONES").ok().and_then(|n| n.parse().ok()).unwrap_or(1);
+                    let phones = (1..=count).map(|i| (i, format!("{}", 41 + i))).collect();
+                    login(Login::RequestTwoFactor { sms: false, phones, error: None })
                         .chain(login(Login::TwoFactorCodeChanged("4812".into())))
                 };
                 open.chain(fill)

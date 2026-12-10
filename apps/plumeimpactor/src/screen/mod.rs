@@ -117,8 +117,8 @@ pub enum Message {
     // Device management
     /// The device menu opened (true) or closed.
     DeviceMenu(bool),
-    /// The main window's pixels per point, when it opens or moves to another screen.
-    Scaled(f32),
+    /// A window's pixels per point, when it opens or moves to another screen (only the main window's is kept).
+    Scaled(window::Id, f32),
     /// A device chosen in the device menu, by its number.
     DeviceChosen(u32),
     DeviceConnected(Device),
@@ -226,7 +226,7 @@ impl Sidelight {
             (None, Task::none())
         } else {
             let (id, open_task) = window::open(defaults::default_window_settings());
-            (Some(id), open_task.then(window::scale_factor).map(Message::Scaled))
+            (Some(id), open_task.then(window::scale_factor).map(move |scale| Message::Scaled(id, scale)))
         };
         let previewing =
             crate::remote::preview().is_some() || device_service::preview().is_some() || preview::board().is_some();
@@ -341,8 +341,10 @@ impl Sidelight {
             }
             Message::WindowOpened(id) => colour_title_bar(id, self.look()),
             Message::PreviewBoard(board) => self.preview_board(board),
-            Message::Scaled(scale) => {
-                self.scale = scale;
+            Message::Scaled(id, scale) => {
+                if self.main_window == Some(id) {
+                    self.scale = scale;
+                }
                 Task::none()
             }
             Message::DeviceMenu(open) => {
@@ -610,7 +612,7 @@ impl Sidelight {
                 } else {
                     let (id, open_task) = window::open(defaults::default_window_settings());
                     self.main_window = Some(id);
-                    open_task.then(window::scale_factor).map(Message::Scaled)
+                    open_task.then(window::scale_factor).map(move |scale| Message::Scaled(id, scale))
                 }
             }
             Message::HideWindow => {
@@ -755,42 +757,31 @@ impl Sidelight {
                         // A preview's teams are made up (preview.rs), never asked of Apple.
                         settings::Message::FetchTeams(_) if preview::board().is_some() => Task::none(),
                         settings::Message::FetchTeams(ref email) => {
-                            if let Some(account_store) = &self.account_store {
-                                if let Some(account) = account_store.accounts().get(email) {
-                                    let account_clone = account.clone();
-                                    let email_clone = email.clone();
-
-                                    return Task::perform(
-                                        async move {
-                                            let (tx, rx) = std::sync::mpsc::channel();
-
-                                            std::thread::spawn(move || {
-                                                let rt = tokio::runtime::Runtime::new().unwrap();
-                                                let result = rt.block_on(async move {
-                                                    crate::subscriptions::fetch_teams(
-                                                        &account_clone,
-                                                    )
-                                                    .await
-                                                    .unwrap_or_else(|e| {
-                                                        log::error!("Failed to fetch teams: {}", e);
-                                                        Vec::new()
-                                                    })
-                                                });
-                                                let _ = tx.send(result);
-                                            });
-
-                                            rx.recv().unwrap_or_default()
-                                        },
-                                        move |teams| {
-                                            Message::SettingsScreen(settings::Message::TeamsLoaded(
-                                                email_clone,
-                                                teams,
-                                            ))
-                                        },
-                                    );
-                                }
-                            }
-                            screen.update(msg).map(Message::SettingsScreen)
+                            let account = self.account_store.as_ref().and_then(|s| s.accounts().get(email)).cloned();
+                            let email = email.clone();
+                            // Marked as being read first, so it isn't asked for twice at once.
+                            let marked = screen.update(msg).map(Message::SettingsScreen);
+                            let Some(account) = account else {
+                                return marked;
+                            };
+                            Task::perform(
+                                async move {
+                                    let (tx, rx) = std::sync::mpsc::channel();
+                                    std::thread::spawn(move || {
+                                        let rt = tokio::runtime::Runtime::new().unwrap();
+                                        let result = rt.block_on(crate::subscriptions::fetch_teams(&account));
+                                        let _ = tx.send(result.map_err(|e| log::error!("Failed to fetch teams: {}", e)));
+                                    });
+                                    rx.recv().unwrap_or(Err(()))
+                                },
+                                // A failure isn't kept, so the teams are asked for again next time.
+                                move |teams| {
+                                    Message::SettingsScreen(match teams {
+                                        Ok(teams) => settings::Message::TeamsLoaded(email.clone(), teams),
+                                        Err(()) => settings::Message::TeamsFailed(email.clone()),
+                                    })
+                                },
+                            )
                         }
                         settings::Message::SelectTeam(ref email, ref team_id) => {
                             if let Some(store) = &mut self.account_store {
@@ -1223,7 +1214,7 @@ impl Sidelight {
 
         let close_subscription = iced::event::listen_with(|event, _status, id| match event {
             iced::Event::Window(window::Event::CloseRequested) => Some(Message::HideWindow),
-            iced::Event::Window(window::Event::Rescaled(scale)) => Some(Message::Scaled(scale)),
+            iced::Event::Window(window::Event::Rescaled(scale)) => Some(Message::Scaled(id, scale)),
             // A sign-in window closed with its own button is a cancel (other windows are ignored).
             iced::Event::Window(window::Event::Closed) => Some(Message::LoginWindowMessage(
                 id,
@@ -1402,7 +1393,7 @@ impl Sidelight {
             };
 
             let device = self.selected_device.clone();
-            let options = installer.options.clone();
+            let options = installer.install_options();
             let account = self
                 .account_store
                 .as_ref()

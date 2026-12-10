@@ -93,7 +93,6 @@ utilities_use_remote_pairing = "Use Remote Pairing (17.4+)"
 utilities_no_device_connected = "No device connected"
 utilities_device_paired_success = "Pairing file installed successfully!"
 utilities_paired_success = "Device paired successfully!"
-utilities_mac_devices_not_supported = "macOS devices are not supported"
 
 progress_installing = "Installing %{app}"
 progress_on = "on %{device}"

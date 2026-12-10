@@ -403,12 +403,22 @@ impl PackageScreen {
         .into()
     }
 
+    /// The options the app is installed with: a field left empty keeps the app's own name, bundle ID or version.
+    pub fn install_options(&self) -> SignerOptions {
+        let mut options = self.options.clone();
+        for field in [&mut options.custom_name, &mut options.custom_identifier, &mut options.custom_version] {
+            if field.as_deref().is_some_and(|v| v.trim().is_empty()) {
+                *field = None;
+            }
+        }
+        options
+    }
+
     /// The app's name and icon as they'll be installed, for the progress screen.
     pub fn face(&self) -> (String, Option<image::Handle>) {
         let name = self
-            .options
+            .install_options()
             .custom_name
-            .clone()
             .or_else(|| self.selected_package.as_ref().and_then(|p| p.get_name()))
             .unwrap_or_default();
         let icon = self.custom_icon_handle.clone().or(self.package_icon_handle.clone());
@@ -1173,6 +1183,21 @@ mod tests {
 
     fn screen() -> PackageScreen {
         PackageScreen::new(None, SignerOptions::default())
+    }
+
+    #[test]
+    fn an_emptied_field_keeps_the_apps_own() {
+        let mut s = screen();
+        s.options.custom_name = Some(String::new());
+        s.options.custom_identifier = Some("  ".into());
+        s.options.custom_version = Some(String::new());
+        let o = s.install_options();
+        assert_eq!((o.custom_name, o.custom_identifier, o.custom_version), (None, None, None));
+        // The field itself keeps what was typed, so it can be cleared and typed afresh.
+        assert_eq!(s.options.custom_name.as_deref(), Some(""));
+        s.options.custom_name = Some("Mine".into());
+        assert_eq!(s.install_options().custom_name.as_deref(), Some("Mine"));
+        assert_eq!(s.face().0, "Mine");
     }
 
     #[test]

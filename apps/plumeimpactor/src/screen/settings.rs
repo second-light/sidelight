@@ -53,6 +53,7 @@ pub enum Message {
     SelectTeam(String, String),
     FetchTeams(String),
     TeamsLoaded(String, Vec<Team>),
+    TeamsFailed(String),
     ToggleAutoStart(bool),
     SelectLocale(Option<String>),
     ResetAnisetteData,
@@ -167,6 +168,12 @@ impl SettingsScreen {
             Message::TeamsLoaded(email, teams) => {
                 self.teams.insert(email, teams);
                 self.loading_teams = None;
+                Task::none()
+            }
+            Message::TeamsFailed(email) => {
+                if self.loading_teams.as_ref() == Some(&email) {
+                    self.loading_teams = None;
+                }
                 Task::none()
             }
             Message::ResetAnisetteData => {
@@ -488,6 +495,22 @@ mod tests {
         assert!(!startup_note(true, false));
         assert!(!startup_note(false, true));
         assert!(!startup_note(false, false));
+    }
+
+    #[test]
+    fn teams_are_asked_once_and_again_after_a_failure() {
+        let email = "name@example.com".to_string();
+        let mut store = AccountStore::default();
+        let account = plume_store::GsaAccount::new(email.clone(), "N".into(), "a".into(), "t".into(), String::new());
+        store.accounts_add_sync(account).unwrap();
+        let mut screen = SettingsScreen::new(None);
+        assert_eq!(screen.wants_teams(&store), Some(email.clone()));
+        let _ = screen.update(Message::FetchTeams(email.clone()));
+        assert_eq!(screen.wants_teams(&store), None);
+        let _ = screen.update(Message::TeamsFailed(email.clone()));
+        assert_eq!(screen.wants_teams(&store), Some(email.clone()));
+        let _ = screen.update(Message::TeamsLoaded(email, vec![team("Personal Team", "A1B2C3D4E5")]));
+        assert_eq!(screen.wants_teams(&store), None);
     }
 
     #[test]

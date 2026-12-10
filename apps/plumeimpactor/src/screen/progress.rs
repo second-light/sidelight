@@ -111,6 +111,11 @@ impl ProgressScreen {
         }
     }
 
+    /// The device as the device menu names it ("This Mac", or iPhone or iPad when it gave no name).
+    fn device_name(&self) -> String {
+        self.device.as_ref().map(super::top_bar::name).unwrap_or_default()
+    }
+
     /// The failed state; when the words name apps, asks the device what it calls them.
     fn fail(&mut self, raw: &str) -> Task<Message> {
         let failure = plain_error(raw);
@@ -131,11 +136,7 @@ impl ProgressScreen {
     }
 
     pub fn view(&self, look: Look) -> Element<'_, Message> {
-        let device = self
-            .device
-            .as_ref()
-            .map(|d| d.name.clone())
-            .unwrap_or_default();
+        let device = self.device_name();
         let centre = match (&self.failure, self.progress >= 100) {
             (Some(failure), _) => self.failed(look, failure),
             (None, true) => column![
@@ -340,4 +341,29 @@ fn app_icon<'a>(look: Look, icon: Option<image::Handle>) -> Element<'a, Message>
             ..container::Style::default()
         })
         .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_device_is_named_as_the_device_menu_names_it() {
+        let mut screen = ProgressScreen::new();
+        let device = |name: &str, is_mac: bool| Device {
+            name: name.into(),
+            udid: "u".into(),
+            device_id: 1,
+            usbmuxd_device: None,
+            tunnel: None,
+            is_mac,
+            tablet: true,
+        };
+        screen.device = Some(device("", false));
+        assert_eq!(screen.device_name(), "iPad");
+        screen.device = Some(device("Studio Mac", true));
+        assert_eq!(screen.device_name(), "This Mac");
+        screen.device = Some(device("Fern's iPad", false));
+        assert_eq!(screen.device_name(), "Fern's iPad");
+    }
 }

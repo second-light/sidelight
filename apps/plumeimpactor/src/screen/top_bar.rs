@@ -22,7 +22,7 @@ const TAG_SIZE: f32 = 10.5;
 
 /// The name shown for `device`: "This Mac" in the reader's language, and a bare iPhone or iPad when the device didn't
 /// say its name.
-fn name(device: &Device) -> String {
+pub(super) fn name(device: &Device) -> String {
     let name = if device.is_mac {
         t!("this_mac").to_string()
     } else if device.name.trim().is_empty() {
