@@ -20,6 +20,7 @@ pub struct RefreshDevice {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)] // also fills a short array, which a missing `Option` alone doesn't
 pub struct RemoteLink {
     pub address: Option<IpAddr>,
     pub name: Option<String>,

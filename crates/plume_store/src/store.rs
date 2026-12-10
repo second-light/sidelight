@@ -22,6 +22,7 @@ pub struct AccountStore {
     #[serde(default)]
     refreshes: HashMap<String, RefreshDevice>,
     /// The language chosen in Settings; none follows the computer's.
+    #[serde(default)]
     locale: Option<String>,
     /// Settings' "Refresh from anywhere".
     #[serde(default)]
@@ -368,6 +369,16 @@ mod tests {
         std::fs::remove_file(&path).ok();
         assert!(loaded.get_refresh_device("U1").unwrap().apps[0].resign_owed);
         assert!(!loaded.get_refresh_device("U2").unwrap().apps[0].resign_owed);
+    }
+
+    #[test]
+    fn short_arrays_read_as_before() {
+        let empty: RemoteLink = serde_json::from_str("[]").unwrap();
+        assert_eq!(empty, RemoteLink::default());
+        let one: RemoteLink = serde_json::from_str(r#"["100.64.0.9"]"#).unwrap();
+        assert_eq!(one.address, Some("100.64.0.9".parse().unwrap()));
+        let store: AccountStore = serde_json::from_str("[null, {}, {}]").unwrap();
+        assert!(store.locale().is_none() && store.remind_on_phone());
     }
 
     #[test]

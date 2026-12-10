@@ -40,7 +40,6 @@ pub enum Error {
     Anisette(#[from] omnisette::AnisetteError),
 
     // Apple's developer services
-    /// A reply with an error code in it. The reply itself is left out: too long to show.
     #[error("Developer API error {result_code} (HTTP {http_code:?}): {message} [URL: {url}]")]
     DeveloperApi {
         url: String,
@@ -48,6 +47,7 @@ pub enum Error {
         http_code: Option<u16>,
         message: String,
     },
+    /// The reply itself is left out: too long to show.
     #[error("HTTP request error {status} attempting to connect to {url}")]
     GeneralHttpError { url: String, status: u16 },
     #[error("Request to developer session failed")]

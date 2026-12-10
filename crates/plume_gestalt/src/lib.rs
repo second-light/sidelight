@@ -14,6 +14,7 @@ unsafe extern "C" {
 #[link(name = "CoreFoundation", kind = "framework")]
 unsafe extern "C" {
     fn CFStringCreateWithCString(allocator: CfRef, text: *const c_char, encoding: u32) -> CfRef;
+    fn CFStringGetCStringPtr(string: CfRef, encoding: u32) -> *const c_char;
     fn CFStringGetCString(string: CfRef, into: *mut c_char, room: isize, encoding: u32) -> bool;
     fn CFGetTypeID(value: CfRef) -> usize;
     fn CFStringGetTypeID() -> usize;
@@ -38,9 +39,14 @@ fn text_answer(question: &CStr) -> Option<String> {
             return None;
         }
         let mut room = [0 as c_char; 256];
-        let text = (CFGetTypeID(value) == CFStringGetTypeID()
-            && CFStringGetCString(value, room.as_mut_ptr(), room.len() as isize, UTF8))
-        .then(|| CStr::from_ptr(room.as_ptr()).to_string_lossy().into_owned());
+        let text = if CFGetTypeID(value) != CFStringGetTypeID() {
+            None
+        } else if let Some(whole) = CFStringGetCStringPtr(value, UTF8).as_ref() {
+            Some(CStr::from_ptr(whole).to_string_lossy().into_owned()) // any length
+        } else {
+            CFStringGetCString(value, room.as_mut_ptr(), room.len() as isize, UTF8)
+                .then(|| CStr::from_ptr(room.as_ptr()).to_string_lossy().into_owned())
+        };
         CFRelease(value);
         text
     }
