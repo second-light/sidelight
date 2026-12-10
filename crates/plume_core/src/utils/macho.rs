@@ -1,10 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use apple_codesign::{MachFile, MachOBinary, UniversalBinaryBuilder};
-use goblin::mach::cputype::CPU_TYPE_ARM64;
 use goblin::mach::load_command::{
-    CommandVariant, LC_BUILD_VERSION, LC_LAZY_LOAD_DYLIB, LC_LOAD_DYLIB, LC_LOAD_UPWARD_DYLIB,
-    LC_LOAD_WEAK_DYLIB, LC_REEXPORT_DYLIB,
+    LC_BUILD_VERSION, LC_LAZY_LOAD_DYLIB, LC_LOAD_DYLIB, LC_LOAD_UPWARD_DYLIB, LC_LOAD_WEAK_DYLIB,
+    LC_REEXPORT_DYLIB,
 };
 use plist::{Dictionary, Value};
 
@@ -149,6 +148,11 @@ fn named_path(data: &[u8], command: usize) -> Option<&str> {
     std::str::from_utf8(name).ok()
 }
 
+/// S_ZEROFILL, S_GB_ZEROFILL, S_THREAD_LOCAL_ZEROFILL.
+fn is_zero_fill(flags: u32) -> bool {
+    matches!(flags & 0xff, 0x1 | 0xc | 0x12)
+}
+
 /// A library command's size: its 24-byte header and the path with its terminating zero, padded to 8 bytes.
 fn library_command_size(path: &str) -> usize {
     (24 + path.len() + 1).next_multiple_of(8)
@@ -162,30 +166,24 @@ fn with_library(arch: &MachOBinary<'_>, path: &str) -> Result<Vec<u8>, Error> {
         return Ok(data);
     }
 
-    // The header: 32 bytes taken for arm64, 28 for the rest; the load commands' count and size are at 16 and 20.
-    let header = if arch.macho.header.cputype == CPU_TYPE_ARM64 {
-        32
-    } else {
-        28
-    };
+    // The load commands' count and size are at 16 and 20.
+    let header = if arch.macho.is_64 { 32 } else { 28 };
     let count = u32_at(&data, 16).ok_or(Error::Parse)?;
     let commands_size = u32_at(&data, 20).ok_or(Error::Parse)?;
     let end = header + commands_size as usize;
 
-    // The new command goes in the free space between the load commands and the first segment that holds data.
-    let first_data = arch
-        .macho
-        .load_commands
-        .iter()
-        .filter_map(|c| match &c.command {
-            CommandVariant::Segment64(s) if s.filesize > 0 && s.fileoff > 0 => Some(s.fileoff),
-            CommandVariant::Segment32(s) if s.filesize > 0 && s.fileoff > 0 => {
-                Some(s.fileoff as u64)
+    // Free space ends where a segment or section starts (__TEXT's sections: it starts at 0).
+    let mut first_data = data.len();
+    for segment in arch.macho.segments.iter() {
+        if segment.filesize > 0 && segment.fileoff > 0 {
+            first_data = first_data.min(segment.fileoff as usize);
+        }
+        for (section, _) in segment.sections().map_err(|_| Error::Parse)? {
+            if section.size > 0 && section.offset > 0 && !is_zero_fill(section.flags) {
+                first_data = first_data.min(section.offset as usize);
             }
-            _ => None,
-        })
-        .min()
-        .map_or(data.len(), |offset| offset as usize);
+        }
+    }
     let size = library_command_size(path);
     if size > first_data.saturating_sub(end) {
         return Err(Error::Parse);
