@@ -516,7 +516,8 @@ mod tests {
 
     #[test]
     fn no_saved_certificate_asks_for_one() {
-        // The new key is the saved one again; written back with other line endings, a rewrite shows.
+        // The new key is the saved one, written in the system's line endings; saved in the others, a rewrite shows.
+        let written = key().to_pkcs8_pem(Default::default()).unwrap().to_string();
         let crlf = saved_key().replace('\n', "\r\n");
         for saved in [None, Some(saved_key()), Some(crlf)] {
             let apple = Apple {
@@ -536,7 +537,7 @@ mod tests {
             assert!(id.new && id.cert.is_some() && id.key.is_some());
             assert_eq!(id.serial_number.as_deref(), Some("S2"));
             assert_eq!(id.machine_id.as_deref(), Some("new-machine"));
-            assert_eq!(run.key_file, Some(saved_key()));
+            assert_eq!(run.key_file.as_ref(), Some(&written));
             assert_eq!(run.new_keys, 1);
             assert!(opens_with(&id, "new-machine"));
         }
