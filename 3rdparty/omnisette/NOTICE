@@ -1,0 +1,6 @@
+omnisette, from SideStore's apple-private-apis (https://github.com/SideStore/apple-private-apis),
+under the Mozilla Public License 2.0 (LICENSE in this folder).
+
+This copy carries changes made in Impactor (https://github.com/claration/impactor), Copyright 2025
+Samara M and Impactor's contributors, and later changes made in Sidelight. Every change to these
+files is under the same Mozilla Public License 2.0.

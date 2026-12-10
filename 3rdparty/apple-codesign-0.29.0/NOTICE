@@ -1,0 +1,7 @@
+apple-codesign 0.29.0, from apple-platform-rs (https://github.com/indygreg/apple-platform-rs),
+under the Mozilla Public License 2.0 (LICENSE in this folder).
+
+This copy carries one change made in Impactor (https://github.com/claration/impactor),
+Copyright 2025 Samara M: signed programs are given mode 755
+(patches/apple-codesign-0.29.0/0001-apply-0o755-perms.patch). The change is under the same
+Mozilla Public License 2.0.
