@@ -88,6 +88,9 @@ The first release of Sidelight, built on Impactor 2.7.3.
 - **"Successfully refreshed", yet the app wouldn't open,** after Impactor had made a new certificate: only new
   profiles were sent to an app signed with the old certificate. The app is now signed again.
   ([auto-refresh.md](docs/auto-refresh.md))
+- **Two C runtimes on Windows.** One part of the anisette code named Windows' newer C runtime, so each program took
+  some memory functions from it and the rest from the older runtime everything else is built for. Memory handed back
+  to the wrong runtime corrupts the heap and can crash the program. Everything now uses the one runtime.
 - Closing the window to the tray now lets go of the chosen app, so its files can be removed.
 - On macOS, start-up no longer looks the app up by name through AppleScript (the answer was never used). When macOS
   didn't know the app yet, for example run from a build folder, it asked "Where is Impactor?" and start-up waited.
