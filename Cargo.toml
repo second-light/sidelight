@@ -1,0 +1,72 @@
+[workspace]
+resolver = "3"
+members = [
+    "apps/sidelight",
+    "apps/sidelight-cli",
+    "crates/sidelight_core",
+    "crates/sidelight_gestalt",
+    "crates/sidelight_store",
+    "crates/sidelight_utils",
+    "3rdparty/decompress",
+    "3rdparty/omnisette",
+]
+default-members = ["apps/sidelight"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+authors = ["Second Light"]
+license = "MIT"
+repository = "https://github.com/second-light/sidelight"
+
+# Small programs: optimised for size, link-time optimisation, one unit, aborting on panic, symbols stripped into a
+# separate debug file (.dSYM / .dwp).
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+debug = "full"
+split-debuginfo = "packed"
+strip = "symbols"
+incremental = true
+
+[workspace.dependencies]
+# Phones (usbmuxd, lockdown, installation, AFC, RemotePairing), at a fixed revision.
+idevice = { git = "https://github.com/jkcoxson/idevice", rev = "5171e34e3a236842af1160a84d955d037ddca3af", default-features = false, features = [
+    "full",
+    "ring",
+] }
+tokio = { version = "1.43", features = ["rt-multi-thread"] }
+futures = { version = "0.3", default-features = false, features = ["std"] }
+reqwest = { version = "0.13", default-features = false, features = [
+    "blocking",
+    "json",
+    "rustls",
+    "gzip",
+    "system-proxy",
+] }
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "ring"] }
+plist = "1.8"
+goblin = "0.9"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1" }
+chrono = { version = "0.4", default-features = false, features = ["std", "serde"] }
+uuid = { version = "1.3", features = ["v4", "fast-rng", "macro-diagnostics"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+zip = "8.6"
+flate2 = "1.1"
+base64 = "0.22"
+hex = "0.4"
+rand = "0.8"
+sha2 = "0.11"
+regex = "1.11"
+log = "0.4"
+env_logger = "0.11"
+thiserror = "2.0"
+
+# Libraries carried in 3rdparty/ with changes (the patches/ folder holds them as patch files).
+[patch.crates-io]
+apple-codesign = { path = "3rdparty/apple-codesign-0.29.0" }
+cosmic-text = { path = "3rdparty/cosmic-text-0.15.0" }
+iced_graphics = { path = "3rdparty/iced_graphics-0.14.0" }

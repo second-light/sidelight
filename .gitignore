@@ -1,0 +1,12 @@
+# Builds and packages
+/target
+/dist
+/upload
+*.exe
+# Nix's environment
+/.direnv
+# Left by tests and by running from the repository
+/tests
+state.plist
+.zsign_cache
+.DS_Store

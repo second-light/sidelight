@@ -1,0 +1,29 @@
+name: Something isn't working
+description: A fault, a crash, or an app that won't install or refresh.
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: textarea
+    id: text
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what Sidelight showed instead. Say which computer and phone.
+    validations:
+      required: true
+  - type: checkboxes
+    id: details
+    attributes:
+      label: Details
+      options:
+        - label: Developer Mode is on, on the phone
+        - label: The Apple ID has a paid developer account
+        - label: I can share the app file (.ipa) that won't install, if asked
+          required: true
+        - label: I can share Sidelight's log or a crash report, if asked
+          required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Helping
+      options:
+        - label: I'd like to try fixing it in a pull request

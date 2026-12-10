@@ -1,0 +1,222 @@
+# Builds every download on GitHub's own machines and, for a version tag (v*), makes a draft release of them:
+# Linux AppImages, Windows installers and portable zips (x86_64, x86, arm64), the Mac's universal disk image (signed
+# and notarized), and sidelight-cli for each.
+name: Release
+
+on:
+  push:
+    tags: [v*]
+  workflow_dispatch:
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, arch: x86_64 }
+          - { runner: ubuntu-24.04-arm, arch: aarch64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Libraries the app links to
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libglib2.0-dev libsecret-1-dev libgtk-3-dev libpng-dev libjpeg-dev \
+            libgl1-mesa-dev libglu1-mesa-dev libxkbcommon-dev libexpat1-dev libtiff-dev libxdo-dev \
+            libappindicator3-dev
+      - run: make linux PROFILE=release APPIMAGE=1
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist/*
+
+  windows:
+    strategy:
+      matrix:
+        include:
+          - { arch: x86_64, target: x86_64-pc-windows-gnu, goarch: amd64, runner: ubuntu-24.04 }
+          - { arch: x86, target: i686-pc-windows-gnu, goarch: "386", runner: ubuntu-24.04 }
+          - { arch: arm64, target: aarch64-pc-windows-msvc, goarch: arm64, runner: windows-11-arm }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/sidelight-tailnet/go.mod
+          cache-dependency-path: tools/sidelight-tailnet/go.sum
+      - name: MinGW, to build for Windows from Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mingw-w64 nasm
+      - name: Sidelight and sidelight-cli
+        run: |
+          cargo build --bins --workspace --release --target ${{ matrix.target }}
+          mkdir -p dist
+          cp target/${{ matrix.target }}/release/sidelight.exe dist/Sidelight-windows-${{ matrix.arch }}-portable.exe
+          cp target/${{ matrix.target }}/release/sidelight-cli.exe dist/sidelight-cli-windows-${{ matrix.arch }}.exe
+      # Refresh from anywhere's Tailscale helper, with the leave-out list from its build.sh.
+      - name: The Tailscale helper
+        working-directory: tools/sidelight-tailnet
+        env:
+          CGO_ENABLED: "0"
+          GOOS: windows
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          go build -trimpath -tags "$(sed -n 's/^TAGS=//p' build.sh)" -ldflags "-s -w" \
+            -o ../../dist/sidelight-tailnet.exe .
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-${{ matrix.arch }}
+          path: dist/*.exe
+
+  windows-installer:
+    needs: windows
+    strategy:
+      matrix:
+        arch: [x86_64, x86, arm64]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # 8.0.1
+        with:
+          name: windows-${{ matrix.arch }}
+          path: dist
+      - run: choco install nsis.portable
+      - name: The installer
+        run: |
+          New-Item -ItemType Directory dist\nsis | Out-Null
+          Copy-Item package\windows\*, dist\sidelight-tailnet.exe dist\nsis\
+          Copy-Item dist\Sidelight-windows-${{ matrix.arch }}-portable.exe dist\nsis\Sidelight.exe
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"$').Matches[0].Groups[1].Value
+          makensis /DAPPVERSION=$version dist\nsis\installer.nsi
+          Move-Item dist\nsis\installer.exe dist\Sidelight-windows-${{ matrix.arch }}-setup.exe
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-installer-${{ matrix.arch }}
+          path: dist/Sidelight-windows-${{ matrix.arch }}-setup.exe
+
+  macos-slice:
+    strategy:
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, suffix: arm64 }
+          - { target: x86_64-apple-darwin, suffix: x86_64 }
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - run: |
+          cargo build --bins --workspace --release --target ${{ matrix.target }}
+          mkdir -p dist
+          for program in sidelight sidelight-cli; do
+            cp target/${{ matrix.target }}/release/$program dist/$program-macos-${{ matrix.suffix }}
+          done
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: macos-slice-${{ matrix.suffix }}
+          path: dist/*
+
+  macos:
+    needs: macos-slice
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # 8.0.1
+        with:
+          pattern: macos-slice-*
+          merge-multiple: true
+          path: dist/slices
+      - uses: apple-actions/import-codesign-certs@5142e029c445c10ffc7149d172e540235a065466 # v7.0.0
+        with:
+          p12-file-base64: ${{ secrets.DEV_ID_P12_BASE64 }}
+          p12-password: ${{ secrets.DEV_ID_P12_PASSWORD }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/sidelight-tailnet/go.mod
+          cache-dependency-path: tools/sidelight-tailnet/go.sum
+      - name: Universal programs and the app
+        run: |
+          for program in sidelight sidelight-cli; do
+            make macos ARCH=universal $([ $program = sidelight ] && echo BUNDLE=1) \
+              BIN1=dist/slices/$program-macos-arm64 BIN2=dist/slices/$program-macos-x86_64
+          done
+      # The helper first, then the app with its entitlements (Reminders), under the hardened runtime.
+      - name: Sign
+        env:
+          IDENTITY: ${{ secrets.DEV_ID_IDENTITY_NAME }}
+        run: |
+          mkdir -p dist/dmg
+          mv dist/Sidelight.app dist/dmg/
+          codesign --force --options runtime --sign "$IDENTITY" dist/dmg/Sidelight.app/Contents/MacOS/sidelight-tailnet
+          codesign --force --options runtime --entitlements package/macos/Sidelight.entitlements --sign "$IDENTITY" \
+            dist/dmg/Sidelight.app
+          codesign --verify --deep --strict dist/dmg/Sidelight.app
+      - name: Disk image, notarized
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID_EMAIL }}
+          PASSWORD: ${{ secrets.APPLE_ID_PASSWORD }}
+          TEAM: ${{ secrets.APPLE_ID_TEAM }}
+        run: |
+          brew install create-dmg
+          create-dmg --volname Sidelight --background package/macos/background.png --window-pos 200 120 \
+            --window-size 510 350 --icon-size 100 --icon Sidelight.app 160 155 --hide-extension Sidelight.app \
+            --app-drop-link 350 155 dist/Sidelight-macos-universal.dmg dist/dmg
+          xcrun notarytool submit dist/Sidelight-macos-universal.dmg --apple-id "$APPLE_ID" --password "$PASSWORD" \
+            --team-id "$TEAM" --wait
+          xcrun stapler staple dist/Sidelight-macos-universal.dmg
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: macos
+          path: |
+            dist/Sidelight-macos-universal.dmg
+            dist/sidelight-cli-macos-universal
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows-installer, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # 8.0.1
+        with:
+          path: built
+      # Each portable goes out as a zip with the Tailscale helper beside it, or refresh from anywhere can't start;
+      # the helper's Go modules' licences go with every release.
+      - name: The downloads
+        run: |
+          mkdir upload
+          licences=tools/sidelight-tailnet/THIRD_PARTY_LICENSES.txt
+          for arch in x86_64 x86 arm64; do
+            folder=Sidelight-windows-$arch-portable
+            mkdir -p portable/$folder
+            cp built/windows-$arch/$folder.exe portable/$folder/Sidelight.exe
+            cp built/windows-$arch/sidelight-tailnet.exe $licences portable/$folder/
+            (cd portable && zip -r ../upload/$folder.zip $folder)
+            cp built/windows-$arch/sidelight-cli-windows-$arch.exe built/windows-installer-$arch/*.exe upload/
+          done
+          cp built/linux-*/*.appimage built/linux-*/sidelight-cli-* built/macos/* $licences upload/
+          ls -l upload
+      - name: Version
+        id: version
+        run: echo "version=$(sed -nE '/^\[workspace.package\]/,/^\[/s/^version *= *"(.*)"/\1/p' Cargo.toml)" >> "$GITHUB_OUTPUT"
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v3.0.2
+        with:
+          name: v${{ steps.version.outputs.version }}
+          tag_name: v${{ steps.version.outputs.version }}
+          files: upload/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          draft: true

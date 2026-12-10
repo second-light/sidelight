@@ -1,0 +1,26 @@
+# After each release: the Linux metainfo file with that release added, attached to the release.
+name: Metainfo
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  metainfo:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Add the release
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxml2-utils
+          python3 tools/update-metainfo.py
+      - name: Attach it
+        if: github.event_name == 'release'
+        run: gh release upload "${{ github.event.release.tag_name }}" upload/io.github.second-light.Sidelight.metainfo.xml
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

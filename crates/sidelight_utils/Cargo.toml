@@ -1,0 +1,51 @@
+[package]
+name = "sidelight_utils"
+description = "Sidelight's signing, installing and device tools."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sidelight_core = { path = "../sidelight_core", features = ["tweaks"] }
+sidelight_store = { path = "../sidelight_store" }
+decompress = { path = "../../3rdparty/decompress" }
+idevice.workspace = true
+tokio = { workspace = true, features = ["time", "sync", "io-util"] }
+futures.workspace = true
+reqwest.workspace = true
+plist.workspace = true
+goblin.workspace = true
+image.workspace = true
+zip.workspace = true
+flate2.workspace = true
+uuid.workspace = true
+sha2.workspace = true
+hex.workspace = true
+regex.workspace = true
+log.workspace = true
+env_logger.workspace = true
+thiserror.workspace = true
+gethostname = "1.1" # the computer's name, to keep it out of the log
+
+# Apple's device service: whether it's installed, Apple's signature on its download, and running its installer.
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.5"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_Cryptography_Sip",
+    "Win32_Security_WinTrust",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt", "test-util", "io-util", "net"] }
+tar = "0.4" # made-up tweaks

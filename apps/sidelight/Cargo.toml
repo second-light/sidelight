@@ -1,0 +1,64 @@
+[package]
+name = "sidelight"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sidelight_core = { path = "../../crates/sidelight_core", features = ["tweaks"] }
+sidelight_store = { path = "../../crates/sidelight_store" }
+sidelight_utils = { path = "../../crates/sidelight_utils" }
+idevice.workspace = true
+tokio.workspace = true
+futures.workspace = true
+reqwest.workspace = true # the Tailscale helper's status, on this computer only
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+plist.workspace = true
+uuid.workspace = true
+image.workspace = true
+chrono = { workspace = true, features = ["unstable-locales"] } # month and day names in each language
+log.workspace = true
+thiserror.workspace = true
+# The window, its pictures and its words.
+iced = { version = "0.14", features = ["image-without-codecs", "advanced", "svg"] }
+wgpu = { version = "27.0", default-features = false, features = ["std"] }
+tiny-skia = "0.11.4"
+rust-i18n = "4.0"
+current_locale = "0.1"
+# Around the window: tray, file pickers, links, notifications, one copy at a time, starting at login, the Bin.
+tray-icon = { version = "0.21", default-features = false }
+rfd = "0.16"
+open = "5.3"
+notify-rust = "4.11"
+single-instance = "0.3"
+auto-launcher = "0.6"
+trash = "5"
+# Refresh from anywhere: the Tailscale helper's proxy and its sign-in QR code.
+tokio-socks = "0.5"
+qrcode = { version = "0.14", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+sidelight_gestalt = { path = "../../crates/sidelight_gestalt" }
+objc2 = "0.6"
+block2 = "0.6"
+core-foundation = "0.10"
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSCalendar", "NSDate", "NSError", "NSPredicate", "NSString", "NSSet"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSRunningApplication"] }
+objc2-event-kit = "0.3" # Reminders
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-registry = "0.5" # the start-at-login entry
+windows-sys = { version = "0.59", features = ["Win32_System_Power", "Win32_Foundation", "Win32_Graphics_Dwm"] } # staying awake; the title bar's colour
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18" # the tray
+
+[build-dependencies]
+winresource = "0.1"
+
+[dev-dependencies]
+unicode-width = "0.2" # how wide each translation of the device-service line is

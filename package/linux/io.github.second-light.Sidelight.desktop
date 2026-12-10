@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Sidelight
+Comment=Sideload apps and keep them refreshed
+Exec=sidelight
+Icon=io.github.second-light.Sidelight
+StartupWMClass=io.github.second-light.Sidelight
+Terminal=false
+Categories=Utility;

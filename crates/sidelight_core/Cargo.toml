@@ -1,0 +1,53 @@
+[package]
+name = "sidelight_core"
+description = "Sidelight's Apple sign-in, developer services and file formats."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license = "MPL-2.0"
+repository.workspace = true
+
+[features]
+default = []
+tweaks = []
+
+[dependencies]
+tokio.workspace = true
+reqwest.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+plist.workspace = true
+goblin.workspace = true
+uuid.workspace = true
+rand.workspace = true
+base64.workspace = true
+hex.workspace = true
+sha2.workspace = true
+log.workspace = true
+thiserror.workspace = true
+omnisette = { path = "../../3rdparty/omnisette", features = ["remote-anisette-v3"] }
+apple-codesign = { version = "0.29.0", default-features = false }
+# The sign-in's password proof and Apple's encrypted answers.
+srp = "0.7.0-rc.1"
+pbkdf2 = "0.13"
+hmac = "0.13"
+aes = "0.9"
+aes-gcm = "0.11.0-rc.3"
+cbc = { version = "0.2", features = ["alloc"] }
+# The signing identity: key, certificate request, certificate, and the PKCS#12 file (p12-keystore writes the current
+# kind; sha1 names the key in it).
+rsa = "0.9"
+rcgen = "0.12"
+x509-certificate = "0.24"
+pem = "3.0"
+p12-keystore = "0.2"
+sha1 = "0.10"
+
+# On Windows, requests go through the system's own TLS: rustls-platform-verifier refused Apple's root certificate
+# there.
+[target.'cfg(windows)'.dependencies]
+reqwest = { version = "0.13", features = ["json", "gzip", "native-tls", "system-proxy"] }
+
+[dev-dependencies]
+http = "1"
