@@ -1,0 +1,220 @@
+//! Tweaks: libraries, frameworks, bundles and extensions copied into the app before it is signed, the libraries
+//! and frameworks also added to the list the app's program loads at start. A .deb package is unpacked and
+//! everything of those kinds in its usual install folders goes in.
+
+use crate::{Bundle, Error, PlistInfoTrait, copy_dir_recursively, stage::Stage};
+use decompress::ExtractOpts;
+use plume_core::MachO;
+use std::{
+    borrow::Cow,
+    path::{Path, PathBuf},
+};
+
+/// ElleKit, the hooking library tweaks call, built for apps on unjailbroken devices.
+const ELLEKIT: &[u8] = include_bytes!("./ellekit.deb");
+
+/// Where a .deb's files go on a jailbroken device, rootful and rootless; only these are looked through.
+const DEB_FOLDERS: [&str; 8] = [
+    "Library/MobileSubstrate/DynamicLibraries",
+    "usr/lib",
+    "Library/Frameworks",
+    "Library/Application Support",
+    "var/jb/Library/MobileSubstrate/DynamicLibraries",
+    "var/jb/usr/lib",
+    "var/jb/Library/Frameworks",
+    "var/jb/Library/Application Support",
+];
+
+pub struct Tweak {
+    path: PathBuf,
+    app: PathBuf,
+    stage: Stage,
+}
+
+#[derive(Clone, Copy)]
+enum Kind {
+    Deb,
+    Library,
+    Framework,
+    Bundle,
+    Extension,
+}
+
+impl Kind {
+    fn of(name: &str) -> Option<Self> {
+        let (_, extension) = name.rsplit_once('.')?;
+        Some(match extension {
+            "deb" => Self::Deb,
+            "dylib" => Self::Library,
+            "framework" => Self::Framework,
+            "bundle" => Self::Bundle,
+            "appex" => Self::Extension,
+            _ => return None,
+        })
+    }
+}
+
+impl Tweak {
+    pub async fn install_ellekit(app_bundle: &Bundle) -> Result<(), Error> {
+        let stage = Stage::new("ellekit")?;
+        let deb = stage.path().join("ellekit.deb");
+        tokio::fs::write(&deb, ELLEKIT).await?;
+        Tweak::new(&deb, app_bundle).await?.install_deb().await
+    }
+
+    /// Refuses a path that doesn't exist or isn't one of the five kinds.
+    pub async fn new<P: AsRef<Path>>(tweak_path: P, app_bundle: &Bundle) -> Result<Self, Error> {
+        let path = tweak_path.as_ref();
+        if !path.exists() {
+            return Err(Error::TweakInvalidPath);
+        }
+        let name = file_name(path)?;
+        if Kind::of(name).is_none() {
+            return Err(Error::UnsupportedFileType(name.to_owned()));
+        }
+        let app = app_bundle.bundle_dir().clone();
+        Ok(Self { path: path.to_owned(), app, stage: Stage::new("tweak")? })
+    }
+
+    pub async fn apply(&self) -> Result<(), Error> {
+        match Kind::of(file_name(&self.path)?) {
+            Some(Kind::Deb) => self.install_deb().await,
+            Some(kind) => self.install(kind, &self.path).await,
+            None => Ok(()),
+        }
+    }
+
+    /// Unpacks the .deb (an ar archive holding data.tar, compressed in one of several ways) in the work folder.
+    async fn install_deb(&self) -> Result<(), Error> {
+        let outer = self.stage.path().join("ar_contents");
+        let files = self.stage.path().join("deb_contents");
+        tokio::fs::create_dir_all(&files).await?;
+        tokio::fs::create_dir_all(&outer).await?;
+        unpack(self.path.clone(), outer.clone())
+            .await
+            .map_err(|_| Error::TweakExtractionFailed("Failed to extract .ar archive".into()))?;
+
+        let compressions = ["data.tar.lzma", "data.tar.gz", "data.tar.xz", "data.tar.bz2", "data.tar"];
+        if let Some(data) = compressions.iter().map(|name| outer.join(name)).find(|path| path.exists()) {
+            unpack(data, files.clone())
+                .await
+                .map_err(|e| Error::TweakExtractionFailed(format!("Failed to extract data.tar: {e}")))?;
+        }
+
+        for folder in DEB_FOLDERS.map(|f| files.join(f)).iter().filter(|f| f.exists()) {
+            self.install_everything_in(folder).await?;
+        }
+        Ok(())
+    }
+
+    /// Goes through `folder` and its subfolders in the order they list, installing each library, framework,
+    /// bundle and extension found (whose own insides are left alone). Links are skipped.
+    async fn install_everything_in(&self, folder: &Path) -> Result<(), Error> {
+        let mut open = vec![tokio::fs::read_dir(folder).await?];
+        while let Some(listing) = open.last_mut() {
+            let Some(entry) = listing.next_entry().await? else {
+                open.pop();
+                continue;
+            };
+            let path = entry.path();
+            if tokio::fs::symlink_metadata(&path).await?.is_symlink() {
+                continue;
+            }
+            let Some(name) = path.file_name().and_then(|n| n.to_str()) else { continue };
+            let kind = Kind::of(name);
+            if path.is_file() {
+                if let Some(Kind::Library) = kind {
+                    self.install(Kind::Library, &path).await?;
+                }
+            } else if path.is_dir() {
+                match kind {
+                    Some(kind @ (Kind::Framework | Kind::Bundle | Kind::Extension)) => {
+                        self.install(kind, &path).await?
+                    }
+                    _ => open.push(tokio::fs::read_dir(&path).await?),
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Libraries and frameworks go in Frameworks and are loaded by the app; bundles go in the app's own
+    /// folder and extensions in PlugIns, and are only copied.
+    async fn install(&self, kind: Kind, source: &Path) -> Result<(), Error> {
+        let name = source.file_name().ok_or(Error::TweakInvalidPath)?;
+        let folder = match kind {
+            Kind::Bundle => self.app.clone(),
+            Kind::Extension => self.app.join("PlugIns"),
+            _ => self.app.join("Frameworks"),
+        };
+        if !matches!(kind, Kind::Bundle) {
+            tokio::fs::create_dir_all(&folder).await?;
+        }
+        let copy = folder.join(name);
+
+        match kind {
+            Kind::Library => {
+                tokio::fs::copy(source, &copy).await?;
+                self.load_at_start(&copy, 1).await
+            }
+            Kind::Framework => {
+                copy_dir_recursively(source, &copy).await?;
+                let program = Bundle::new(&copy).ok().and_then(|b| b.get_executable());
+                let program = program.map(|name| copy.join(name));
+                match program {
+                    Some(program) if program.exists() => self.load_at_start(&program, 2).await,
+                    _ => Ok(()),
+                }
+            }
+            _ => copy_dir_recursively(source, &copy).await,
+        }
+    }
+
+    /// Points the library at the CydiaSubstrate copy inside the app (where ElleKit stands in for it), then adds
+    /// it to the app program's load list as `@rpath/` and the last `parts` parts of its path (two for a
+    /// framework: its folder and its program).
+    async fn load_at_start(&self, library: &Path, parts: usize) -> Result<(), Error> {
+        if let Ok(mut macho) = MachO::new(library) {
+            let _ = macho.replace_dylib(
+                "/Library/Frameworks/CydiaSubstrate.framework/CydiaSubstrate",
+                "@rpath/CydiaSubstrate.framework/CydiaSubstrate",
+            );
+        }
+
+        let program = Bundle::new(&self.app)?.get_executable().ok_or(Error::BundleInfoPlistMissing)?;
+        let program = self.app.join(program);
+        if !program.exists() {
+            return Err(Error::BundleInfoPlistMissing);
+        }
+
+        let mut tail = Vec::new();
+        for part in library.components().rev().take(parts) {
+            tail.insert(0, part.as_os_str().to_str().ok_or(Error::TweakInvalidPath)?);
+        }
+        MachO::new(&program)?.add_dylib(&format!("@rpath/{}", tail.join("/")))?;
+        Ok(())
+    }
+}
+
+fn file_name(path: &Path) -> Result<&str, Error> {
+    path.file_name().and_then(|n| n.to_str()).ok_or(Error::TweakInvalidPath)
+}
+
+/// Unpacks an archive of any kind the decompress crate knows, by its name, off the async threads.
+async fn unpack(archive: PathBuf, into: PathBuf) -> Result<(), String> {
+    let unpacked = tokio::task::spawn_blocking(move || {
+        let everything = ExtractOpts {
+            strip: 0,
+            detect_content: false,
+            filter: Box::new(|_: &Path| true),
+            map: Box::new(|p: &Path| Cow::Borrowed(p)),
+        };
+        decompress::decompress(&archive, &into, &everything)
+    })
+    .await;
+    match unpacked {
+        Ok(Ok(_)) => Ok(()),
+        Ok(Err(e)) => Err(e.to_string()),
+        Err(e) => Err(e.to_string()),
+    }
+}

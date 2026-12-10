@@ -136,7 +136,12 @@ fn icon(zip: &mut ZipArchive<fs::File>, app_folder: &str, info: &Dictionary) -> 
 
 /// Adds everything under `folder` to the zip, named from `root` with forward slashes, in the order the
 /// folder lists it: files compressed, folders as their own entries.
-fn add_folder(zip: &mut ZipWriter<fs::File>, folder: &Path, root: &Path, options: SimpleFileOptions) -> Result<(), Error> {
+fn add_folder(
+    zip: &mut ZipWriter<fs::File>,
+    folder: &Path,
+    root: &Path,
+    options: SimpleFileOptions,
+) -> Result<(), Error> {
     for entry in fs::read_dir(folder)? {
         let path = entry?.path();
         let relative = path.strip_prefix(root).map_err(|_| Error::PackageInfoPlistMissing)?;
