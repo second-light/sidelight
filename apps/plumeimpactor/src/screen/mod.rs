@@ -1124,7 +1124,7 @@ impl Sidelight {
                                         };
 
                                         if let Some(device) = device_opt {
-                                            let daemon = crate::refresh::RefreshDaemon::new();
+                                            let daemon = crate::refresh::Refresher::new();
                                             if let Err(e) = daemon
                                                 .refresh_app(&store, refresh_device, app, &device, None)
                                                 .await

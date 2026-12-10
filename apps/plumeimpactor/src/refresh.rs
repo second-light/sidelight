@@ -1,0 +1,837 @@
+//! Auto Refresh. Every three minutes a pass looks at each app kept for refreshing; one that's due is renewed on its
+//! device, found on the cable or the same Wi-Fi, or through Tailscale with refresh from anywhere on. Renewing fetches
+//! new profiles when the copy on the device can keep its signature, else signs the kept copy and installs it again.
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use chrono::{DateTime, Utc};
+use plume_core::developer::DeveloperSession;
+use plume_core::{AnisetteConfiguration, CertificateIdentity, MobileProvision};
+use plume_store::{AccountStore, RefreshApp, RefreshDevice};
+use plume_utils::{Bundle, Device, Signer, SignerMode, SignerOptions};
+use rust_i18n::t;
+
+use crate::defaults::get_data_path;
+use crate::remote::notice;
+
+/// The devices on the cable or the same Wi-Fi now, by UDID (kept up to date by the window's device listener).
+pub type ConnectedDevices = Arc<Mutex<HashMap<String, Device>>>;
+
+/// The time between two passes.
+const PASS_GAP: Duration = Duration::from_secs(3 * 60);
+/// After a failed refresh, how long before trying that app again; the wait doubles with each
+/// failure in a row, up to `RETRY_MAX`.
+const RETRY_AFTER: Duration = Duration::from_secs(30 * 60);
+const RETRY_MAX: Duration = Duration::from_secs(6 * 60 * 60);
+/// The least time between two notices about the same app.
+const NOTICE_GAP: Duration = Duration::from_secs(12 * 60 * 60);
+/// Through Tailscale: the longest a renewal may take (new profiles only), and with a re-sign.
+const REMOTE_PROFILE_LIMIT: Duration = Duration::from_secs(5 * 60);
+const REMOTE_RESIGN_LIMIT: Duration = Duration::from_secs(30 * 60);
+/// The error a refresh through Tailscale gives when the whole app would have to be sent and is
+/// too big for the connection: not a failure, it waits for the cable or the same Wi-Fi.
+const FULL_INSTALL: &str = "needs a full install";
+/// The longest the reminder on the phone may take to move.
+#[cfg(target_os = "macos")]
+const REMINDER_LIMIT: Duration = Duration::from_secs(30);
+/// How long before its profile ends an app is refreshed.
+const DAYS_EARLY: i64 = 3;
+
+/// The devices being refreshed now, by UDID: one refresh at a time on each.
+#[derive(Clone, Default)]
+struct Busy(Arc<Mutex<HashSet<String>>>);
+
+/// A device held for one refresh, let go when dropped.
+struct Holding {
+    busy: Busy,
+    udid: String,
+}
+
+impl Busy {
+    fn has(&self, udid: &str) -> bool {
+        self.0.lock().is_ok_and(|busy| busy.contains(udid))
+    }
+
+    /// `None` while another refresh holds the device.
+    fn hold(&self, udid: &str) -> Result<Option<Holding>, String> {
+        let mut busy = self.0.lock().map_err(|_| "Failed to lock task registry")?;
+        Ok(busy.insert(udid.to_string()).then(|| Holding {
+            busy: self.clone(),
+            udid: udid.to_string(),
+        }))
+    }
+}
+
+impl Drop for Holding {
+    fn drop(&mut self) {
+        if let Ok(mut busy) = self.busy.0.lock() {
+            busy.remove(&self.udid);
+            log::debug!("{} is free for the next refresh", self.udid);
+        }
+    }
+}
+
+pub struct Refresher {
+    store_path: PathBuf,
+    devices: ConnectedDevices,
+    busy: Busy,
+    /// Apps whose last refresh failed: when to try again, and the wait that was set.
+    retry_at: Mutex<HashMap<PathBuf, (Instant, Duration)>>,
+    /// When each app's last notice (failed, or about to run out) was shown.
+    noticed_at: Mutex<HashMap<PathBuf, Instant>>,
+    /// Held while an app is due and not renewed, with refresh from anywhere on (awake.rs).
+    awake: Mutex<Option<crate::awake::KeepAwake>>,
+    /// Apps too big to send through Tailscale: tried again only on the cable or the same Wi-Fi.
+    local_only: Mutex<HashSet<PathBuf>>,
+}
+
+/// Starts the passes on a thread of their own; the window keeps the connected devices up to date.
+pub fn start() -> (thread::JoinHandle<()>, ConnectedDevices) {
+    let refresher = Refresher::new();
+    let devices = refresher.devices.clone();
+    (refresher.run(), devices)
+}
+
+impl Refresher {
+    pub fn new() -> Self {
+        Self {
+            store_path: get_data_path().join("accounts.json"),
+            devices: ConnectedDevices::default(),
+            busy: Busy::default(),
+            retry_at: Mutex::new(HashMap::new()),
+            noticed_at: Mutex::new(HashMap::new()),
+            awake: Mutex::new(None),
+            local_only: Mutex::new(HashSet::new()),
+        }
+    }
+
+    fn saved(&self) -> Result<AccountStore, String> {
+        AccountStore::load_sync(&Some(self.store_path.clone())).map_err(|e| e.to_string())
+    }
+
+    fn run(self) -> thread::JoinHandle<()> {
+        thread::spawn(move || {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("Auto Refresh needs a Tokio runtime");
+            loop {
+                let pass = runtime.block_on(self.pass());
+                self.hold_awake_if_due();
+                if let Ok(store) = self.saved() {
+                    runtime.block_on(crate::remote::notice_keys(&store));
+                }
+                if let Err(e) = pass {
+                    log::error!("Auto Refresh pass stopped: {e}");
+                    notice(&t!("notice_refresh_error", error = e));
+                }
+                thread::sleep(PASS_GAP);
+            }
+        })
+    }
+
+    /// One look at every app kept for refreshing.
+    async fn pass(&self) -> Result<(), String> {
+        let store = AccountStore::load(&Some(self.store_path.clone()))
+            .await
+            .map_err(|e| format!("Failed to load account store: {}", e))?;
+        let now = Utc::now();
+        let remote_on = store.remote_refresh();
+        // Phones reached through Tailscale in this pass (None: tried, not reached), each held as
+        // being reached until the pass ends, so "Check now" leaves it alone.
+        let mut reached: HashMap<String, Option<(Device, bool)>> = HashMap::new();
+        let mut holding = Vec::new();
+
+        for (udid, phone) in store.refreshes() {
+            for app in &phone.apps {
+                if app.scheduled_refresh > now {
+                    // Refreshed, here or from the menu: a later failure starts afresh.
+                    self.retry_at.lock().unwrap().remove(&app.path);
+                    self.noticed_at.lock().unwrap().remove(&app.path);
+                    continue;
+                }
+                let retry = self.retry_at.lock().unwrap().get(&app.path).map(|r| r.0);
+                if retry.is_some_and(|at| at > Instant::now()) {
+                    continue;
+                }
+                // A refresh from the menu has the device: this app waits for the next pass.
+                if self.busy.has(udid) {
+                    log::info!("{udid} is being refreshed already; {:?} waits", app.path);
+                    continue;
+                }
+                log::info!("{:?} is due on {udid}", app.path);
+
+                let connected = self
+                    .devices
+                    .lock()
+                    .ok()
+                    .and_then(|devices| devices.get(udid).cloned());
+                // A phone that can't be reached counts as not connected.
+                let paired = crate::remote::setup::pairing_path(udid).exists();
+                let waits = self.local_only.lock().unwrap().contains(&app.path);
+                let way = route(connected.is_some(), remote_on, phone.is_mac, paired, waits);
+                let found = match (way, connected) {
+                    (Route::Local, Some(device)) => {
+                        crate::remote::hub_lock().away.remove(udid);
+                        self.local_only.lock().unwrap().remove(&app.path);
+                        Some((device, None))
+                    }
+                    (Route::Remote, _) => {
+                        if !reached.contains_key(udid) {
+                            let answer = match crate::remote::begin_reach(udid) {
+                                Some(held) => {
+                                    holding.push(held);
+                                    self.reach_remote(phone).await
+                                }
+                                None => None, // "Check now" has it; the next pass tries
+                            };
+                            reached.insert(udid.clone(), answer);
+                        }
+                        reached[udid]
+                            .clone()
+                            .map(|(device, direct)| (device, Some(direct)))
+                    }
+                    _ => None,
+                };
+                let Some((device, remote)) = found else {
+                    log::debug!(
+                        "{:?} is due, but {udid} isn't in reach; next look in {} s",
+                        app.path,
+                        PASS_GAP.as_secs()
+                    );
+                    self.warn_if_running_out(phone, app, now, remote_on);
+                    continue;
+                };
+
+                let refreshed = self.refresh_app(&store, phone, app, &device, remote);
+                let result = match remote {
+                    None => refreshed.await,
+                    Some(_) => tokio::time::timeout(REMOTE_RESIGN_LIMIT, refreshed)
+                        .await
+                        .unwrap_or_else(|_| Err(t!("reason_resign_too_slow").into())),
+                };
+                match result {
+                    Ok(()) => {
+                        self.retry_at.lock().unwrap().remove(&app.path);
+                    }
+                    Err(e) if e == FULL_INSTALL => {
+                        self.local_only.lock().unwrap().insert(app.path.clone());
+                        let text = t!(
+                            "remote_needs_full_install",
+                            app = app_name(app),
+                            phone = phone.name
+                        );
+                        self.notice(&app.path, &text);
+                    }
+                    Err(e) => self.failed(phone, app, &e),
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// A failed refresh: tried again after a wait twice the last one, and a notice saying when.
+    fn failed(&self, phone: &RefreshDevice, app: &RefreshApp, error: &str) {
+        log::error!("Error refreshing app: {error}");
+        let last = self.retry_at.lock().unwrap().get(&app.path).map(|r| r.1);
+        let wait = last.map_or(RETRY_AFTER, |last| (last * 2).min(RETRY_MAX));
+        let again = Instant::now() + wait;
+        self.retry_at
+            .lock()
+            .unwrap()
+            .insert(app.path.clone(), (again, wait));
+        let minutes = wait.as_secs() / 60;
+        let time = if minutes < 60 {
+            t!("time_minutes", count = minutes).to_string()
+        } else {
+            time_left(chrono::Duration::minutes(minutes as i64))
+        };
+        let text = t!(
+            "notice_refresh_failed_again",
+            app = app_name(app),
+            phone = phone.name,
+            error = error.trim_end_matches('.'),
+            time = time
+        );
+        self.notice(&app.path, &text);
+    }
+
+    /// Warns, now and then, when an app that's due has two days or less left and its device
+    /// hasn't been in reach.
+    fn warn_if_running_out(
+        &self,
+        phone: &RefreshDevice,
+        app: &RefreshApp,
+        now: DateTime<Utc>,
+        remote_on: bool,
+    ) {
+        let left = runs_out(app) - now;
+        if left > chrono::Duration::days(2) {
+            return;
+        }
+        let (app_name, name) = (app_name(app), &phone.name);
+        let state = if left <= chrono::Duration::zero() {
+            t!("notice_run_out", app = app_name, phone = name)
+        } else {
+            let time = time_left(left);
+            t!(
+                "notice_running_out",
+                app = app_name,
+                phone = name,
+                time = time
+            )
+        };
+        let reach = crate::remote::reach::reach_advice(phone.is_mac, remote_on, name);
+        self.notice(&app.path, &format!("{state}{reach}"));
+    }
+
+    /// Keeps the computer awake between passes while an app on a phone is due and not renewed,
+    /// with refresh from anywhere on and the computer on mains power; lets it sleep otherwise.
+    fn hold_awake_if_due(&self) {
+        let store = self.saved().ok();
+        let now = Utc::now();
+        let remote_on = store.as_ref().is_some_and(|s| s.remote_refresh());
+        let local_only = self.local_only.lock().unwrap().clone();
+        let due = store.as_ref().is_some_and(|s| {
+            s.refreshes().values().filter(|d| !d.is_mac).any(|d| {
+                let paired = crate::remote::setup::pairing_path(&d.udid).exists();
+                d.apps
+                    .iter()
+                    .any(|a| keeps_awake(a, now, paired, local_only.contains(&a.path)))
+            })
+        });
+        let hold =
+            crate::awake::should_hold(remote_on, due, remote_on && due && crate::awake::on_mains());
+        let mut awake = self.awake.lock().unwrap_or_else(|e| e.into_inner());
+        if hold && awake.is_none() {
+            *awake = crate::awake::KeepAwake::hold();
+        } else if !hold {
+            awake.take();
+        }
+    }
+
+    /// Tries to reach a phone through Tailscale; saves where it was found. One notice when it
+    /// newly needs the cable (its pairing was refused).
+    async fn reach_remote(&self, phone: &RefreshDevice) -> Option<(Device, bool)> {
+        use crate::remote::PhoneState;
+        let udid = &phone.udid;
+        let before = crate::remote::hub_lock().phones.get(udid).cloned();
+        match crate::remote::reach::reach(phone).await {
+            Ok((device, link, direct)) => {
+                crate::remote::hub_lock().away.insert(udid.clone());
+                let saved = crate::remote::reach::save_link(&self.store_path, udid, link);
+                if let Err(e) = saved {
+                    log::warn!("Couldn't save where {} was reached: {e}", phone.name);
+                }
+                Some((device, direct))
+            }
+            Err(state) => {
+                log::info!(
+                    "Refresh from anywhere: {} not reached ({state:?})",
+                    phone.name
+                );
+                if state == PhoneState::NeedsCable && before != Some(PhoneState::NeedsCable) {
+                    notice(&t!("remote_needs_cable_notice", phone = phone.name));
+                }
+                None
+            }
+        }
+    }
+
+    /// Shows a notification about an app, unless one was shown for it in the last `NOTICE_GAP`.
+    fn notice(&self, app_path: &Path, text: &str) {
+        let mut noticed = self.noticed_at.lock().unwrap();
+        if noticed
+            .get(app_path)
+            .is_some_and(|t| t.elapsed() < NOTICE_GAP)
+        {
+            return;
+        }
+        noticed.insert(app_path.to_path_buf(), Instant::now());
+        notice(text);
+    }
+
+    /// Renews one app on `device`, found already; `remote` is Some(direct) when it was reached through Tailscale.
+    pub async fn refresh_app(
+        &self,
+        store: &AccountStore,
+        phone: &RefreshDevice,
+        app: &RefreshApp,
+        device: &Device,
+        remote: Option<bool>,
+    ) -> Result<(), String> {
+        let Some(_held) = self.busy.hold(&device.udid)? else {
+            log::warn!("{} is being refreshed already", device.udid);
+            return Ok(());
+        };
+        log::info!("Refreshing {:?}", app.path);
+        // A retry after a failure starts quietly; its outcome still shows.
+        if !self.retry_at.lock().unwrap().contains_key(&app.path) {
+            let name = app_name(app);
+            notice(&t!("notice_refreshing", app = name, phone = phone.name));
+        }
+
+        let account = store
+            .get_account(&phone.account)
+            .ok_or_else(|| t!("error_account_gone", account = phone.account).to_string())?;
+        let anisette = AnisetteConfiguration::default().set_configuration_path(get_data_path());
+        let adsid = account.adsid().clone();
+        let session = DeveloperSession::new(adsid, account.xcode_gs_token().clone(), anisette)
+            .await
+            .map_err(|e| format!("Failed to create session: {}", e))?;
+        let teams = session
+            .qh_list_teams()
+            .await
+            .map_err(|e| format!("Failed to list teams: {}", e))?
+            .teams;
+        let Some(first) = teams.first() else {
+            return Err(t!("error_no_teams").to_string());
+        };
+        let team = match account.team_id() {
+            chosen if chosen.is_empty() => &first.team_id,
+            chosen => chosen,
+        };
+        let mut asked = crate::certificate_reset::confirm;
+        let identity = CertificateIdentity::new_with_session(
+            &session,
+            get_data_path(),
+            None,
+            team,
+            false,
+            Some(&mut asked),
+        )
+        .await
+        .map_err(|e| format!("Failed to create identity: {}", e))?;
+
+        // A new certificate: every app of the account on every device is still signed with the
+        // old one, so each must be signed again, even if this renewal stops part way.
+        if identity.new {
+            let marked = AccountStore::load(&Some(self.store_path.clone()))
+                .await
+                .and_then(|mut s| s.mark_resign_owed_sync(&phone.account));
+            if let Err(e) = marked {
+                log::error!(
+                    "Couldn't note that {}'s apps need signing again: {e}",
+                    phone.account
+                );
+            }
+        }
+        let owed = identity.new || self.resign_owed(&phone.udid, &app.path).await;
+
+        // The version on the device, None if the app isn't there. A Mac always installs again.
+        let installed = match app.bundle_id.as_deref() {
+            Some(bundle_id) if !device.is_mac => device
+                .installed_version(bundle_id)
+                .await
+                .map_err(|e| format!("Failed to check if app is installed: {}", e))?,
+            _ => None,
+        };
+        let quick = renewal(device.is_mac, owed, installed.is_some()) == Renewal::Profiles;
+
+        // Renewed already by another computer: only the schedule moves.
+        if quick {
+            let theirs = crate::remote::reach::profile_end_on_phone(device, &app.path).await;
+            if crate::remote::reach::already_renewed(theirs, runs_out(app)) {
+                let theirs = theirs.unwrap_or_else(Utc::now);
+                log::info!(
+                    "{:?} was renewed on the device already (to {theirs})",
+                    app.path
+                );
+                let next = theirs - chrono::Duration::days(DAYS_EARLY);
+                return self.set_schedule(&phone.udid, app, next, false).await;
+            }
+        }
+
+        // Same certificate and the app still there: new profiles are enough, unless the device
+        // refuses them. Otherwise the kept copy is signed and installed again.
+        let refused = if quick {
+            log::info!("Same certificate, app installed: new profiles only");
+            let profiles = self.new_profiles(app, device, &session, team);
+            match remote {
+                None => profiles.await?,
+                Some(_) => tokio::time::timeout(REMOTE_PROFILE_LIMIT, profiles)
+                    .await
+                    .map_err(|_| t!("reason_profiles_too_slow").to_string())??,
+            }
+        } else {
+            None
+        };
+        let resign = !quick || refused.is_some();
+        if resign {
+            if let Some(reason) = &refused {
+                log::warn!(
+                    "New profile not taken ({reason}); signing {:?} again instead",
+                    app.path
+                );
+            }
+            // Never put the kept copy over a different version installed since.
+            if let Some(on_device) = &installed {
+                let kept = plume_utils::app_version(&app.path)
+                    .map_err(|e| format!("Failed to read the kept copy: {}", e))?;
+                if *on_device != kept {
+                    let (installed, kept) = (shown_version(on_device), shown_version(&kept));
+                    return Err(
+                        t!("reason_versions_differ", installed = installed, kept = kept).into(),
+                    );
+                }
+            }
+            let max_send = remote.map(crate::remote::reach::send_limit);
+            let signed_again = self.sign_again(app, device, &session, team, identity, max_send);
+            signed_again.await.map_err(|e| match &refused {
+                Some(reason) if e != FULL_INSTALL => {
+                    t!("reason_signing_again_failed", reason = reason, error = e).to_string()
+                }
+                _ => e,
+            })?;
+        }
+
+        let next = refresh_time(&app.path)?;
+        self.set_schedule(&phone.udid, app, next, resign).await?;
+        log::info!("Refreshed {:?}", app.path);
+        notice(&t!(
+            "notice_refreshed",
+            app = app_name(app),
+            phone = phone.name
+        ));
+        Ok(())
+    }
+
+    /// Signs the kept copy with `identity` and installs it again; a phone gets only what changed.
+    async fn sign_again(
+        &self,
+        app: &RefreshApp,
+        device: &Device,
+        session: &DeveloperSession,
+        team: &String,
+        identity: CertificateIdentity,
+        max_send: Option<u64>,
+    ) -> Result<(), String> {
+        let (mut signer, bundle) = on_team(app, device, session, team, Some(identity)).await?;
+        if let Some(other) = signer.keep_installed_keychain(&bundle, device, team).await {
+            log::warn!(
+                "{:?} is on the device from another team ({other})",
+                app.path
+            );
+        }
+        register(&mut signer, &bundle, session, team).await?;
+        signer
+            .sign_bundle(&bundle)
+            .await
+            .map_err(|e| format!("Failed to sign bundle: {}", e))?;
+
+        if device.is_mac {
+            return plume_utils::install_app_mac(&app.path)
+                .await
+                .map_err(|e| format!("Failed to install app on Mac: {}", e));
+        }
+        // Sends only what the new signature changed, when this computer installed it last.
+        let records = crate::defaults::get_update_records_path();
+        device
+            .install_app_update(&app.path, &records, true, max_send, |_| async {})
+            .await
+            .map_err(|e| match e {
+                plume_utils::Error::NeedsFullInstall(_) => FULL_INSTALL.to_string(),
+                e => format!("Failed to install app: {}", e),
+            })
+    }
+
+    /// Fetches the app's new profiles and hands them to the device. `Ok(Some(reason))` when the
+    /// device doesn't take one, so the app can be signed again instead.
+    async fn new_profiles(
+        &self,
+        app: &RefreshApp,
+        device: &Device,
+        session: &DeveloperSession,
+        team: &String,
+    ) -> Result<Option<String>, String> {
+        // Test switch, only in builds made with SIDELIGHT_TEST_SWITCHES set (docs/auto-refresh.md).
+        if option_env!("SIDELIGHT_TEST_SWITCHES").is_some()
+            && std::env::var_os("SIDELIGHT_TEST_REFUSE_PROFILE").is_some()
+        {
+            return Ok(Some("refused for a test".to_string()));
+        }
+        let (mut signer, bundle) = on_team(app, device, session, team, None).await?;
+        register(&mut signer, &bundle, session, team).await?;
+        for profile in &signer.provisioning_files {
+            if let Err(e) = device.install_profile(profile).await {
+                return Ok(Some(format!("Failed to install profile: {}", e)));
+            }
+        }
+        Ok(None)
+    }
+
+    /// True when the app's copy on the device still has to be signed again (`mark_resign_owed_sync`).
+    async fn resign_owed(&self, udid: &str, app_path: &Path) -> bool {
+        AccountStore::load(&Some(self.store_path.clone()))
+            .await
+            .is_ok_and(|s| {
+                s.get_refresh_device(udid)
+                    .and_then(|d| d.apps.iter().find(|a| a.path == app_path))
+                    .is_some_and(|a| a.resign_owed)
+            })
+    }
+
+    /// Saves the app's next renewal; `resigned` when it was signed and installed again, which
+    /// settles a re-sign owed.
+    async fn set_schedule(
+        &self,
+        udid: &str,
+        app: &RefreshApp,
+        next: DateTime<Utc>,
+        resigned: bool,
+    ) -> Result<(), String> {
+        // Read afresh: an install or Forget may have changed the list while this refresh ran.
+        let mut store = AccountStore::load(&Some(self.store_path.clone()))
+            .await
+            .map_err(|e| format!("Failed to load account store: {}", e))?;
+        let Some(mut phone) = store.get_refresh_device(udid).cloned() else {
+            return Ok(());
+        };
+        if let Some(kept) = phone.apps.iter_mut().find(|a| a.path == app.path) {
+            kept.scheduled_refresh = next;
+            if resigned {
+                kept.resign_owed = false;
+            }
+            #[cfg(target_os = "macos")]
+            let step = reminder_step(
+                store.remote_refresh(),
+                store.remind_on_phone(),
+                phone.is_mac,
+            );
+            #[cfg(target_os = "macos")]
+            let moved = (step != ReminderStep::Nothing).then(|| {
+                let set = step == ReminderStep::Set;
+                (kept.clone(), phone.name.clone(), set)
+            });
+            store
+                .add_or_update_refresh_device_sync(phone)
+                .map_err(|e| format!("Failed to update refresh schedule: {}", e))?;
+            // The reminder on the phone moves with the schedule (reminders.rs); never asks for
+            // access here, where nobody may be at the computer.
+            #[cfg(target_os = "macos")]
+            if let Some((moved, phone, create)) = moved {
+                let set = crate::reminders::set_reminder(&moved, &phone, create, false);
+                match tokio::time::timeout(REMINDER_LIMIT, set).await {
+                    Ok(Ok(())) => {}
+                    Ok(Err(e)) => log::warn!("Reminder not moved: {e}"),
+                    Err(_) => log::warn!("Reminder not moved: Reminders didn't answer within 30 s"),
+                }
+            }
+        }
+        log::info!("Next refresh: {next}");
+        Ok(())
+    }
+}
+
+/// The device on the team and the kept copy opened: where both ways of renewing start.
+async fn on_team(
+    app: &RefreshApp,
+    device: &Device,
+    session: &DeveloperSession,
+    team: &String,
+    identity: Option<CertificateIdentity>,
+) -> Result<(Signer, Bundle), String> {
+    // A new profile only lists the devices on the team.
+    session
+        .qh_ensure_device(team, &device.name, &device.udid)
+        .await
+        .map_err(|e| format!("Failed to ensure device: {}", e))?;
+    let bundle =
+        Bundle::new(app.path.clone()).map_err(|e| format!("Failed to create bundle: {}", e))?;
+    let options = SignerOptions {
+        mode: SignerMode::Pem,
+        ..Default::default()
+    };
+    Ok((Signer::new(identity, options), bundle))
+}
+
+/// The app's IDs and new profiles, made with Apple.
+async fn register(
+    signer: &mut Signer,
+    bundle: &Bundle,
+    session: &DeveloperSession,
+    team: &String,
+) -> Result<(), String> {
+    signer
+        .register_bundle(bundle, session, team, true)
+        .await
+        .map_err(|e| format!("Failed to register bundle: {}", e))
+}
+
+pub(crate) fn app_name(app: &RefreshApp) -> &str {
+    app.name.as_deref().unwrap_or("???")
+}
+
+/// When to refresh the app in folder `app`: `DAYS_EARLY` before its profile ends.
+pub(crate) fn refresh_time(app: &Path) -> Result<DateTime<Utc>, String> {
+    let provision = MobileProvision::load_with_path(&app.join("embedded.mobileprovision"))
+        .map_err(|e| format!("Failed to load mobile provision: {}", e))?;
+    let ends = provision
+        .expiration_date()
+        .to_xml_format()
+        .parse::<DateTime<Utc>>()
+        .unwrap_or_else(|_| Utc::now() + chrono::Duration::days(DAYS_EARLY + 1));
+    Ok(ends - chrono::Duration::days(DAYS_EARLY))
+}
+
+/// "1.0 (build 7)" from `app_version`'s "7 1.0".
+fn shown_version(version: &str) -> String {
+    match version.split_once(' ') {
+        Some((build, short)) => format!("{short} (build {build})"),
+        None => format!("version {version}"),
+    }
+}
+
+/// When an app stops opening.
+pub(crate) fn runs_out(app: &RefreshApp) -> DateTime<Utc> {
+    app.scheduled_refresh + chrono::Duration::days(DAYS_EARLY)
+}
+
+/// How an app that's due is renewed.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Renewal {
+    /// New profiles for the copy already on the device.
+    Profiles,
+    /// The kept copy signed and installed again.
+    Resign,
+}
+
+/// New profiles are enough only when the copy on the device is there and was signed with this
+/// computer's current certificate (nothing owed); a Mac always installs again.
+pub(crate) fn renewal(is_mac: bool, resign_owed: bool, installed: bool) -> Renewal {
+    if !is_mac && !resign_owed && installed {
+        Renewal::Profiles
+    } else {
+        Renewal::Resign
+    }
+}
+
+/// Which way a pass tries a device with an app that's due.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Route {
+    /// The cable or the same Wi-Fi.
+    Local,
+    /// Tailscale.
+    Remote,
+    /// Not this pass.
+    Wait,
+}
+
+/// The cable and the same Wi-Fi first; Tailscale only with the switch on, for a paired phone, and
+/// never for an app too big to send that way (it waits for the cable or the same Wi-Fi).
+pub(crate) fn route(
+    connected: bool,
+    remote_on: bool,
+    is_mac: bool,
+    paired: bool,
+    waits_for_local: bool,
+) -> Route {
+    if connected {
+        Route::Local
+    } else if remote_on && !is_mac && paired && !waits_for_local {
+        Route::Remote
+    } else {
+        Route::Wait
+    }
+}
+
+/// What a renewal does to the app's reminder on the phone (Mac only).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[derive(Debug, PartialEq)]
+pub(crate) enum ReminderStep {
+    Nothing,
+    /// Moved if there is one; none made.
+    MoveOnly,
+    /// Moved, or made if missing.
+    Set,
+}
+
+/// Reminders are made only with refresh from anywhere on; with it off, ones made earlier are still
+/// moved, so none goes off for an app that was renewed.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub(crate) fn reminder_step(remote_on: bool, remind_on: bool, is_mac: bool) -> ReminderStep {
+    match (remind_on && !is_mac, remote_on) {
+        (false, _) => ReminderStep::Nothing,
+        (true, true) => ReminderStep::Set,
+        (true, false) => ReminderStep::MoveOnly,
+    }
+}
+
+/// An app keeps the computer awake while it's due and hasn't run out, its phone is paired, and
+/// it isn't waiting for the cable or the same Wi-Fi.
+pub(crate) fn keeps_awake(
+    app: &RefreshApp,
+    now: DateTime<Utc>,
+    paired: bool,
+    waits_for_local: bool,
+) -> bool {
+    paired && !waits_for_local && app.scheduled_refresh <= now && runs_out(app) > now
+}
+
+/// "3 days", "20 hours" or "less than an hour", in the app's language.
+pub(crate) fn time_left(left: chrono::Duration) -> String {
+    match left.num_hours() {
+        h if h >= 48 => t!("time_days", count = (h + 12) / 24),
+        h if h >= 2 => t!("time_hours", count = h),
+        1 => t!("time_an_hour"),
+        _ => t!("time_under_an_hour"),
+    }
+    .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::TimeZone;
+
+    #[test]
+    fn new_profiles_only_when_the_installed_copy_has_todays_certificate() {
+        // (is_mac, re-sign owed, installed)
+        assert_eq!(renewal(false, false, true), Renewal::Profiles);
+        assert_eq!(renewal(false, true, true), Renewal::Resign);
+        assert_eq!(renewal(false, false, false), Renewal::Resign);
+        assert_eq!(renewal(true, false, true), Renewal::Resign);
+    }
+
+    #[test]
+    fn an_app_waiting_for_home_is_not_tried_through_tailscale() {
+        // (connected here, switch on, is_mac, paired, waiting for the cable or the same Wi-Fi)
+        assert_eq!(route(true, true, false, true, true), Route::Local);
+        assert_eq!(route(true, false, false, false, false), Route::Local);
+        assert_eq!(route(false, true, false, true, true), Route::Wait);
+        assert_eq!(route(false, true, false, true, false), Route::Remote);
+        assert_eq!(route(false, false, false, true, false), Route::Wait);
+        assert_eq!(route(false, true, false, false, false), Route::Wait);
+        assert_eq!(route(false, true, true, true, false), Route::Wait);
+    }
+
+    #[test]
+    fn reminders_are_made_only_with_the_switch_on() {
+        // (switch on, tick-box on, is_mac)
+        assert_eq!(reminder_step(true, true, false), ReminderStep::Set);
+        assert_eq!(reminder_step(false, true, false), ReminderStep::MoveOnly);
+        assert_eq!(reminder_step(true, false, false), ReminderStep::Nothing);
+        assert_eq!(reminder_step(true, true, true), ReminderStep::Nothing);
+    }
+
+    #[test]
+    fn kept_awake_only_for_an_app_that_can_still_be_renewed_from_here() {
+        let now = Utc.with_ymd_and_hms(2026, 12, 5, 12, 0, 0).unwrap();
+        let app = |due_days_ago: i64| RefreshApp {
+            path: "/tmp/App.app".into(),
+            name: None,
+            bundle_id: None,
+            scheduled_refresh: now - chrono::Duration::days(due_days_ago),
+            resign_owed: false,
+        };
+        // (app, now, paired, waiting for the cable or the same Wi-Fi)
+        assert!(keeps_awake(&app(1), now, true, false));
+        assert!(!keeps_awake(&app(-1), now, true, false)); // not due yet
+        assert!(!keeps_awake(&app(4), now, true, false)); // ran out a day ago
+        assert!(!keeps_awake(&app(1), now, false, false)); // no pairing for its phone
+        assert!(!keeps_awake(&app(1), now, true, true)); // waits for home
+    }
+}

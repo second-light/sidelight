@@ -92,7 +92,7 @@ fn main() -> iced::Result {
         std::thread::spawn(|| remote::apply_switch(remote::Switched::AtLaunch));
     }
 
-    let (_refresher, connected) = refresh::spawn_refresh_daemon();
+    let (_refresher, connected) = refresh::start();
     screen::set_refresh_daemon_devices(connected);
 
     #[cfg(target_os = "linux")]
