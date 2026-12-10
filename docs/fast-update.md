@@ -29,8 +29,7 @@ giving how many files and bytes were sent out of the app's total
 plumesign sign --package App.ipa --apple-id --register-and-install --update
 ```
 
-`--update` needs `--register-and-install` and takes effect only when signing with `--apple-id`; ad hoc and `--pem`
-installs ignore it. plumesign and the app keep their records in the same data folder, so either can update an app the
+`--update` needs `--register-and-install`, and works with `--apple-id`, `--pem` and ad hoc signing alike. plumesign and the app keep their records in the same data folder, so either can update an app the
 other installed. plumesign logs at debug level by default, which includes each update's commands file.
 
 `--udid` takes usbmuxd's number for the device, not its UDID (unchanged from 2.7.3). Leave it out to choose the device

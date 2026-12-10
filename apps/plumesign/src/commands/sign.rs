@@ -61,18 +61,15 @@ pub async fn execute(args: SignArgs) -> Result<()> {
     }
 
     // An .ipa is unpacked into a work folder that lasts as long as `package`.
-    let (bundle, package) = match in_place {
-        true => {
-            log::warn!("⚠️  Signing bundle in place: {}", args.package.display());
-            if args.output.is_some() {
-                log::warn!("Note: -o/--output flag is ignored for .app bundles (in-place signing only)");
-            }
-            (Bundle::new(&args.package)?, None)
+    let (bundle, package) = if in_place {
+        log::warn!("⚠️  Signing bundle in place: {}", args.package.display());
+        if args.output.is_some() {
+            log::warn!("Note: -o/--output flag is ignored for .app bundles (in-place signing only)");
         }
-        false => {
-            let package = Package::new(args.package.clone())?;
-            (package.get_package_bundle()?, Some(package))
-        }
+        (Bundle::new(&args.package)?, None)
+    } else {
+        let package = Package::new(args.package.clone())?;
+        (package.get_package_bundle()?, Some(package))
     };
 
     // PEM files come first; the Apple ID gives a team, its development certificate and its registrations.

@@ -31,7 +31,8 @@ pub struct DeviceArgs {
     mac: ThisMac,
 }
 
-/// `--mac`, for the commands that install: only Apple-silicon Macs run iPhone apps, so only there does it exist.
+// `--mac`, for the commands that install: only Apple-silicon Macs run iPhone apps, so only there does it exist.
+// (A `///` comment here would become the commands' help.)
 #[derive(Args)]
 pub struct ThisMac {
     /// Install to connected Mac (arm64 only)
@@ -95,7 +96,7 @@ pub async fn pick_device(number: Option<String>) -> Result<Device> {
     let mut usbmuxd = UsbmuxdAddr::from_env_var().unwrap_or_default().connect(0).await?;
     let connected = usbmuxd.get_devices().await?;
     if connected.is_empty() {
-        return Err(anyhow!("No devices connected. Please connect a device or specify a UDID with --udid"));
+        return Err(anyhow!("No devices connected. Please connect a device or give its number with --udid"));
     }
     let devices = futures::future::join_all(connected.into_iter().map(Device::new)).await;
     let names: Vec<_> = devices.iter().map(Device::to_string).collect();

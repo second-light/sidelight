@@ -13,7 +13,7 @@ The first release of Sidelight, built on Impactor 2.7.3.
   After that, only the files that changed are sent, so a large app's transfer and install take seconds instead of
   minutes (unpacking and signing take as long as before). If the copy on the device doesn't match (installed another
   way, or from another computer), the whole app is sent instead, automatically. Nothing needs switching on. In
-  plumesign: `--update`, with `--apple-id`. ([fast-update.md](docs/fast-update.md))
+  plumesign: `--update`. ([fast-update.md](docs/fast-update.md))
 - **Refresh from anywhere.** Auto Refresh can now renew apps on a phone that is away from home, over the internet,
   through Apple's RemotePairing tunnel carried by Tailscale. The phone needs the free Tailscale app and any Wi-Fi
   connection. Set it up once in Settings: switch on, scan the QR code, tap Trust on the phone.
@@ -91,6 +91,14 @@ The first release of Sidelight, built on Impactor 2.7.3.
 - **Two C runtimes on Windows.** One part of the anisette code named Windows' newer C runtime, so each program took
   some memory functions from it and the rest from the older runtime everything else is built for. Memory handed back
   to the wrong runtime corrupts the heap and can crash the program. Everything now uses the one runtime.
+- **plumesign:**
+  - `sign --register-and-install` with `--pem` or ad hoc now honours `--update` and `--mac`; with `--mac` it used
+    to fail after signing ("Device is not connected via USB").
+  - `account certificates --type` and `account devices --platform` filter the list; they were accepted and ignored.
+  - With no phone connected, the hint names `--udid` (it named `--device-udid`, which doesn't exist).
+  - `device` works in debug builds off Apple-silicon Macs (clap's check stopped it before).
+  - `mach-o --list-dylibs` on a file it can't read, and a pairing record path that isn't valid text, give an error
+    instead of crashing.
 - Closing the window to the tray now lets go of the chosen app, so its files can be removed.
 - On macOS, start-up no longer looks the app up by name through AppleScript (the answer was never used). When macOS
   didn't know the app yet, for example run from a build folder, it asked "Where is Impactor?" and start-up waited.

@@ -227,8 +227,8 @@ Apple doesn't publish these numbers; they are what sideloading tools consistentl
   itself and remembers it for next time ([fast-update.md](fast-update.md)).
 
 ### plumesign: "Device ID ... not found" with `--udid`
-- Cause: `--udid` takes the device service's number for the phone, not its UDID, as in 2.7.3. The hint "specify a UDID
-  with --device-udid" names an option that doesn't exist.
+- Cause: `--udid` takes the device service's number for the phone, not its UDID, as in 2.7.3. With no phone
+  connected, the hint says to give that number with `--udid` (2.7.3's hint named `--device-udid`, which doesn't exist).
 - What to do: leave `--udid` out and choose the phone from the list plumesign shows.
 
 ## Opening the app on the phone

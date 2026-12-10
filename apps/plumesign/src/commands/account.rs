@@ -1,12 +1,13 @@
 //! `plumesign account`: signing in and out, the saved accounts, and what the developer account holds.
 
-use std::io::{self, IsTerminal, Write};
+use std::io::{self, Write};
 
 use anyhow::{Result, anyhow};
 use clap::{Args, Subcommand};
-use dialoguer::{Password, Select};
+use dialoguer::Select;
 use plume_core::auth::{Account, TwoFactorAction, TwoFactorMethod, TwoFactorRequest};
 use plume_core::developer::DeveloperSession;
+use plume_core::developer::qh::{certs::Cert, devices::Device};
 
 use super::{anisette, pick_team, saved_accounts, signed_in};
 
@@ -104,14 +105,14 @@ pub async fn execute(args: AccountArgs) -> Result<()> {
         AccountCommand::Certificates(args) => {
             let (session, team) = with_team(args.team_id).await?;
             let mut certificates = session.qh_list_certs(&team).await?.certificates;
-            certificates.retain(|c| passes(&args.cert_type, c.cert_type.as_ref().map(|t| t.name.as_str())));
+            certificates.retain(|c| has_word(kind(c), args.cert_type.as_deref()));
             log::info!("{certificates:#?}");
             Ok(())
         }
         AccountCommand::Devices(args) => {
             let (session, team) = with_team(args.team_id).await?;
             let mut devices = session.qh_list_devices(&team).await?.devices;
-            devices.retain(|d| passes(&args.platform, Some(&d.device_platform)));
+            devices.retain(|d| args.platform.as_deref().is_none_or(|p| platform(d).eq_ignore_ascii_case(p)));
             devices.iter().for_each(|d| plume_utils::log_mask::hide(&d.name));
             log::info!("{devices:#?}");
             Ok(())
@@ -140,11 +141,24 @@ async fn with_team(team: Option<String>) -> Result<(DeveloperSession, String)> {
     Ok((session, team))
 }
 
-/// A `--type` or `--platform` filter: none given, or its word is one of the value's, case ignored.
-fn passes(filter: &Option<String>, value: Option<&str>) -> bool {
-    let Some(filter) = filter else { return true };
-    let mut words = value.unwrap_or_default().split(|c: char| !c.is_alphanumeric());
-    words.any(|word| word.eq_ignore_ascii_case(filter))
+/// Whether `word` (none: any) is one of `text`'s words, case ignored.
+fn has_word(text: &str, word: Option<&str>) -> bool {
+    let Some(word) = word else { return true };
+    text.split(|c: char| !c.is_alphanumeric()).any(|w| w.eq_ignore_ascii_case(word))
+}
+
+/// A certificate's type by its name, else by the certificate's own ("Apple Development: <name>").
+fn kind(certificate: &Cert) -> &str {
+    certificate.cert_type.as_ref().map_or(&certificate.name, |t| &t.name)
+}
+
+/// Apple lists Apple TVs and watches under the `ios` platform; their class tells them apart.
+fn platform(device: &Device) -> &str {
+    match device.device_class.to_ascii_lowercase().as_str() {
+        "tvos" => "tvos",
+        "watch" => "watchos",
+        _ => &device.device_platform,
+    }
 }
 
 /// A line typed by the user, trimmed; `None` once the input has ended.
@@ -165,8 +179,6 @@ async fn login(args: LoginArgs) -> Result<()> {
     };
     let password = match args.password {
         Some(password) => password,
-        // Typed out of sight at a terminal; read as a plain line when piped in.
-        None if io::stdin().is_terminal() => Password::new().with_prompt("Enter password").interact()?,
         None => {
             print!("Enter password: ");
             io::stdout().flush()?;
@@ -244,4 +256,31 @@ async fn switch(email: &str) -> Result<()> {
     accounts.account_select(email).await?;
     log::info!("Switched to account: {email}");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use plume_core::developer::qh::{certs::CertsResponse, devices::DevicesResponse};
+
+    const APPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/plume_core/tests/fixtures/apple/");
+
+    #[test]
+    fn certificates_by_type_with_or_without_one() {
+        let reply: CertsResponse = plist::from_file(format!("{APPLE}qh-listAllDevelopmentCerts.plist")).unwrap();
+        let certificates = reply.certificates;
+        assert!(certificates.iter().any(|c| c.cert_type.is_none()));
+        let count = |word| certificates.iter().filter(|c| has_word(kind(c), word)).count();
+        assert_eq!((count(None), count(Some("DEVELOPMENT")), count(Some("distribution"))), (2, 2, 0));
+    }
+
+    #[test]
+    fn devices_by_platform_apple_tvs_and_watches_by_class() {
+        let reply: DevicesResponse = plist::from_file(format!("{APPLE}qh-listDevices.plist")).unwrap();
+        let mut devices = reply.devices;
+        assert!(devices.iter().all(|d| platform(d) == "ios"));
+        devices[0].device_class = "tvOS".into();
+        devices[1].device_class = "watch".into();
+        assert_eq!((platform(&devices[0]), platform(&devices[1])), ("tvos", "watchos"));
+    }
 }

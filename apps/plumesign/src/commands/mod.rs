@@ -54,16 +54,13 @@ pub async fn run(cli: Cli) -> Result<()> {
 /// Impactor's folder stands in until Sidelight's first launch has moved it.
 pub fn data_folder() -> PathBuf {
     let parent = |name: &str| env::var(name).map(PathBuf::from);
-    let base = match cfg!(windows) {
-        true => parent("APPDATA").expect("APPDATA is not set"),
-        false => parent("XDG_CONFIG_HOME")
-            .unwrap_or_else(|_| parent("HOME").expect("HOME is not set").join(".config")),
+    let base = if cfg!(windows) {
+        parent("APPDATA").expect("APPDATA is not set")
+    } else {
+        parent("XDG_CONFIG_HOME").unwrap_or_else(|_| parent("HOME").expect("HOME is not set").join(".config"))
     };
     let (sidelight, impactor) = (base.join("Sidelight"), base.join("PlumeImpactor"));
-    let folder = match !sidelight.exists() && impactor.is_dir() {
-        true => impactor,
-        false => sidelight,
-    };
+    let folder = if !sidelight.exists() && impactor.is_dir() { impactor } else { sidelight };
     let _ = fs::create_dir_all(&folder);
     folder
 }
