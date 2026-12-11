@@ -13,7 +13,7 @@ Big updates in seconds, apps kept signed while your phone is away from home, and
 [![Latest release](https://img.shields.io/github/v/release/second-light/sidelight?style=flat-square&color=2c60d6&label=release)](https://github.com/second-light/sidelight/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/second-light/sidelight/total?style=flat-square&color=2c60d6)](https://github.com/second-light/sidelight/releases)
 [![Licence: MIT](https://img.shields.io/github/license/second-light/sidelight?style=flat-square&color=2c60d6&label=licence)](../LICENSE)
-[![Sponsor](https://img.shields.io/badge/sponsor-%E2%99%A5-2c60d6?style=flat-square)](https://github.com/sponsors/second-light)
+[![Support on Ko-fi](https://img.shields.io/badge/support-%E2%99%A5-2c60d6?style=flat-square&logo=kofi&logoColor=white)](https://ko-fi.com/secondlight)
 
 [Features](#what-makes-it-different) · [How it compares](#how-it-compares) · [How it's tested](#how-its-tested) · [Getting started](#getting-started) · [Docs](../docs/README.md)
 
@@ -237,8 +237,7 @@ Sidelight's own log leaves out emails, your home folder, certificate names and p
 ## Support
 
 Sidelight is free. If it saves you some hassle, you can
-[support it on GitHub Sponsors](https://github.com/sponsors/second-light). Starring the repository helps people find
-it too.
+[leave a tip on Ko-fi](https://ko-fi.com/secondlight). Starring the repository helps people find it too.
 
 ## Acknowledgements
 
