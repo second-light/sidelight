@@ -6,7 +6,7 @@ Newest first. Most entries link to the document that explains how the change wor
 
 ## [1.0.0]
 
-The first release of Sidelight, built on Impactor 2.7.3.
+The first release of Sidelight. The lists below count from Impactor 2.7.3, where Sidelight started.
 
 ### Added
 - **Updates send only what changed.** The first install of an app sends the whole app as usual and remembers it.
@@ -45,21 +45,15 @@ The first release of Sidelight, built on Impactor 2.7.3.
   [troubleshooting.md](docs/troubleshooting.md).
 
 ### Changed
-- **Moving from Impactor.** Sidelight has its own app ID (`io.github.second-light.Sidelight`), data folder
-  (`Sidelight`) and programs (`sidelight` and `sidelight-cli`). On its first launch it moves Impactor's data folder
-  (`PlumeImpactor`: sign-ins, apps kept for refreshing, paired phones, the Tailscale node) to its own, and takes over
-  Impactor's Launch on Startup entry and, on macOS, its Reminders list, so nothing has to be set up again. Quit
-  Impactor first: while it runs, Sidelight says so and closes. Impactor itself then starts afresh, with nothing set
-  up. A Launch on Startup entry that still names `plumeimpactor` is pointed at `sidelight` when Sidelight starts.
 - **A new look and its own icon.** Sidelight is dark blue when the computer is in dark mode and light in light mode,
-  set in the Inter typeface. It has its own icon, in the menu bar and the tray too. The
-  install screen shows the app's icon and name, Auto Refresh and the Apple ID that signs it, with every other option
-  under More options. The Utilities page is gone: the chosen device and the pairing files for apps are in Settings,
-  under This device and Pairing files, and Settings shows the version number; Reset Anisette Data is under
-  Troubleshooting; Export P12 and Remove Account are in each account's own menu. Launch on Startup switches on by
-  itself the first time Auto Refresh is used, and Settings says so. Star on GitHub and Support Sidelight (a Ko-fi
-  page) are small links on the main page. Clicking the drop area opens the file picker, in place of the Import button.
-- **Auto Refresh is no longer marked beta.** It carries on over Wi-Fi when the cable is pulled out, re-signs the app
+  set in the Inter typeface. It has its own icon, in the menu bar and the tray too. The install screen shows the app's
+  icon and name, Auto Refresh and the Apple ID that signs it, with every other option under More options. The chosen
+  device and the pairing files for apps are in Settings, under This device and Pairing files, and Settings shows the
+  version number; Reset Anisette Data is under Troubleshooting; Export P12 and Remove Account are in each account's
+  own menu. Launch on Startup switches on automatically the first time Auto Refresh is used, and Settings says so.
+  Star on GitHub and Support Sidelight (a Ko-fi page) are small links on the main page. Clicking the drop area opens
+  the file picker.
+- **Auto Refresh keeps going.** It carries on over Wi-Fi when the cable is pulled out, re-signs the app
   (sending only the changed files) when the device won't take a new profile, never replaces a different version installed
   since with its kept copy, and retries a failed refresh after 30 minutes, then less often, up to every 6 hours.
   ([auto-refresh.md](docs/auto-refresh.md))
@@ -69,20 +63,26 @@ The first release of Sidelight, built on Impactor 2.7.3.
 - **Launch on Startup follows the app** when it is moved (into Applications on macOS, or anywhere on Windows).
 - **Asking for trust.** A phone plugged in that doesn't trust the computer yet is asked to (on Windows Sidelight raises
   the "Trust This Computer?" box; macOS and Linux raise it themselves), and the main page says what to do until it does.
-  An install that fails because the phone doesn't trust the computer says so in plain words. The Trust Device button
-  is gone.
-  ([trust.md](docs/trust.md))
+  An install that fails because the phone doesn't trust the computer says so in plain words. ([trust.md](docs/trust.md))
 - **Automatic anisette reset.** When Apple's answers show the computer's sign-in identity has gone bad (-22410 or
   -45061 at the password step, or a new code asked for after two accepted ones), the sign-in gives that route a new
   identity and carries on, once. Reset Anisette Data in Settings stays as a last resort. ([sign-in.md](docs/sign-in.md))
 - **Ready without the cable.** Once a phone on the cable trusts the computer, Sidelight switches on the phone's own
   setting for being found over Wi-Fi (Finder's "Show this iPhone when on Wi-Fi"), and Settings' This device says
-  whether the phone can be used without the cable. Use Remote Pairing is now "Give apps the newer pairing file": it
-  is remembered between launches, and the pairing file sent after an install follows it too, with the older kind
+  whether the phone can be used without the cable. The switch "Give apps the newer pairing file" (Settings,
+  Pairing files) is remembered between launches, and the pairing file sent after an install follows it too, with the older kind
   sent instead where the newer one can't be made. ([without-the-cable.md](docs/without-the-cable.md))
 - **A locked Apple ID ends the sign-in at once** (Apple's -20209), at the password and at every code step, with how to
   unlock it at iforgot.apple.com; before, the code step kept asking for codes. ([sign-in.md](docs/sign-in.md))
 
+- **Moving from Impactor.** On its first launch Sidelight moves the old data folder (`PlumeImpactor`: sign-ins, apps
+  kept for refreshing, paired phones, the Tailscale node) into its own (`Sidelight`), and takes over the old Launch on
+  Startup entry (pointed at `sidelight` if it still names `plumeimpactor`) and, on macOS, the Reminders list, so nothing
+  has to be set up again. Quit Impactor first: while it runs, Sidelight says so and closes. Sidelight has its own app ID
+  (`io.github.second-light.Sidelight`) and programs (`sidelight` and `sidelight-cli`). Where the old controls went: the
+  Utilities page's device details and pairing files are in Settings, under This device and Pairing files; Trust Device
+  happens automatically; Use Remote Pairing is "Give apps the newer pairing file"; the drop area takes the place of the
+  Import button; Auto Refresh is no longer marked beta.
 ### Fixed
 - **No Dock icon while Sidelight waits in the menu bar.** Started with `--tray` (Launch on Startup, or a restart
   after an update), Sidelight shows a Dock icon only while its window is open. (macOS)

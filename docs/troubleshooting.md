@@ -161,7 +161,7 @@ The line under it says why:
 
 ### "Developer API error 1100 ... Your session has expired. Please log in."
 - Cause: the sign-in Sidelight keeps for the Apple ID has run out at Apple. Sidelight keeps a token, not the password,
-  so it can't sign in again by itself. Auto Refresh uses the same token and fails the same way until it is renewed.
+  so it can't sign in again on its own. Auto Refresh uses the same token and fails the same way until it is renewed.
 - What to do: in Settings, press "Add Account" and sign in with the same Apple ID. The new sign-in replaces the old
   one. If the Apple ID belongs to more than one team, choose the team again. Then install again.
 

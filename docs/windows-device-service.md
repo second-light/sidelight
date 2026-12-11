@@ -74,7 +74,7 @@ On Windows the service comes in two forms:
   running after iTunes is closed, for how long isn't known, but after a restart of the PC there is no service until
   iTunes is opened again.
 
-Windows Update can install Apple's USB driver by itself ("Apple, Inc. USBDevice Driver Update"), but that is only a
+Windows Update can install Apple's USB driver on its own ("Apple, Inc. USBDevice Driver Update"), but that is only a
 driver, not the service. It also sets the phone up without the interface sideloaders talk through unless it detects
 Apple's service (the service's registry key, or a named event the service creates). With the driver alone, no tool can
 reach the phone.

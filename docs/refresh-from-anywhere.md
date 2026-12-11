@@ -70,7 +70,7 @@ An app whose phone was last reached through Tailscale reads "<app>: runs out in 
  +----------------------------------+              +-----------------------------------+
  | Sidelight: the refresh checker    |              | Tailscale app (VPN On Demand)     |
  |   |                              |              |                                   |
- |   | SOCKS5 proxy on 127.0.0.1    |              | RemotePairing door, TCP 49152     |
+ |   | SOCKS5 proxy on 127.0.0.1    |              | RemotePairing port, TCP 49152     |
  |   v                              |  Tailscale   |   pair-verify with the pairing    |
  | sidelight-tailnet (Go, tsnet) ====|=============>|   Apple's TLS-PSK tunnel          |
  |                                  | direct or    |     misagent (profiles)           |
@@ -84,7 +84,7 @@ For an app that is due, the checker tries the cable, then the same Wi-Fi, as Aut
 
 Auto Refresh's Wi-Fi route goes through usbmuxd, Apple's device service on the computer. usbmuxd finds phones with Bonjour, which works only on the local network and doesn't cross Tailscale, and talks to the phone's lockdownd on port 62078. Through Tailscale, lockdownd accepts a connection and closes it at once.
 
-iOS 17 and later have a second door meant for network use: the RemotePairing service, usually on port 49152. It works through Tailscale, and with a saved pairing it opens Apple's encrypted tunnel to the phone's services. Inside it are the three a renewal needs: misagent (profiles), installation_proxy (installs) and AFC (files). The door refuses new pairings from the network (it offers neither pair setup nor PIN-less pairing), so the pairing is made once while the phone is plugged in or on the same Wi-Fi.
+iOS 17 and later have a second way in, meant for network use: the RemotePairing service, usually on port 49152. It works through Tailscale, and with a saved pairing it opens Apple's encrypted tunnel to the phone's services. Inside it are the three a renewal needs: misagent (profiles), installation_proxy (installs) and AFC (files). The service refuses new pairings from the network (it offers neither pair setup nor PIN-less pairing), so the pairing is made once while the phone is plugged in or on the same Wi-Fi.
 
 ### Why Tailscale
 
@@ -187,7 +187,7 @@ Pairing files are made readable by their own user only (0600) when made, wheneve
 
 iOS hides the name the phone was given in its settings, and every iPhone and iPad reports `localhost` as its host name, so Tailscale names it after its model: `ipad148` for `iPad14,8`, `iphone183` for `iPhone18,3`, then `ipad148-1`, `ipad148-2` for more of the same model on one account. `tailscale_name()` makes the same name from `ProductType`. In the status, a device's name is the first part of its `DNSName` (`<phone>.<tailnet>.ts.net`).
 
-`locate_and_open()` tries, in order: the address the phone was last reached at; a name or address typed in Settings; then the account's iOS devices named after the model, online ones first (`candidates()`). The right one is the one whose door accepts this phone's pairing file. Its address is saved and tried first from then on; a device's Tailscale address stays the same when the phone is renamed or changes network.
+`locate_and_open()` tries, in order: the address the phone was last reached at; a name or address typed in Settings; then the account's iOS devices named after the model, online ones first (`candidates()`). The right one is the one whose RemotePairing service accepts this phone's pairing file. Its address is saved and tried first from then on; a device's Tailscale address stays the same when the phone is renamed or changes network.
 
 A refusal counts as "this phone has forgotten the pairing" only where the phone must be (`forgotten()`): at its saved address, or from the only device on the account named after its model. Anywhere else it may be another phone of the same model, and the next candidate is tried. When the pairing has been forgotten, its file goes to the Bin (it isn't deleted), one notice asks for the cable, Settings shows "Plug it in once to set it up", and later passes leave the phone alone until it is paired again.
 
@@ -197,7 +197,7 @@ When no device answers, Settings shows "Not found on your Tailscale" and the nam
 
 `remote::reach::reach()` and `crates/sidelight_utils/src/remote.rs`:
 
-1. The door. The RemotePairing door is usually on port 49152, but it can move to a higher port when the service restarts. `find_door()` tries the port that answered last time, then 49152 to 49215, 8 at a time so Tailscale's relay doesn't drop a burst, 3 s each and 30 s in all. Each try is a knock (`knock()`): the opening of pair-verify with a throwaway identity, which needs no pairing and stores nothing on the phone.
+1. The port. The RemotePairing service is usually on port 49152, but it can move to a higher port when the service restarts. `find_door()` tries the port that answered last time, then 49152 to 49215, 8 at a time so Tailscale's relay doesn't drop a burst, 3 s each and 30 s in all. Each try is a knock (`knock()`): the opening of pair-verify with a throwaway identity, which needs no pairing and stores nothing on the phone.
 2. The tunnel. `open_tunnel()` runs pair-verify with the saved pairing file, asks the phone for a tunnel port, opens Apple's TLS-PSK tunnel (`connect_tls_psk_tunnel_native`) with the key from pair-verify, starts jktcp inside it with 4,000-byte packets, and reads the service list (`RsdHandshake`), all within 30 s. A refusal at pair-verify becomes `Error::PairingRefused`.
 3. The device link. The result is a `Device` with `tunnel` set and no usbmuxd connection. `Device::link()` gives a `DeviceLink` (`crates/sidelight_utils/src/link.rs`), which opens misagent, installation_proxy and AFC through usbmuxd as before or, with a tunnel, through the tunnel's service list with idevice's `connect_rsd`. `install_profile()`, `installed_version()`, `installed_keychain()` and the update install all take the link, so a renewal runs the same code by either route. The tunnel lasts one refresh pass, as its adapter runs on the checker's runtime.
 
@@ -269,7 +269,7 @@ In testing, 1,100 lines of log held no login link, and a set-up from nothing lef
 - The " · away" mark isn't cleared when the phone comes home with nothing due.
 - idevice logs "Body length is 24676, but received bytes is 16374" on every tunnel: the service list's reply arrives in more than one piece. All 84 services are read, so it is harmless.
 - `accounts.json` is read and written by Settings, the checker and the pairing threads without a lock, and not atomically.
-- Not tested: a free Apple ID's profile through the tunnel (the tests used a paid developer team), a door that has moved off 49152 (it stayed there across a restart of the iPad), and another VPN on the phone.
+- Not tested: a free Apple ID's profile through the tunnel (the tests used a paid developer team), a service that has moved off 49152 (it stayed there across a restart of the iPad), and another VPN on the phone.
 
 ## How it was tested
 
@@ -277,7 +277,7 @@ In testing, 1,100 lines of log held no login link, and a set-up from nothing lef
 
 `cargo test -p sidelight -p sidelight_store -p sidelight_utils`, with no device or network:
 
-- The door search (`crates/sidelight_utils/src/remote.rs`): `door_ports_without_a_stored_door`, `door_ports_try_the_stored_door_first`, `find_door_takes_first_open`, `find_door_none` (on paused time, with the 30 s limit), and `knock_answers_only_to_a_real_hello`, which plays back the iPad's recorded answer to the knock (`testdata/rp-hello-reply.bin`).
+- The port search (`crates/sidelight_utils/src/remote.rs`): `door_ports_without_a_stored_door`, `door_ports_try_the_stored_door_first`, `find_door_takes_first_open`, `find_door_none` (on paused time, with the 30 s limit), and `knock_answers_only_to_a_real_hello`, which plays back the iPad's recorded answer to the knock (`testdata/rp-hello-reply.bin`).
 - The status reader (`remote/tailnet.rs`): `parse_status_reads_fixture` (`testdata/status.json`), `parse_status_needs_login`, `parse_status_reads_nulls_before_sign_in`, `status_from_a_second_runtime_while_the_first_is_idle`, `debug_print_hides_secrets`.
 - Finding the phone (`remote/setup.rs`): `tailscale_names`, `candidates_by_model_name`, `candidates_by_typed_address`, `candidates_by_typed_name`, `a_refusal_means_forgotten_only_where_the_phone_must_be`, `pairing_files_are_made_owner_only`, `a_pairing_not_made_stops_asking_for_trust`.
 - The helper and the switch (`remote/mod.rs`): `the_helper_is_started_again_but_never_in_a_loop`, `only_the_switch_asks_phones_to_trust_never_a_launch`, `one_reach_of_a_phone_at_a_time`, `notices_wait_a_day`, `the_bin_never_asks_finder` (the Bin is reached through `NSFileManager`, so macOS never asks to control Finder), `node_names`, `phone_lines`, `last_reached_wording`.
@@ -310,9 +310,9 @@ An iPad Air on iOS 27.2.1, a Mac with Apple silicon, a paid developer team. Time
 | `tailscale-rs` prototype, iPad on another phone's hotspot (relayed) | 4.6 s | 0.1 MB/s |
 | The helper, iPad on the home Wi-Fi (direct) | 0.46 s cold, then 0.21 to 0.24 s | 12.7 MB/s |
 
-Sidelight's own code (`DeviceLink`) through the helper, the iPad on the home Wi-Fi, with a small test app of 9 files (115,018 bytes): the door found in 0.12 to 1.0 s, the tunnel open 0.3 s later, a profile installed 0.48 s from the start. After one file was changed and the app signed again, 5 of the 9 files were sent (115,003 bytes: the executable, `Info.plist`, `CodeResources`, the profile and the changed file), done 2.8 s from the start. With a send limit of 1,000 bytes and no update record, the install stopped with "The whole app (115018 bytes) would have to be sent" before anything was sent; the phone's `PublicStaging` folder was empty before and after.
+Sidelight's own code (`DeviceLink`) through the helper, the iPad on the home Wi-Fi, with a small test app of 9 files (115,018 bytes): the port found in 0.12 to 1.0 s, the tunnel open 0.3 s later, a profile installed 0.48 s from the start. After one file was changed and the app signed again, 5 of the 9 files were sent (115,003 bytes: the executable, `Info.plist`, `CodeResources`, the profile and the changed file), done 2.8 s from the start. With a send limit of 1,000 bytes and no update record, the install stopped with "The whole app (115018 bytes) would have to be sent" before anything was sent; the phone's `PublicStaging` folder was empty before and after.
 
-With the iPad locked, on the home network, the door answered (`allowsIncomingTunnelConnections` true), pair-verify passed, the tunnel came up and misagent accepted a profile in 0.27 s in all; the iPad stayed locked. On the home network the door answers in 0.03 s, and refuses new pairings. Inside the tunnel the iPad lists 84 services and gives all of its 59 profiles in 1.1 s.
+With the iPad locked, on the home network, the service answered (`allowsIncomingTunnelConnections` true), pair-verify passed, the tunnel came up and misagent accepted a profile in 0.27 s in all; the iPad stayed locked. On the home network the service answers in 0.03 s, and refuses new pairings. Inside the tunnel the iPad lists 84 services and gives all of its 59 profiles in 1.1 s.
 
 ### By hand, in the built app
 
@@ -331,7 +331,7 @@ A test build on a Mac with Apple silicon, with its own data folder (`XDG_CONFIG_
 - **A pairing the phone refuses** (a made-up pairing file): the file moved to the Bin, one notice, Settings "Plug it in once to set it up"; the next pass tried nothing and stayed quiet.
 - **Tailscale off on the iPad:** the pass gave up after 25 s. With 3 days left, no notice; with 36 hours left, "... stops opening in 35 hours. Join any Wi-Fi with Tailscale on, or plug it in."
 - **Already renewed:** a pass that found a newer profile on the iPad only moved the schedule, through Tailscale.
-- **The iPad restarted:** "Check now" reached it; its door stayed on 49152.
+- **The iPad restarted:** "Check now" reached it; its service stayed on 49152.
 - **Sign out:** the old state folder in the Bin, a fresh one made (0700), a new QR code 2 s later.
 - **Keeping awake:** with an app due and the iPad out of reach (Aeroplane Mode), `pmset -g assertions` listed "Sidelight is renewing apps" after the first pass; on battery, and once the app was no longer due, it was let go at the next pass. With Wi-Fi back on, the next pass reached the iPad through Tailscale in 3 s.
 - **Reminders:** no question at launch; turning the switch on asked macOS once; the reminder reached an iPhone through iCloud; with the switch off, no reminder was made and nothing was asked.
@@ -371,8 +371,8 @@ tools/sidelight-tailnet/build.sh all             # mac and windows
 - `apps/sidelight/src/refresh.rs`: where the checker uses all of this (`route()`, time limits, apps waiting for home, keeping awake, moving reminders).
 - `apps/sidelight/src/awake.rs`: keeping the computer awake.
 - `apps/sidelight/src/reminders.rs`: the reminder on the phone.
-- `crates/sidelight_utils/src/remote.rs`: the door search, the tunnel, `TUNNEL_MSS`.
+- `crates/sidelight_utils/src/remote.rs`: the port search, the tunnel, `TUNNEL_MSS`.
 - `crates/sidelight_utils/src/link.rs`: `DeviceLink`, one way to a phone's services by usbmuxd or the tunnel.
 - `crates/sidelight_utils/src/device.rs`: `ensure_remote_pairing()`, `product_type()`, and the services that take the link.
-- `crates/sidelight_store/src/refresh.rs`: `RemoteLink`, what is saved per phone (its address, name, door port, when it was last reached, a typed name).
+- `crates/sidelight_store/src/refresh.rs`: `RemoteLink`, what is saved per phone (its address, name, port, when it was last reached, a typed name).
 - `tools/sidelight-tailnet/`: the helper (`main.go`, `lock_unix.go`, `lock_windows.go`, `main_test.go`, `build.sh`).

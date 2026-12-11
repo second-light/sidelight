@@ -5,14 +5,14 @@ How each part of Sidelight works: what it does, how to use it, the design behind
 
 | Document | What it covers |
 |---|---|
-| [fast-update.md](fast-update.md) | Updates: sending only the files that changed |
-| [auto-refresh.md](auto-refresh.md) | Auto Refresh: renewing apps before they stop opening, warnings, retries |
+| [fast-update.md](fast-update.md) | Sending only the files that changed, and when the whole app is sent instead |
+| [auto-refresh.md](auto-refresh.md) | Renewing apps before they stop opening: timing, warnings and retries |
 | [refresh-from-anywhere.md](refresh-from-anywhere.md) | Renewing apps on a phone away from home, through Tailscale |
-| [sign-in.md](sign-in.md) | The Apple ID sign-in fixes: the identity Apple accepts, two-factor codes |
-| [apple-changes.md](apple-changes.md) | Coping with changes on Apple's side, and what Sidelight contacts |
-| [keychain.md](keychain.md) | Keeping an app's keychain when installing over another tool's copy |
-| [work-folders.md](work-folders.md) | Cleaning up the staged copies of apps in the temp folder |
-| [trust.md](trust.md) | Trust: asking a phone on the cable to trust the computer |
+| [sign-in.md](sign-in.md) | The identity Apple accepts, two-factor codes, and resetting a sign-in that goes bad |
+| [apple-changes.md](apple-changes.md) | Spotting changes on Apple's side early, and everything Sidelight contacts |
+| [keychain.md](keychain.md) | Why an app installed over another tool's copy can lose its saves, and how Sidelight keeps them |
+| [work-folders.md](work-folders.md) | Clearing away the temporary copies of apps, even ones a crash left |
+| [trust.md](trust.md) | Getting the "Trust This Computer?" box onto the phone, and what the main page shows until it's answered |
 | [without-the-cable.md](without-the-cable.md) | Using a phone over Wi-Fi, and which pairing file apps get |
-| [windows-device-service.md](windows-device-service.md) | Apple's device service on Windows: following it, and setting it up without iTunes |
+| [windows-device-service.md](windows-device-service.md) | Finding phones again when the service restarts, and setting it up without iTunes |
 | [troubleshooting.md](troubleshooting.md) | Problems you may meet, and what to do |
