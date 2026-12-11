@@ -1,73 +1,45 @@
-# Contributing
+# Contributing to Sidelight
 
-Impactor is a sideloading app meant to be used on stock versions, to keep compatibility we have to utililize stock features to keep it working. As such, we have specific contribution rules in place to maintain this and Impactors integrity.
+Bug reports, translations and pull requests are welcome.
+
+## Reporting a problem
+
+Open an issue with the bug form. Say which computer and which phone, and what Sidelight showed. Sidelight takes emails,
+the home folder, certificate names and phone names out of its own log, but read a log over before posting it anyway. [Troubleshooting](../docs/troubleshooting.md) covers the problems that come up most.
 
 ## Rules
 
-> [!WARNING]
-> **Warning for AI Usage**
->
-> Using AI to generate your pull request will result in your pull request automatically closed, and "vibecoded" contributions will lead to same results. Pull requests are also reviewed by an actual human and not an AI, so avoid wasting peoples time by actually following this rule.
+- No exploits of any kind. Sidelight works with stock iOS and the developer services Apple offers to every Apple ID.
+- Nothing that fetches or uses signing certificates belonging to companies.
+- For a large change, open an issue first, so the approach can be agreed before the work starts.
+- Changing a hard-coded address (Apple's services, the anisette servers, the download catalogue) needs an issue first.
+- Contributions are under the project's MIT licence.
 
-- **No usage of any exploits of any kind**.
-- **No contributions related to retrieving any signing certificates owned by companies**.
-- **Modifying any hardcoded links should be discussed before changing**.
-- **If you're planning on making a large contribution, please [make an issue](https://github.com/khcrysalis/Impactor/issues) beforehand**.
-- **Your contributions should be licensed appropriately**. 
-- **Typo contributions are okay**, just make sure they are appropriate.
-- **Code cleaning contributions are okay**.
+## Pull requests
 
-## Contributing to Impactor
+- Work on a branch of your own, not `main`.
+- Build and run the tests on the systems your change touches (see [BUILDING.md](../BUILDING.md)). Windows-only and
+  macOS-only code is common in this project, so say which systems you tested on.
+- A change people will notice gets a line in [CHANGELOG.md](../CHANGELOG.md) under `[Unreleased]`, and a change to how
+  a feature works gets its document in `docs/` updated.
+- Anything shown in the app goes through `locales/`, in English at least. Missing languages fall back to English.
 
-The project is seperated in multiple modules, all serve single or multiple uses depending on their importance.
+## Translating
 
-| Module                        | Description                                                                                                                       |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/sidelight`          | GUI interface for the crates shown below, backend using Iced.                                                                     |
-| `apps/sidelight-cli`              | Simple CLI interface for signing, using `clap`.                                                                                   |
-| `crates/sidelight_core`.          | Handles all api request used for communicating with Apple developer services, along with providing auth for Apple's grandslam.    |
-| `crates/sidelight_gestalt`        | Wrapper for `libMobileGestalt.dylib`, used for obtaining your Mac's UDID for Apple Silicon sideloading.                           |
-| `crates/sidelight_utils`          | Shared code between GUI and CLI, contains signing and modification logic, and helpers.                                            |
-| `crates/sidelight_store`          | Saved accounts and the Auto Refresh list (`accounts.json`).                                                                       |
-| `3rdparty/decompress`             | Archive unpacking, copied and modified from https://github.com/rusty-ferris-club/decompress.                                      |
+Every language is one file in `locales/`. To add a language, copy `en.toml` to `<language code>.toml` and translate the
+text on the right of each line, keeping every `%{name}` placeholder as it is. Run the app with that language picked in
+Settings to check that the text fits.
 
-### Building
+## Where things are
 
-Building is going to be a bit convoluted for each platform, each having their own unique specifications, but the best reference for building should be looking at how [GitHub actions](./.github/workflows/build.yml) does it.
-
-You need:
-- [Rust](https://rustup.rs/).
-- [CMake](https://cmake.org/download/) (and a c++ compiler).
-
-```sh
-# Building / testing GUI
-cargo run --bin sidelight
-# Building / texting CLI
-cargo run --bin sidelight-cli -- <args>
-```
-
-Extra requirements are shown below for building if you don't have these already, and trust me, it is convoluted.
-
-#### Linux Requirements
-
-```sh
-# Ubuntu/Debian
-sudo apt-get install libclang-dev pkg-config libgtk-3-dev libpng-dev libjpeg-dev libgl1-mesa-dev libglu1-mesa-dev libxkbcommon-dev libexpat1-dev libtiff-dev
-
-# Fedora/RHEL
-sudo dnf install clang-devel pkg-config gtk3-devel libpng-devel libjpeg-devel mesa-libGL-devel mesa-libGLU-devel libxkbcommon-devel expat-devel libtiff-devel
-```
-
-#### macOS Requirements
-
-- [Xcode](https://developer.apple.com/xcode/) or [Command Line Tools](https://developer.apple.com/download/all/).
-
-#### Windows Requirements
-
-- [Visual Studio 2022 Build Tools](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022).
-- Windows 10/11 SDK.
-
-### Contributing
-
-- Make sure your contributions stay isolated in their own branch, and not `main`.
-- When contributing don't be afraid of any reviewers requesting changes or judging how you wrote something, it's all to keep the project clean and tidy.
+| Folder | What it holds |
+|---|---|
+| `apps/sidelight` | The app itself, built with [iced](https://github.com/iced-rs/iced) |
+| `apps/sidelight-cli` | The command-line tool |
+| `crates/sidelight_core` | Apple's sign-in, the developer services and the file formats |
+| `crates/sidelight_utils` | Signing, installing, devices, Auto Refresh's work and the Tailscale helper's link |
+| `crates/sidelight_store` | Saved accounts and the Auto Refresh list (`accounts.json`) |
+| `crates/sidelight_gestalt` | The Mac's own UDID, read through MobileGestalt |
+| `tools/sidelight-tailnet` | The Go helper for Refresh from anywhere, built on Tailscale's `tsnet` |
+| `3rdparty/` | Libraries kept here with small changes, each with its own licence |
+| `docs/` | How each feature works, its limits and how it was tested |

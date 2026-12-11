@@ -14,7 +14,9 @@ The release workflow (`.github/workflows/release.yml`) is the reference for ever
 - **CMake** and a C/C++ compiler.
 - **macOS:** Xcode or its Command Line Tools (`codesign`, `lipo`, `strip`).
 - **Windows:** NSIS (`makensis`) for the installer, plus `make` and a POSIX shell (Git for Windows' bash is enough).
-- **Linux:** the packages listed in `.github/CONTRIBUTING.md`, and `usbmuxd` at run time.
+- **Linux:** `usbmuxd` at run time, and to build (Ubuntu or Debian):
+  `sudo apt-get install libclang-dev pkg-config libgtk-3-dev libpng-dev libjpeg-dev libgl1-mesa-dev libglu1-mesa-dev
+  libxkbcommon-dev libexpat1-dev libtiff-dev libglib2.0-dev libsecret-1-dev libxdo-dev libappindicator3-dev`
 
 ## macOS
 ```sh
