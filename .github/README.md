@@ -28,7 +28,7 @@ Big updates in seconds, apps kept signed while your phone is away from home, and
 
 ## At a glance
 
-| | |
+| Feature | What it does |
 |---|---|
 | **Updates in seconds** | Only the files that changed go to the phone. A 7.1 GB game's update sent and installed in 2 seconds. |
 | **Refresh from anywhere** | Apps renewed while the phone is at work, in a hotel or at a friend's, with Tailscale built in. |
@@ -165,14 +165,14 @@ things Sidelight does that most others don't. Checked against each project in De
 
 Changes are built and tested on both a Mac with Apple silicon (macOS 27) and a Windows 11 PC before they go in.
 
-| | |
+| Check | What it covers |
 |---|---|
 | **247 automated tests** | Apple's sign-in and developer replies (recorded, so they run without an account), the file formats Sidelight reads and writes, signing, saved accounts, update planning, Auto Refresh's timing, and the connection to a phone away from home. |
-| **Every screen, picture by picture** | All 19 of the app's screens and states are drawn in dark and light, in English and German, and compared with the approved look: 76 pictures on every change. The longest languages are checked to fit. |
+| **Every screen, picture by picture** | All 19 of the app's screens and states are drawn in dark and light, in English and German (76 pictures), and compared with the approved look whenever a change can reach them. The longest languages are checked to fit. |
 | **Real devices** | Everything that touches a phone was tried on a real iPad Air on iOS 27.2.1: installs, updates, Auto Refresh with and without the cable, and Refresh from anywhere from another network, locked and unlocked. |
 
-Each feature's [document](../docs/README.md) says exactly how it was tested and what was measured. Every number on
-this page was measured.
+Each feature's [document](../docs/README.md) says exactly how it was tested and what was measured. The times and
+sizes on this page were all measured.
 
 ## Getting started
 
@@ -258,5 +258,6 @@ it too.
 
 ## Licence
 
-MIT, see [LICENSE](../LICENSE). Libraries in `3rdparty/` and the Tailscale helper's Go modules keep their own licences,
-listed in their folders.
+MIT, see [LICENSE](../LICENSE). Libraries in `3rdparty/` keep their own licences, in their folders. The Tailscale
+helper's Go modules are listed with their licences in `tools/sidelight-tailnet/THIRD_PARTY_LICENSES.txt`, which comes
+with every download.
