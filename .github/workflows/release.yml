@@ -27,13 +27,20 @@ jobs:
         with:
           go-version-file: tools/sidelight-tailnet/go.mod
           cache-dependency-path: tools/sidelight-tailnet/go.sum
-      - name: MinGW, to build for Windows from Linux
+      # The machine starts with about 10 GB of disk free and 8 GB of memory: the build needs more of both (kit
+      # open-source.md), so room is made, a swap file added, and the two programs' final links run one at a time.
+      - name: MinGW, to build for Windows from Linux, and room for the build
         if: runner.os == 'Linux'
         run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          sudo fallocate -l 8G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap -q /swapfile2 && sudo swapon /swapfile2
           sudo apt-get update
           sudo apt-get install -y mingw-w64 nasm
       - name: Sidelight and sidelight-cli
+        env:
+          CARGO_INCREMENTAL: "0"
         run: |
+          cargo build --release --target ${{ matrix.target }} -p sidelight-cli
           cargo build --bins --workspace --release --target ${{ matrix.target }}
           mkdir -p dist
           cp target/${{ matrix.target }}/release/sidelight.exe dist/Sidelight-windows-${{ matrix.arch }}-portable.exe
