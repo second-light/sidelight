@@ -270,7 +270,8 @@ impl Sidelight {
         if let Some(id) = main_window.filter(|_| previewing) {
             opening = Task::batch([opening, Self::preview_task(id)]);
         }
-        crate::macos_app::show_in_dock(true);
+        // Started in the menu bar: no Dock icon until a window opens.
+        crate::macos_app::show_in_dock(main_window.is_some());
         crate::macos_app::note_front();
 
         let app = Self {

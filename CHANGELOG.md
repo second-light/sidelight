@@ -84,6 +84,9 @@ The first release of Sidelight, built on Impactor 2.7.3.
   unlock it at iforgot.apple.com; before, the code step kept asking for codes. ([sign-in.md](docs/sign-in.md))
 
 ### Fixed
+- **No Dock icon while Sidelight waits in the menu bar.** Started with `--tray` (Launch on Startup, or a restart
+  after an update), Impactor showed a Dock icon with no window behind it; Sidelight now shows one only while its
+  window is open. (macOS)
 - **When an Apple ID has no room for another certificate, only Sidelight's own is revoked.** Impactor revoked the
   first certificate in Apple's list, whichever tool had made it (Xcode's, say), and could keep trying to revoke the
   same one again and again. Sidelight now revokes only certificates under its own machine name ("AltStore", the
