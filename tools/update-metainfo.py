@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Adds the latest GitHub release to the Linux metainfo file (`.github/workflows/meta.yml`, after each release).
+"""Adds the latest GitHub release to the Linux metainfo file (run by hand after a release that has Linux builds).
 
 Starts from the metainfo file attached to an earlier release, or the repository's own when none has one, and writes
 `upload/<app id>.metainfo.xml` with a <release> entry for the latest release first in <releases>: its version (the

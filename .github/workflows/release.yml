@@ -1,6 +1,6 @@
-# Builds every download on GitHub's own machines and, for a version tag (v*), makes a draft release of them:
-# Linux AppImages, Windows installers and portable zips (x86_64, x86, arm64), the Mac's universal disk image (signed
-# and notarized), and sidelight-cli for each.
+# Builds every download on GitHub's own machines and, for a version tag (v*), makes a draft release of them: the
+# Windows installer and portable zip (x86_64), the Mac's universal disk image (signed and notarized), and sidelight-cli
+# for each. Linux and the other Windows architectures still build with `make`, but aren't released yet.
 name: Release
 
 on:
@@ -9,36 +9,11 @@ on:
   workflow_dispatch:
 
 jobs:
-  linux:
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - { runner: ubuntu-24.04, arch: x86_64 }
-          - { runner: ubuntu-24.04-arm, arch: aarch64 }
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Libraries the app links to
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libglib2.0-dev libsecret-1-dev libgtk-3-dev libpng-dev libjpeg-dev \
-            libgl1-mesa-dev libglu1-mesa-dev libxkbcommon-dev libexpat1-dev libtiff-dev libxdo-dev \
-            libappindicator3-dev
-      - run: make linux PROFILE=release APPIMAGE=1
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: linux-${{ matrix.arch }}
-          path: dist/*
-
   windows:
     strategy:
       matrix:
         include:
           - { arch: x86_64, target: x86_64-pc-windows-gnu, goarch: amd64, runner: ubuntu-24.04 }
-          - { arch: x86, target: i686-pc-windows-gnu, goarch: "386", runner: ubuntu-24.04 }
-          - { arch: arm64, target: aarch64-pc-windows-msvc, goarch: arm64, runner: windows-11-arm }
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -82,7 +57,7 @@ jobs:
     needs: windows
     strategy:
       matrix:
-        arch: [x86_64, x86, arm64]
+        arch: [x86_64]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -184,7 +159,7 @@ jobs:
 
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, windows-installer, macos]
+    needs: [windows-installer, macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -199,7 +174,7 @@ jobs:
         run: |
           mkdir upload
           licences=tools/sidelight-tailnet/THIRD_PARTY_LICENSES.txt
-          for arch in x86_64 x86 arm64; do
+          for arch in x86_64; do
             folder=Sidelight-windows-$arch-portable
             mkdir -p portable/$folder
             cp built/windows-$arch/$folder.exe portable/$folder/Sidelight.exe
@@ -207,7 +182,7 @@ jobs:
             (cd portable && zip -r ../upload/$folder.zip $folder)
             cp built/windows-$arch/sidelight-cli-windows-$arch.exe built/windows-installer-$arch/*.exe upload/
           done
-          cp built/linux-*/*.appimage built/linux-*/sidelight-cli-* built/macos/* $licences upload/
+          cp built/macos/* $licences upload/
           ls -l upload
       - name: Version
         id: version
