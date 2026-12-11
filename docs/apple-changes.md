@@ -255,7 +255,8 @@ developer service (`sidelight_core::client`), the Tailscale helper's local addre
 | Tailscale's servers | only while "Refresh from anywhere" is on | the helper `sidelight-tailnet` (Tailscale's own `tsnet`) joins the user's own tailnet as a device of its own and talks only to Tailscale's coordination and relay servers; log upload is left out of the build (`ts_omit_logtail` in `build.sh`) and switched off at run time ([refresh-from-anywhere.md](refresh-from-anywhere.md)) |
 | Reminders, macOS only | only when "Also remind me in the Reminders app" is ticked | reminders written to a list called "Sidelight" in the Mac's Reminders; macOS's own iCloud sync carries them to the phone, and Sidelight sends nothing to iCloud itself |
 | Apple's software catalogue (`swscan.apple.com`) and downloads (`swcdn.apple.com`), Windows only | only when the user presses Set up on the main page | two requests over https: the catalogue, then Apple Mobile Device Support (about 40 MB), which must be signed by Apple before it is installed ([windows-device-service.md](windows-device-service.md)) |
-| GitHub | only when the GitHub or Donate button is pressed | the page opens in the browser |
+| GitHub | only when "Star on GitHub" is pressed | the page opens in the browser |
+| Ko-fi (`ko-fi.com`) | only when "Support Sidelight" is pressed | the page opens in the browser |
 
 Nothing else is contacted. There is no update check, no usage counting and no crash reporting. The result log and the
 route file stay in the data folder, and nothing is collected or sent anywhere else.
