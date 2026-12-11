@@ -233,7 +233,7 @@ mod tests {
     #[test]
     fn entry_paths_survive_quoting() {
         let paths = [
-            r"C:\Program Files (x86)\Sidelight 1.0 (x64)\Sidelight.exe",
+            r"C:\Program Files (x86)\Sidelight 1.0.0 (x64)\Sidelight.exe",
             r#"/home/a b/odd \"name\" `$x` \$ \\ end/Sidelight.AppImage"#,
         ];
         for path in paths {

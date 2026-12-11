@@ -30,7 +30,7 @@ and "Apple has stopped this Apple ID from signing apps" (installing).
 
   `RUST_LOG=sidelight_utils=debug` adds each phone attaching to and leaving Apple's device service.
 - Sidelight's data folder is `%APPDATA%\Sidelight` on Windows, and `~/.config/Sidelight` on macOS and Linux
-  (`$XDG_CONFIG_HOME/Sidelight` when that is set). Before version 1.0 the app was called Impactor and kept its data in
+  (`$XDG_CONFIG_HOME/Sidelight` when that is set). Before version 1.0.0 the app was called Impactor and kept its data in
   `PlumeImpactor` in the same place; Sidelight moves that folder to its own on its first launch, unless it already has
   one. Impactor has to be quit first: while it runs, Sidelight says so and closes.
   `results.log` there records Apple's answer to every sign-in and developer-service call, as codes only, never an
