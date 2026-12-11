@@ -122,8 +122,8 @@ fn entry_target() -> Option<PathBuf> {
     }
 }
 
-/// The program was `plumeimpactor` until 1.0's renaming (the Linux install, the bare Mac
-/// download), so an entry naming it is an earlier copy of this one.
+/// Impactor's program is `plumeimpactor` (its Linux install, its bare Mac download), so an entry
+/// naming it is Impactor's, which Sidelight takes over.
 fn has_old_name(path: &Path) -> bool {
     let name = path.file_name().map(|n| n.to_string_lossy().to_lowercase());
     name.is_some_and(|n| n.starts_with("plumeimpactor"))

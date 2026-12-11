@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::AnisetteConfiguration;
 
 const FILE: &str = "sign-in-routes.json";
-/// Tried in this order; the first is the one Impactor always used.
+/// Tried in this order; the first is the original route.
 const SERVERS: &[&str] = &[
     "https://mac-ani.jkcoxson.com",
     "https://ani.sidestore.zip",
@@ -131,7 +131,7 @@ pub fn forget(config: &AnisetteConfiguration, route: &Route) {
     }
 }
 
-/// `config` set up for `route`. Only the route Impactor always used (the first server, the built-in Mac) keeps its
+/// `config` set up for `route`. Only the original route (the first server, the built-in Mac) keeps its
 /// anisette state in the data folder; any other keeps its own in `anisette/<host>/<Mac>/`, so trying one never replaces
 /// the machine identity the saved sign-in belongs to.
 pub fn apply(config: &AnisetteConfiguration, route: &Route) -> AnisetteConfiguration {

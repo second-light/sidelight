@@ -11,7 +11,7 @@ use sidelight_core::auth::Account;
 use crate::{GsaAccount, RefreshDevice, RemoteLink};
 
 /// The whole file. Its fields are written in this order, so a file read and saved unchanged comes back the same;
-/// fields added since Impactor 2.7.3 may be missing.
+/// an older file, or one brought over from Impactor, may lack the later fields.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AccountStore {
     /// The account in use, by email.

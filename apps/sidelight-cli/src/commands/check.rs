@@ -124,7 +124,7 @@ async fn sign_in(args: SignInArgs) -> Result<()> {
         let email = args
             .email
             .clone()
-            .unwrap_or_else(|| format!("impactor-watch-{}@gmail.com", random()));
+            .unwrap_or_else(|| format!("sidelight-check-{}@gmail.com", random()));
         let (verdict, detail) = first_step(&config, &route, &email).await;
         let detail = detail.replace(['\t', '\n'], " ");
         println!("{}\t{}\t{verdict}\t{detail}", route.server, route.mac());
@@ -168,8 +168,7 @@ fn random() -> String {
 }
 
 /// The test profile's App ID, made once per team and kept.
-// The App ID the check registers in the account; kept from before the rename, as Apple counts every new one.
-const WATCH_APP: &str = "Impactor Watch";
+const CHECK_APP: &str = "Sidelight Check";
 
 /// The profile's expiry date and how many older test profiles came off; or the step that failed and why, in codes.
 async fn profile(args: &ProfileArgs) -> Result<(String, usize), (&'static str, String)> {
@@ -178,9 +177,9 @@ async fn profile(args: &ProfileArgs) -> Result<(String, usize), (&'static str, S
         Ok(e) => ("account", apple(e)),
         Err(_) => ("account", "no saved sign-in".into()),
     })?;
-    let identifier = format!("watch.impactor.{}", args.team.to_lowercase());
+    let identifier = format!("check.sidelight.{}", args.team.to_lowercase());
     let app_id = session
-        .qh_ensure_app_id(&args.team, WATCH_APP, &identifier)
+        .qh_ensure_app_id(&args.team, CHECK_APP, &identifier)
         .await;
     let app_id = app_id.map_err(|e| ("app id", apple(e)))?;
     let profile = session.qh_get_profile(&args.team, &app_id.app_id_id).await;
@@ -213,7 +212,7 @@ async fn profile(args: &ProfileArgs) -> Result<(String, usize), (&'static str, S
     // Last week's test profiles come off; anything else on the device is left alone
     let provider = found.to_provider(
         UsbmuxdAddr::from_env_var().unwrap_or_default(),
-        "impactor_watch",
+        "sidelight_check",
     );
     let tidy = async {
         let mut misagent = MisagentClient::connect(&provider).await?;
