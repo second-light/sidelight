@@ -197,15 +197,11 @@ impl ProgressScreen {
             .map(|id| self.names.get(id).unwrap_or(id).clone())
             .collect();
         // As wide as the widest line, words or app name, with an even margin: no empty band either side.
-        let widest = body
-            .lines()
-            .map(|line| text_width(line, appearance::TEXT_HELP, INTER))
-            .chain(
-                names
-                    .iter()
-                    .map(|name| text_width(name, appearance::TEXT_HELP, INTER_MEDIUM)),
-            )
-            .fold(0.0, f32::max);
+        // The words measured whole, as they are drawn: a line alone could be shaped differently.
+        let widest = names
+            .iter()
+            .map(|name| text_width(name, appearance::TEXT_HELP, INTER_MEDIUM))
+            .fold(text_width(&body, appearance::TEXT_HELP, INTER), f32::max);
         let mut inside = column![centred(body, appearance::TEXT_HELP, 1.45, look.text, INTER)]
             .spacing(6)
             .width(Fill)

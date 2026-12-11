@@ -25,26 +25,37 @@ pub(crate) fn load_fonts() -> Vec<Cow<'static, [u8]>> {
     files.map(Cow::Borrowed).into()
 }
 
-/// How wide `text` is drawn at `size` in `font`, measured by the text engine that draws it.
+/// How wide `text` is drawn at `size` in `font` (its widest line), measured by the text engine that draws it.
 pub(crate) fn text_width(text: &str, size: f32, font: Font) -> f32 {
-    shaped(text, size, font)
+    width_in(text, text, size, font)
+}
+
+/// How wide `part` of the words `whole` is drawn: `whole` decides the shaping, as it does when drawn.
+fn width_in(part: &str, whole: &str, size: f32, font: Font) -> f32 {
+    shaped(part, whole, size, font)
         .layout_runs()
         .map(|run| run.line_w)
         .fold(0.0, f32::max)
 }
 
-/// `text` laid out by the text engine that draws it, unwrapped (one line per paragraph).
+/// `part` of `whole` laid out by the text engine that draws it, unwrapped (one line per paragraph). Shaped as iced
+/// draws `whole` (`Shaping::Auto`): all-ASCII words without kerning, which makes them a little wider, others with it.
 fn shaped(
-    text: &str,
+    part: &str,
+    whole: &str,
     size: f32,
     font: Font,
 ) -> iced::advanced::graphics::text::cosmic_text::Buffer {
     use iced::advanced::graphics::text::{cosmic_text as ct, font_system, to_attributes};
+    let shaping = match whole.is_ascii() {
+        true => ct::Shaping::Basic,
+        false => ct::Shaping::Advanced,
+    };
     let mut system = font_system().write().unwrap_or_else(|e| e.into_inner());
     let raw = system.raw();
     let mut buffer = ct::Buffer::new(raw, ct::Metrics::new(size, size * 1.3));
     buffer.set_size(raw, None, None);
-    buffer.set_text(raw, text, &to_attributes(font), ct::Shaping::Advanced, None);
+    buffer.set_text(raw, part, &to_attributes(font), shaping, None);
     buffer
 }
 
@@ -68,7 +79,7 @@ pub(crate) fn balance(text: &str, width: f32, size: f32, font: Font) -> String {
             // Within a point of the room, measured exactly: a line drawn a hair too wide would be wrapped again.
             let fits = |a: usize, b: usize| match (x.get(&a), x.get(&b)) {
                 (Some(start), Some(end)) if (end - start - w).abs() > 1.0 => end - start <= w,
-                _ => text_width(&text[a..b], size, font) <= w,
+                _ => width_in(&text[a..b], text, size, font) <= w,
             };
             for paragraph in &paragraphs {
                 let mut line: Option<(usize, usize)> = None;
@@ -97,7 +108,7 @@ pub(crate) fn balance(text: &str, width: f32, size: f32, font: Font) -> String {
         }
         for word in text.split_whitespace() {
             match lines.last_mut() {
-                Some(line) if text_width(&format!("{line} {word}"), size, font) <= w => {
+                Some(line) if width_in(&format!("{line} {word}"), text, size, font) <= w => {
                     line.push(' ');
                     line.push_str(word);
                 }
@@ -163,7 +174,7 @@ fn pieces(text: &str) -> Vec<Vec<Vec<std::ops::Range<usize>>>> {
 /// Where each letter of `text` starts and ends, by byte, laid out in one line per paragraph as the text engine draws it.
 fn positions(text: &str, size: f32, font: Font) -> HashMap<usize, f32> {
     let mut x = HashMap::new();
-    for run in shaped(text, size, font).layout_runs() {
+    for run in shaped(text, text, size, font).layout_runs() {
         let line = text
             .lines()
             .take(run.line_i)
@@ -292,6 +303,59 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// Words are drawn in the width they are measured at: balanced messages in every language keep their lines (all-ASCII
+    /// words are drawn without kerning, so measuring them with it left "ID." alone under the install page's box), and
+    /// names keep to one line.
+    #[test]
+    fn words_fit_the_width_they_are_measured_at() {
+        use iced::advanced::graphics::text::Paragraph;
+        use iced::advanced::text::{self, Paragraph as _};
+        iced::advanced::graphics::text::font_system()
+            .write()
+            .unwrap()
+            .load_font(include_bytes!("./InterVariable.ttf").as_slice().into());
+        let drawn = |content: &str, size: f32, font: Font| {
+            let room = text_width(content, size, font).ceil();
+            let paragraph = Paragraph::with_text(text::Text {
+                content,
+                bounds: iced::Size::new(room, f32::INFINITY),
+                size: size.into(),
+                line_height: text::LineHeight::Relative(1.45),
+                font,
+                align_x: text::Alignment::Center,
+                align_y: iced::alignment::Vertical::Top,
+                shaping: text::Shaping::default(),
+                wrapping: text::Wrapping::Word,
+            });
+            let lines = paragraph.buffer().layout_runs().count();
+            assert_eq!(lines, content.lines().count(), "{content} in {room}");
+        };
+        let messages = [
+            ("progress_signing_blocked", 386.0, 12.0),
+            ("progress_not_trusted", 386.0, 12.0),
+            ("progress_three_apps", 386.0, 12.0),
+            ("login_locked", 386.0, 12.0),
+            ("progress_keep_connected", 320.0, 12.0),
+            ("login_only_set_to_fruit", 328.0, 13.0),
+            ("login_two_fa_desc", 328.0, 13.0),
+            ("login_two_fa_sms_desc", 328.0, 13.0),
+        ];
+        for locale in rust_i18n::available_locales!() {
+            for (key, width, size) in messages {
+                let words = rust_i18n::t!(key, locale = locale).to_string();
+                drawn(&balance(&words, width, size, INTER), size, INTER);
+            }
+        }
+        for name in [
+            "iPhone 17 Pro Max",
+            "Studio iPad Air",
+            "WAVE Tablet",
+            "More options",
+        ] {
+            drawn(name, 13.0, INTER_SEMIBOLD);
         }
     }
 
