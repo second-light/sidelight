@@ -2,14 +2,14 @@
 
 Sidelight can install a new build of an app by sending only the files that changed since this computer last installed
 that app on the device. The device then patches the installed copy, using the same delta format Apple's `devicectl`
-sends. Impactor 2.7.3 always sent the whole app, so changing a few megabytes of a 7.1 GB game meant four minutes of
-sending and installing. As an update, the same install sends 17.7 MB, and sending and installing take two seconds; unpacking and signing on
-the computer take as long as before.
+sends. Sending the whole app on every install means that changing a few megabytes of a 7.1 GB game costs four
+minutes of sending and installing. As an update, the same install sends 17.7 MB, and sending and installing take two
+seconds; unpacking and signing on the computer take as long as for a full install.
 
 ## Using it
 
-Nothing to set: every install to an iPhone or iPad goes this way. The first install of an app sends the whole app, as
-before, and keeps a record of it. Each later install of the same app to the same device sends only what changed. The progress screen is the same
+Nothing to set: every install to an iPhone or iPad goes this way. The first install of an app sends the whole app and
+keeps a record of it. Each later install of the same app to the same device sends only what changed. The progress screen is the same
 ("Sending to device...", then "Installing..."); the sending part ends sooner.
 
 When an update isn't possible, Sidelight installs the whole app instead, without asking. That happens when this
@@ -35,7 +35,7 @@ sidelight-cli sign --package App.ipa --apple-id --register-and-install --update
 the app keep their records in the same data folder, so either can update an app the other installed. sidelight-cli logs at
 debug level by default, which includes each update's commands file.
 
-`--udid` takes usbmuxd's number for the device, not its UDID (unchanged from 2.7.3). Leave it out to choose the device
+`--udid` takes usbmuxd's number for the device, not its UDID. Leave it out to choose the device
 from a list.
 
 ## How it works
@@ -62,10 +62,6 @@ record. `send_changes` asks the device for the app's current `SequenceNumber` an
 the installed copy is exactly what the record lists, and a delta against it is safe. If they differ, something else
 installed the app in between and the record no longer describes it, so Sidelight deletes the record and does a full
 install.
-
-This check is what makes the record trustworthy. An install by another tool or from another
-computer leaves any old record on this computer as it was, but it changes the device's marks, so that record is never
-used.
 
 ### The sparse package
 
@@ -138,7 +134,7 @@ Approaches that didn't work:
 ### Falling back
 
 If the update fails for any reason (the marks differ, an upload fails, installd refuses the delta), Sidelight logs it
-and does a full install, except on Apple's block on signing, above. A sparse package that installd refused is removed from `PublicStaging`, and each update clears
+and does a full install, except when Apple has blocked the Apple ID from signing (above). A sparse package that installd refused is removed from `PublicStaging`, and each update clears
 any old one before it starts. The record is deleted before the full install, so a full install that fails leaves no
 stale record. After a successful install by either route a new record is written. If the device can't be asked for
 its marks at that point, the install still counts as done and the next update sends everything.
@@ -165,7 +161,7 @@ Wi-Fi. See [auto-refresh.md](auto-refresh.md) and [refresh-from-anywhere.md](ref
 
 - Records belong to one computer. An install from another computer or tool in between changes the device's marks, and
   the next install is a full one.
-- Unpacking, signing and hashing take as long as before (1 min 37 s for the 7.1 GB game below). The update shortens only
+- Unpacking, signing and hashing take as long as for a full install (1 min 37 s for the 7.1 GB game below). The update shortens only
   the transfer and the install on the device.
 - In the tests, a full install over an app already on the device needed about twice the app's size free on the
   device.
@@ -181,9 +177,9 @@ Wi-Fi. See [auto-refresh.md](auto-refresh.md) and [refresh-from-anywhere.md](ref
   reinstalled the app, and after a damaged record.
 - Through Sidelight's window, with a small test app of 9 files: the first install sent all 9, the second only the 4
   that re-signing changes.
-- With updates always on (8 December 2026), a 6-file test app (`sidelight-cli --update`) on an iPhone, on macOS and on
-  Windows: not on the phone, a full install by the fall-back; then a new build over it sent 5 of 6 files (107 KB of
-  1.16 MB). The app opened both times and kept its data.
+- A 6-file test app (`sidelight-cli --update`) on an iPhone, from macOS and from Windows: with the app not yet on the
+  phone, the fall-back did a full install; a new build over it then sent 5 of 6 files (107 KB of 1.16 MB). The app
+  opened both times and kept its data.
 - A 7.1 GB game (813 files, unpacked size) on the same iPad Air over the cable, with one file added between the two
   installs:
 

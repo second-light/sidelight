@@ -2,37 +2,37 @@
 
 Apple changes its sign-in and developer services without notice. None of it is documented, and every sideloader's
 sign-in is worked out from Apple's own programs, so a change at Apple's end breaks sign-in until someone finds what
-changed. The original Impactor repository is archived and 2.7.3 was its last release, so no fix will come from there.
-Most of 2026's sign-in breaks were fixed by asking a different anisette server or presenting a different computer to
-Apple, which a program can try by itself. So this version carries a short list of anisette servers and Mac identities
+changed. Most of 2026's sign-in breaks were fixed by asking a different anisette server or presenting a different
+computer to Apple, which a program can try on its own. So Sidelight carries a short list of anisette servers and Mac identities
 and moves on when Apple turns one away, keeps a local log of what Apple answered, and gives maintainers
-`sidelight-cli check` commands that show a break before users meet it. This page also lists everything Sidelight contacts.
+`sidelight-cli check` commands that show a break before users run into it. This page also lists everything Sidelight
+contacts.
 
 The sign-in itself, and the current-Mac identity, are described in [sign-in.md](sign-in.md).
 
 ## Why a list of routes
 
-Impactor's own sign-in fixes from 2.6.1 to 2.7.3, and the two in this version:
+The sign-in breaks of 2026, and what fixed each:
 
-| Release | What changed at Apple's end, or a server's | Fix | Kind |
+| When | What changed at Apple's end, or a server's | Fix | Kind |
 |---|---|---|---|
-| 2.6.1 (September 2026) | the default anisette server answered with a web page instead of data | another default server | server |
-| 2.6.2, 2.6.3 (September) | Apple refused sign-ins presenting as Xcode, with a 503 web page | the identity line names `com.apple.akd` | identity |
-| 2.7.0 (October) | Apple answered -80045 to the identity Sidelight sent | separate identities for the address lookup and for sign-in | identity |
-| 2.7.1 (October) | Apple refused the new sign-in identity too (503) | the identity of iTunes on Windows | identity |
-| 2.7.2 (October) | -27952 ("Update iCloud for Windows"), -80046 after the code, developer error 1100 | the default server moved to `mac-ani.jkcoxson.com`, and the Mac it reports is used | server, identity |
-| 2.7.3 (November) | Apple refused anisette header values written in lower case (403) | header letters kept as sent | headers |
-| this version | 403 on the code endpoints to the server's old Mac; 503 to any system written `macOS` | a current Mac, written `Mac OS X` | identity |
+| September 2026 | the default anisette server answered with a web page instead of data | another default server | server |
+| September | Apple refused sign-ins presenting as Xcode, with a 503 web page | the identity line names `com.apple.akd` | identity |
+| October | Apple answered -80045 to the identity sent | separate identities for the address lookup and for sign-in | identity |
+| October | Apple refused the new sign-in identity too (503) | the identity of iTunes on Windows | identity |
+| October | -27952 ("Update iCloud for Windows"), -80046 after the code, developer error 1100 | the default server moved to `mac-ani.jkcoxson.com`, and the Mac it reports is used | server, identity |
+| November | Apple refused anisette header values written in lower case (403) | header letters kept as sent | headers |
+| December | 403 on the code endpoints to the server's old Mac; 503 to any system written `macOS` | a current Mac, written `Mac OS X` | identity |
 
 All but one changed only the server asked or the identity presented. A route is that pair, and a sign-in that is refused
-through one route can try the next by itself, as long as a working one is already in the list.
+through one route can move on to the next, as long as a working one is already in the list.
 
 ## Routes
 
 A route is an anisette server plus the Mac identity presented to Apple: the `X-MMe-Client-Info` line and the user
 agent that goes with it (`Route` and `Identity` in `crates/sidelight_core/src/routes.rs`). The built-in list:
 
-- Servers, in order: `https://mac-ani.jkcoxson.com` (the default since 2.7.2), `https://ani.sidestore.zip`,
+- Servers, in order: `https://mac-ani.jkcoxson.com` (the default), `https://ani.sidestore.zip`,
   `https://ani.stikstore.app`, `https://ani.npeg.us`, `https://ani.iloader.app`.
 - Identities: one, the current Mac (`CURRENT_MAC_CLIENT_INFO` and `CURRENT_MAC_USER_AGENT` in
   `3rdparty/omnisette/src/lib.rs`).
@@ -50,7 +50,7 @@ agent that goes with it (`Route` and `Identity` in `crates/sidelight_core/src/ro
 4. When no candidate is left, the user sees: "Apple refused the sign-in at its first step (HTTP 503), through every
    anisette server and Mac identity tried. Try again later, or update Sidelight."
 
-Besides an anisette server that fails, only that first request moves on. A refusal there means Apple turned the
+Apart from a failing anisette server, only a refusal of that first request moves the sign-in to the next route. A refusal there means Apple turned the
 computer away before looking at the account, the one clear sign that another route may help. Apple's answers about the
 account (a wrong password, a locked account) are not refusals. The steps after it (codes, the app token, the developer
 service) stay on the route that signed in, because the saved sign-in belongs to the machine identity it was made
@@ -69,7 +69,7 @@ Each route needs its own anisette state, the machine identity Apple issued to th
 (`routes::apply`):
 
 - The original route (the first built-in server with the built-in Mac) keeps it in the data folder's `state.plist`,
-  as 2.7.3 did.
+  where Impactor kept it, so a sign-in brought over from Impactor keeps working.
 - Every other route keeps its own in `anisette/<server>/<Mac>/state.plist` in the data folder, for example
   `anisette/ani.sidestore.zip/MacBookPro17-1-Mac-OS-X-27-2-1-26B131/`.
 
@@ -79,8 +79,8 @@ out.
 ### `sign-in-routes.json`
 
 The active route and the lists live in `sign-in-routes.json` in the data folder (`~/.config/Sidelight/` on macOS,
-or `$XDG_CONFIG_HOME/Sidelight/`; `%APPDATA%\Sidelight\` on Windows). The file is optional: missing,
-unreadable, or with an empty list, it means the built-in lists. Sidelight writes it only when it keeps a new route, and
+or `$XDG_CONFIG_HOME/Sidelight/`; `%APPDATA%\Sidelight\` on Windows). The file is optional: if it is
+missing, unreadable or has an empty list, the built-in lists are used. Sidelight writes it only when it keeps a new route, and
 when Reset Anisette Data runs while it exists, each time through a `.new` file that is then renamed.
 
 ```json
@@ -115,18 +115,18 @@ a good place to find candidates.
 
 ## Reset Anisette Data
 
-The button in Settings now resets every route (`routes::reset`):
+The button in Settings resets every route (`routes::reset`):
 
 1. removes `state.plist` and the whole `anisette/` folder from the data folder, so every route's machine identity goes;
 2. if `sign-in-routes.json` exists, writes the original route (the first built-in server with the built-in Mac) back in
    as the active one, even if the file's own list has moved that server down.
 
 The next sign-in sets the computer up with Apple afresh, so Apple treats it as a new computer and asks for a code, and
-saved accounts may need to sign in again. In 2.7.3 the button removed only `state.plist`.
+saved accounts may need to sign in again.
 
-A sign-in resets the identity of the route it uses by itself when Apple's answers show it has gone bad
-([sign-in.md](sign-in.md), "Anisette data reset by itself"); the button is the last resort, and the way back to the
-original route after a fallback.
+When Apple's answers show a route's identity has gone bad, the sign-in resets that identity automatically
+([sign-in.md](sign-in.md), "Automatic anisette reset"); the button is the last resort, and the way back to the original
+route after a fallback.
 
 ## The result log
 
@@ -220,8 +220,8 @@ sidelight-cli check profile --team <TEAM> --udid <UDID>
 ```
 
 Checks that Apple still issues a profile and the device still takes it, with the saved sign-in (the selected account
-in the data folder, which the app and `sidelight-cli account login` share). It registers an App ID named "Impactor Watch"
-(`watch.impactor.<team>`) once per team and keeps it, asks Apple for that App ID's team provisioning profile, installs
+in the data folder, which the app and `sidelight-cli account login` share). It registers an App ID named "Sidelight Check"
+(`check.sidelight.<team>`) once per team and keeps it, asks Apple for that App ID's team provisioning profile, installs
 the profile on the device (by cable or Wi-Fi), and removes the device's older profiles for that App ID. No app, data
 or other profile on the device is touched. It prints `installed <expiry date> <n> old removed`, or
 `failed <step> <reason>` where the step is `account`, `app id`, `profile`, `device`, `install` or `tidy`. On a free
@@ -258,8 +258,7 @@ developer service (`sidelight_core::client`), the Tailscale helper's local addre
 | GitHub | only when "Star on GitHub" is pressed | the page opens in the browser |
 | Ko-fi (`ko-fi.com`) | only when "Support Sidelight" is pressed | the page opens in the browser |
 
-Nothing else is contacted. There is no update check, no usage counting and no crash reporting. The result log and the
-route file stay in the data folder, and nothing is collected or sent anywhere else.
+Nothing else is contacted: there is no update check, usage counting or crash reporting.
 
 ## Limits and known issues
 

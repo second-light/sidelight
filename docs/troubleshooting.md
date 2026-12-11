@@ -1,8 +1,7 @@
 # Troubleshooting
 
-Problems that can come up with this version of Sidelight, grouped by area. Each entry gives what appears on screen
-(the exact message where there is one), the cause, what to do, and whether this version already deals with it. The
-feature documents linked from each entry explain the fixes in depth.
+Problems that can come up, grouped by area. Each entry gives what appears on screen (the exact message where there is
+one), the cause and what to do; the linked documents explain the design behind each.
 
 ## Apple ID and Apple's limits
 Sidelight signs apps with your Apple ID, the same way Xcode does. Apple decides what that Apple ID may do. In 2026
@@ -30,9 +29,9 @@ and "Apple has stopped this Apple ID from signing apps" (installing).
 
   `RUST_LOG=sidelight_utils=debug` adds each phone attaching to and leaving Apple's device service.
 - Sidelight's data folder is `%APPDATA%\Sidelight` on Windows, and `~/.config/Sidelight` on macOS and Linux
-  (`$XDG_CONFIG_HOME/Sidelight` when that is set). Before version 1.0.0 the app was called Impactor and kept its data in
-  `PlumeImpactor` in the same place; Sidelight moves that folder to its own on its first launch, unless it already has
-  one. Impactor has to be quit first: while it runs, Sidelight says so and closes.
+  (`$XDG_CONFIG_HOME/Sidelight` when that is set). A data folder left by Impactor (`PlumeImpactor`, in the same place)
+  is moved into Sidelight's on its first launch, unless Sidelight already has one. Quit Impactor first: while it runs,
+  Sidelight says so and closes.
   `results.log` there records Apple's answer to every sign-in and developer-service call, as codes only, never an
   email, password or token ([apple-changes.md](apple-changes.md)).
 
@@ -40,18 +39,11 @@ and "Apple has stopped this Apple ID from signing apps" (installing).
 
 ### The device list says "No Device" on Windows, whatever is plugged in
 - Cause: Windows has no Apple device service. It comes only with Apple's software: iTunes from Apple's website
-  installs Apple Mobile Device Support; the Microsoft Store iTunes runs its own copy only from when iTunes is opened.
+  installs Apple Mobile Device Support; the Microsoft Store iTunes runs its own copy, but only once iTunes has been opened.
 - What to do: press "Set up" on the line "This PC needs Apple's device service." on the main page, and choose Yes when
   Windows asks. To check the service by hand, in PowerShell: `Get-Service -Name "Apple Mobile Device Service"`.
-- This version: handled. Set up downloads Apple Mobile Device Support from Apple, checks Apple's signature and installs
-  it, with no iTunes ([windows-device-service.md](windows-device-service.md)).
-
-### Phones vanished on Windows after iTunes was opened, and only came back when Impactor was restarted
-- Cause: Impactor 2.7.3 connected to Apple's device service once, at start-up. Opening iTunes can replace iTunes from
-  Apple's website with the Microsoft Store version, which removes Apple Mobile Device Support; any stop, restart or
-  replacement of the service left Impactor's list empty for good.
-- This version: fixed. Sidelight follows the service, lists the phones again within about 2 seconds of the service starting,
-  and chooses the same phone again ([windows-device-service.md](windows-device-service.md)).
+- Set up downloads Apple Mobile Device Support from Apple, checks Apple's signature and installs it, with no iTunes
+  ([windows-device-service.md](windows-device-service.md)).
 
 ### "Apple's device service hasn't started." after Set up
 - Cause: Apple Mobile Device Support is installed but its service hasn't answered for 30 seconds. Windows Installer
@@ -98,8 +90,6 @@ The line under it says why:
 ### A phone is listed with no name
 - Cause: the phone didn't say its name within 10 seconds of attaching.
 - What to do: unplug it and plug it in again, unlocked.
-- This version: Impactor 2.7.3 waited for ever here, and every phone after it waited too; now the list carries on
-  without the name ([windows-device-service.md](windows-device-service.md)).
 
 ## Trust and pairing
 
@@ -110,7 +100,8 @@ The line under it says why:
   Location & Privacy). Installs and refresh from anywhere need the pairing.
 - What to do: unlock the phone, tap Trust and enter the passcode; the line goes once the phone trusts the computer. If
   no box appears, unplug the phone and plug it in again. Over Wi-Fi a phone can't be asked: use the cable.
-- This version: Sidelight asks by itself ([trust.md](trust.md)); there is no Trust Device button.
+- Sidelight raises the box itself on Windows, and on macOS and Linux shows the line until the system's box is answered
+  ([trust.md](trust.md)); there is no Trust Device button.
 
 ### "*phone* didn't trust this computer"
 - Cause: "Don't Trust" was tapped, or the box was dismissed. iOS doesn't ask again on the same cable connection.
@@ -126,41 +117,25 @@ The line under it says why:
 ## Signing in to Apple
 
 ### The verification code never arrives, or the code box keeps coming back
-- Cause: the anisette server Impactor 2.7.3 used presented every computer as a Mac on macOS 10.12.6. Apple refuses
-  that identity on the calls that send and check codes, so codes never came, and accounts that only get codes by text
-  message couldn't sign in. First reported as issue 305 on the original project.
-- This version: fixed. Sidelight presents a current Mac, and keeps a list of anisette servers to move on to if one is
-  refused ([sign-in.md](sign-in.md), [apple-changes.md](apple-changes.md)).
+- Cause: Apple refuses the old Mac (macOS 10.12.6) that the default anisette server reports, on the calls that send
+  and check codes. Sidelight presents a current Mac instead, and moves to another anisette server if one is refused
+  ([sign-in.md](sign-in.md), [apple-changes.md](apple-changes.md)).
 - If a code still doesn't appear: on an iPhone, iPad or Mac signed in to the same Apple Account, open Settings, your
   name, Sign-In & Security, and choose Get Verification Code, then type that code into Sidelight's code box. "Send via
   SMS" under "Didn't get a code?" asks for a text instead. Stop after two or three failed rounds: Apple then limits the
   account for some hours.
 
-### Other code problems fixed in this version
-These all came from the sign-in in 2.7.3 and are fixed here ([sign-in.md](sign-in.md)):
-- "Verifying..." for ever after a wrong, mistyped or expired code, with "Send via SMS" doing nothing. A refused code now
-  asks again, with Apple's reason in red.
-- "Failed to send SMS 2FA" although the text arrived. Apple often answers a sent text with HTTP 412; that now counts as
-  sent.
-- "Too many verification codes have been sent" ending the sign-in. Apple means the last code sent is still good; the
-  code box now asks for it.
-- A code typed as shown on the phone ("123 456") refused because of the space.
-- No "Send via SMS" buttons when one of the account's phone numbers lacked a field.
-- "Incorrect password" with the right password, on accounts where Apple asks for its `s2k_fo` password scheme.
-- Impactor quitting without a word during sign-in, or "Logging in..." for ever when the anisette server hung.
-
 ### "Apple accepted the code but keeps asking for a new one, so it isn't recognising this computer, even with new Anisette data."
 - Cause: Apple takes the code but doesn't recognise the computer's identity (its anisette data). After the second
-  accepted code Sidelight gives the computer new anisette data by itself and asks for one more code ("Apple didn't
+  accepted code Sidelight gives the computer new anisette data and asks for one more code ("Apple didn't
   recognise this computer, so Sidelight gave it new Anisette data."); this message means Apple still didn't recognise it.
 - What to do: try again later. "Reset Anisette Data" in Settings, under Troubleshooting, resets every route's identity
   as a last resort.
-- This version: the reset is done by itself, once in a sign-in ([sign-in.md](sign-in.md), "Anisette data reset by
-  itself").
+- Sidelight makes that reset at most once in a sign-in ([sign-in.md](sign-in.md), "Automatic anisette reset").
 
 ### "Authentication SRP error -22410: This action could not be completed. Try again."
 - Cause: Apple refusing the computer's anisette data at the password step. Sidelight resets that route's anisette data
-  by itself and signs in again (Apple may ask for a code); the message shows only when Apple refuses after the reset
+  and signs in again (Apple may ask for a code); the message shows only when Apple refuses after the reset
   too, with "Sidelight has already reset this computer's Anisette data; try again later." The same goes for -45061.
 - What to do: try again later; "Reset Anisette Data" in Settings is the last resort.
 
@@ -195,20 +170,20 @@ These all came from the sign-in in 2.7.3 and are fixed here ([sign-in.md](sign-i
   many as Apple allows.
 - What to do: Continue lets Sidelight revoke one of the team's existing certificates. Apps another tool, such as
   SideStore or AltStore, signed with that certificate stop working; Cancel stops the install.
-- This version: after a new certificate, Auto Refresh signs every app of that Apple ID again in full, rather than
-  sending only new profiles to apps still signed with the old certificate (which reported "Successfully refreshed"
-  while the app still wouldn't open) ([auto-refresh.md](auto-refresh.md)). Refreshes wait while the question is open.
+- After a new certificate, Auto Refresh signs every app of that Apple ID again in full, as new profiles alone wouldn't
+  make apps signed with the old certificate open ([auto-refresh.md](auto-refresh.md)). Refreshes wait while the
+  question is open.
 
 ### "Apple has stopped this Apple ID from signing apps for this device." (0xe8008024 or 0xe8008018)
 - What iOS says: "The provisioning profile is banned" (`0xe8008024`) or "The identity used to sign the executable is
   no longer valid" (`0xe8008018`), when installing or refreshing. Apps already on the device may also say they are no
   longer available.
-- Cause: Apple has stopped the Apple ID's team signing apps that devices accept. It follows the Apple ID, not the app,
+- Cause: Apple has stopped the Apple ID's team from signing apps that devices will accept. It follows the Apple ID, not the app,
   the certificate, the computer or the sideloading tool: it has hit Xcode too. Apple hasn't said why, and no way to
   lift it is known. Reports so far are all of free Apple IDs. The Apple ID itself still works for everything else.
 - What Sidelight does: says so in place of the code, and stops Auto Refresh for every app of that Apple ID (Settings
   shows "Auto Refresh stopped" under it, and the tray menu beside each app), so Apple isn't asked again every few
-  hours for profiles the device will refuse. An install from the window with that Apple ID that goes through starts
+  hours for profiles the device will refuse. A successful install from the window with that Apple ID starts
   Auto Refresh again; an install with a different Apple ID moves that phone's apps to the new one. "Refresh Now" in the tray menu still tries when asked. An install that sends only what changed
   doesn't fall back to sending the whole app after this refusal.
 - What to do: to keep sideloading, sign in with a different Apple ID and install again. Revoking certificates, making
@@ -228,8 +203,8 @@ Apple doesn't publish these numbers; they are what sideloading tools consistentl
   its files, but the new copy can't read what the old one kept in the keychain, so some apps start afresh, and a game
   may save its new start over the old progress.
 - What to do: to keep the data, choose Cancel and install with the Apple ID used before.
-- This version: new. With the same Apple ID, Sidelight signs the new copy with the old copy's keychain groups, so an
-  app first installed by another tool keeps its keychain items ([keychain.md](keychain.md)).
+- With the same Apple ID, Sidelight signs the new copy with the old copy's keychain groups, so an app first installed
+  by another tool keeps its keychain items ([keychain.md](keychain.md)).
 
 ### An app appears twice, or starts afresh, after switching sideloading tool or Apple ID
 - Cause: Sidelight gives each app a bundle ID of its own: the app's own plus `.` and the signing team's ID (for example
@@ -251,12 +226,12 @@ Apple doesn't publish these numbers; they are what sideloading tools consistentl
 
 ### An update sent the whole app
 - Cause: expected the first time, and whenever the copy on the phone doesn't match what this computer last sent
-  (installed another way or from another computer, or reinstalled). Sidelight then falls back to a full install by
-  itself and remembers it for next time ([fast-update.md](fast-update.md)).
+  (installed another way or from another computer, or reinstalled). Sidelight then falls back to a full install
+  and remembers it for next time ([fast-update.md](fast-update.md)).
 
 ### sidelight-cli: "Device ID ... not found" with `--udid`
-- Cause: `--udid` takes the device service's number for the phone, not its UDID, as in 2.7.3. With no phone
-  connected, the hint says to give that number with `--udid` (2.7.3's hint named `--device-udid`, which doesn't exist).
+- Cause: `--udid` takes the device service's number for the phone, not its UDID. With no phone connected, the hint
+  says to give that number with `--udid`.
 - What to do: leave `--udid` out and choose the phone from the list sidelight-cli shows.
 
 ## Opening the app on the phone
@@ -295,26 +270,17 @@ ends, and Sidelight checks every 3 minutes ([auto-refresh.md](auto-refresh.md)).
   otherwise the retries usually get through.
 
 ### "the device has *version*, but the copy kept for refreshing is *version*. Install it again with Auto Refresh ticked"
-- Cause: the app on the phone has been updated since Sidelight kept its copy for refreshing. Sidelight never puts a
-  different version over the one on the phone.
+- Cause: the app on the phone has been updated since Sidelight kept its copy for refreshing. Sidelight never installs
+  its kept copy over a different version on the phone.
 - What to do: install the new version with "Auto Refresh" ticked.
 
-### "install Status is not an unsigned integer" during a refresh (2.7.3)
-- Cause: the phone refused the new profile, and 2.7.3 lost the phone's reason and gave up.
-- This version: fixed. It reports "the device refused the new profile (misagent *code*, ...)" and signs the app again
-  instead, sending only the changed files ([auto-refresh.md](auto-refresh.md)).
-
-### Refreshes stopped after the cable was unplugged, though the phone was still on Wi-Fi
-- This version: fixed. Unplugging a phone that is also listed over Wi-Fi keeps it in Auto Refresh's list, and the
-  cable entry is used again when it is plugged back in ([auto-refresh.md](auto-refresh.md)).
-
 ### "Launch on Startup" doesn't start Sidelight, or is refused
-- Cause: in Impactor 2.7.3 the start-up entry named wherever the app was when the box was ticked; a moved or replaced copy started
-  nothing. On macOS a downloaded app run from where it was downloaded runs from a temporary place.
+- Cause: macOS runs a downloaded app from a temporary place until it is moved, and an entry made from there starts
+  nothing.
 - What to do: on macOS, if Sidelight says "Move Sidelight into the Applications folder first, then tick Launch on
-  Startup again.", do that.
-- This version: the entry follows the app when it is moved (into Applications on macOS, anywhere on Windows), and on
-  Windows it is written in quotes, so a path with spaces is read as one ([auto-refresh.md](auto-refresh.md)).
+  Startup again.", do that. At each launch Sidelight points the entry at the running copy (in Applications on macOS,
+  anywhere on Windows), and on Windows writes it in quotes, so a path with spaces is read as one
+  ([auto-refresh.md](auto-refresh.md)).
 
 ## Refresh from anywhere
 Refresh from anywhere renews apps on a phone away from home through Tailscale ([refresh-from-anywhere.md](refresh-from-anywhere.md)).
@@ -325,7 +291,7 @@ Wi-Fi, never on mobile data alone. Another phone's Personal Hotspot counts as Wi
 - Cause: Sidelight can't find or start its Tailscale helper, `sidelight-tailnet`, which must sit beside Sidelight's own
   program. Linux builds have none.
 - What to do: on Windows, use the installer, or unpack the whole portable zip and keep `sidelight-tailnet.exe` beside
-  `Sidelight.exe`. A self-built portable copy works with `sidelight-tailnet.exe` in the same folder. A helper that dies or stops answering is started again by itself, at most every 20 seconds, so a passing
+  `Sidelight.exe`. A self-built portable copy works with `sidelight-tailnet.exe` in the same folder. A helper that dies or stops answering is restarted automatically, at most every 20 seconds, so a passing
   "Not working" clears on its own.
 
 ### "Can't reach it right now"
@@ -381,10 +347,9 @@ Wi-Fi, never on mobile data alone. Another phone's Personal Hotspot counts as Wi
 ### Gigabytes of folders named `plume_*` in the temp folder
 - Seen as: folders such as `plume_stage_<ID>` in `%TEMP%` on Windows or `$TMPDIR` on macOS, 12 GB or more each after
   installing a large app.
-- Cause: Impactor 2.7.3 removed each work folder at one point only, so an error, a quit, a tweak or an install to the
-  Mac left it behind.
-- This version: fixed. Every work folder goes when its job ends, however it ends, and folders left by a crash or by an
-  older version are removed at start-up and every hour after ([work-folders.md](work-folders.md)).
+- Cause: folders left behind by Impactor, or by a crash.
+- What to do: nothing. Sidelight removes them at start-up and every hour after (one with no lock file, such as
+  Impactor's, once it is a day old), and removes its own as each job ends ([work-folders.md](work-folders.md)).
 
 ## Known gaps
 
@@ -403,8 +368,8 @@ Wi-Fi, never on mobile data alone. Another phone's Personal Hotspot counts as Wi
 ### Not yet proven
 - Auto Refresh and refresh from anywhere have been tested with a paid developer team's profiles only, not with a free
   Apple ID's 7-day profiles.
-- The "install Status is not an unsigned integer" refusal reported on iOS 27.2 hasn't been reproduced, so the new
-  handling of it is tested only with a refusal made up for the test.
+- The "install Status is not an unsigned integer" refusal reported on iOS 27.2 hasn't been reproduced, so its
+  handling is tested only with a refusal made up for the test.
 - The "Installed with another Apple ID" question hasn't been tried on a device, which needs a second team; it uses the
   same lookup as the same-team case, which has been.
 - Refresh from anywhere with another VPN on the phone.

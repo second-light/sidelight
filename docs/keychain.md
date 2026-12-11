@@ -2,10 +2,10 @@
 
 iOS apps keep small secrets in the keychain: sign-in tokens and, for some games, the key that unlocks their save files.
 An app can read only the keychain items in the access groups its signature lists, and sideloading tools choose those
-groups in different ways. When Impactor 2.7.3 installed an app over a copy another tool had installed with the same
-Apple ID, the app kept its files but could no longer see its keychain items. A game that keeps its save key there then
-starts a new game, and the new game saves over the old progress. Sidelight now reads how the installed copy was signed
-and signs the new copy with the same groups.
+groups in different ways. An app installed over a copy another tool installed with the same Apple ID keeps its files,
+but if the new signature lists different groups, it can no longer see its keychain items. A game that keeps its save
+key there then starts a new game, and the new game saves over the old progress. Sidelight reads how the installed copy
+was signed and signs the new copy with the same groups.
 
 ## Using it
 
@@ -33,7 +33,7 @@ warning and go on.
 - `TEAM.*` inside a signature is a group with that literal name, not a wildcard: an app signed with it doesn't see the
   team's other groups (steps 2 and 3 of the test below show this).
 
-### What 2.7.3 signs with
+### The default groups
 
 `merge_entitlements` (`crates/sidelight_core/src/utils/mod.rs`, called through `MobileProvision::merge_entitlements` in
 `crates/sidelight_core/src/utils/provision.rs`) builds the list:
@@ -55,18 +55,18 @@ signature doesn't list. They aren't deleted, only hidden: signing the app with t
    - same team, or none reported: it keeps the groups for signing;
    - another team: it returns that team, and the caller shows the dialog or logs the warning;
    - no copy installed, or no way to reach the device: nothing changes. A failed read logs
-     `Couldn't read the installed copy's keychain groups` and signing goes on as in 2.7.3.
+     `Couldn't read the installed copy's keychain groups` and signing goes on with the default groups.
 3. In `sign_single_bundle`, after the usual merge, `MobileProvision::keep_keychain_groups` puts the installed copy's
    groups first, keeping only those of the signing team, and adds the merge's own groups after them. The app reads its
-   old items, and new items keep going into the same group as before. The merge's groups stay in the list, so items an
-   install by Impactor 2.7.3 wrote stay visible too.
+   old items, and new items keep going into the same group as before. The merge's groups stay in the list, so items written
+   under the default groups stay visible too.
 
 The check runs after `modify_bundle`, so a custom bundle ID is the one looked up, and before `register_bundle` and
 `sign_bundle`.
 
 Nothing can be done for a copy from another team. Keychain groups belong to a team, and a profile from one team can't
 allow another team's groups, so no signature made with a different Apple ID reaches those items. The dialog reuses the
-confirmation window of the certificate-reset question (`certificate_reset::request_confirmation`), which now takes a
+confirmation window of the certificate-reset question (`certificate_reset::request_confirmation`), which takes a
 title of its own.
 
 ### Where it runs
@@ -78,10 +78,10 @@ title of its own.
 ## Limits and known issues
 
 - The keychain of a copy from another Apple ID can't be reached. The dialog only warns.
-- An app that has already been installed over another tool's copy by a version without this fix has made a second item
-  in its new group. With the groups kept it can see both, and a lookup for a single item may return the newer one.
-  Installing with this version from the start means no second item is made.
-- Only the main app's signature gets the kept groups. App extensions are signed as before.
+- An app already installed over another tool's copy with the default groups has made a second item in its new group.
+  With the groups kept it can see both, and a lookup for a single item may return the newer one. Keeping the groups
+  from the first install over the other tool's copy means no second item is made.
+- Only the main app's signature gets the kept groups. App extensions are signed with the default groups.
 - With "Only Register Main Bundle" and a custom entitlements file, the file replaces the entitlements, kept groups
   included.
 - Ad hoc signing and installs without signing don't use it, and the device has to be reachable when the app is signed.
@@ -94,13 +94,13 @@ A small test app reads a keychain item with a fixed label at launch, makes one i
 to a file in its Documents folder. Each copy was signed with sidelight-cli to a file and installed with Apple's `devicectl`
 on an iPad Air (iOS 27.2.1). `TEAM` stands for the signing team's ID; A and B are the two items.
 
-| Step | Signed by | Groups in the signature | Result |
+| Step | Signed with | Groups in the signature | Result |
 |---|---|---|---|
 | 1 | a stand-in for another tool (its binary lists `ABCDEFGHIJ.com.example.othertool`) | `TEAM.com.example.othertool` | new item A |
-| 2 | Impactor 2.7.3 (its binary carries no entitlements) | `TEAM.*`, `com.apple.token` | A not found; new item B in `TEAM.*` |
+| 2 | the default groups (the test app's binary carries no entitlements) | `TEAM.*`, `com.apple.token` | A not found; new item B in `TEAM.*` |
 | 3 | the stand-in again | `TEAM.com.example.othertool` | A found: it was only hidden |
-| 4 | this version, over step 3's copy (it read `TEAM.com.example.othertool` from the iPad) | `TEAM.com.example.othertool`, `TEAM.*`, `com.apple.token` | sees A and B |
-| 5 | Impactor 2.7.3 again, as a control | `TEAM.*`, `com.apple.token` | sees only B |
+| 4 | Sidelight, over step 3's copy (it read `TEAM.com.example.othertool` from the iPad) | `TEAM.com.example.othertool`, `TEAM.*`, `com.apple.token` | sees A and B |
+| 5 | the default groups again, as a control | `TEAM.*`, `com.apple.token` | sees only B |
 
 Steps 4 and 5 used a version of the test app that lists every item it can see (`kSecMatchLimitAll`). With one item
 visible in each group, a lookup for a single item returned B, which is the second limit above. The installed copy's
@@ -111,7 +111,7 @@ groups were read back from `installation_proxy` both on the cable and over Wi-Fi
 - `crates/sidelight_utils/src/device.rs`: `Device::installed_keychain`.
 - `crates/sidelight_utils/src/signer.rs`: `Signer::keep_installed_keychain`, its use in `sign_single_bundle`.
 - `crates/sidelight_core/src/utils/provision.rs`: `MobileProvision::keep_keychain_groups`.
-- `crates/sidelight_core/src/utils/mod.rs`: `merge_entitlements` (unchanged from 2.7.3).
+- `crates/sidelight_core/src/utils/mod.rs`: `merge_entitlements` (the default groups).
 - `apps/sidelight/src/install.rs`: the check and the dialog in `run_installation`.
-- `apps/sidelight/src/certificate_reset.rs`: the confirmation window, now with a title per question.
+- `apps/sidelight/src/certificate_reset.rs`: the confirmation window, with a title per question.
 - `apps/sidelight-cli/src/commands/sign.rs`, `apps/sidelight/src/refresh.rs`: the warning-only callers.

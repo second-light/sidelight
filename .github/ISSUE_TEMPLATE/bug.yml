@@ -15,7 +15,7 @@ body:
     attributes:
       label: Details
       options:
-        - label: Developer Mode is on, on the phone
+        - label: The phone has Developer Mode switched on
         - label: The Apple ID has a paid developer account
         - label: I can share the app file (.ipa) that won't install, if asked
           required: true

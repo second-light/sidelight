@@ -1,8 +1,8 @@
 # Auto Refresh
 
-An app sideloaded with a free Apple ID stops opening when its provisioning profile ends, 7 days after it was signed; a paid developer team's profiles last a year. Auto Refresh renews the app before that, with nobody at the computer. Impactor 2.7.3 already had it, marked "[BETA]", but it lost track of a phone when the cable was pulled, gave no warning before an app stopped opening, gave up when the phone refused a new profile, sent the whole app again on every re-sign, and its Launch on Startup entry broke when the app was moved. This version fixes each of those, and the install option is now plain "Auto Refresh".
+An app sideloaded with a free Apple ID stops opening when its provisioning profile ends, 7 days after it was signed; a paid developer team's profiles last a year. Auto Refresh renews the app before then, with nobody at the computer.
 
-What it does now:
+What it does:
 
 - Carries on over Wi-Fi when the cable is pulled, if the phone is still on the same network.
 - Warns from 2 days before an app stops opening: a notification, and the menu bar or tray entry "<app>: runs out in N days".
@@ -17,7 +17,7 @@ What it does now:
 
 1. Add your Apple ID in Settings. Auto Refresh works only with Apple ID signing.
 2. Open an app file, tick "Auto Refresh" on the install page, and install it on the iPhone or iPad, by cable or over Wi-Fi. Sidelight keeps a signed copy of the app for later ("Saving for refresh...").
-3. Leave Sidelight running. Closing the window leaves it in the menu bar (Mac) or the system tray (Windows). So that it starts again with the computer, the first app kept for Auto Refresh switches "Launch on Startup" on in Settings, which then says why ("Switched on for Auto Refresh"); it starts in the menu bar or tray with no window. Switched off by hand, it stays off.
+3. Leave Sidelight running. Closing the window leaves it in the menu bar (Mac) or the system tray (Windows). Keeping the first app for Auto Refresh switches "Launch on Startup" on in Settings ("Switched on for Auto Refresh"), so Sidelight starts with the computer, in the menu bar or tray with no window. If you switch it off, it stays off.
 4. Let the phone be reachable now and then: plugged in, or on the same Wi-Fi as the computer. Once a phone on the cable trusts the computer, Sidelight switches on the phone's own setting for being found over Wi-Fi ([without-the-cable.md](without-the-cable.md)). With [refresh from anywhere](refresh-from-anywhere.md) on, any Wi-Fi network will do.
 
 An app is renewed 3 days before its profile ends. A free account's app is therefore due 4 days after it was installed.
@@ -55,19 +55,19 @@ Before either, `qh_ensure_device()` makes sure the phone is on the developer tea
 
 ### When the phone refuses a new profile
 
-In 2.7.3 a refused profile ended the refresh. idevice's `MisagentClient::install` reads misagent's status as an unsigned number, and misagent reports a refusal as a negative one, so the phone's reason was lost behind "install Status is not an unsigned integer" (upstream issue #311, reported on iOS 27.2) and the refresh stopped there.
+idevice's `MisagentClient::install` reads misagent's status as an unsigned number, but misagent reports a refusal as a negative one, so the phone's reason is lost behind "install Status is not an unsigned integer" (reported on iOS 27.2) and the refresh would stop there.
 
-`Device::install_profile()` (`crates/sidelight_utils/src/device.rs`) now sends misagent's `Install` message itself and reads the signed status, so a refusal reads "the device refused the new profile (misagent <code>, 0x<code>)". `update_provisioning_profiles()` returns that reason instead of failing, and `refresh_app()` then signs the kept copy again and sends the changed files. If that fails too, both reasons are shown. Errors from Apple's servers or the network while fetching profiles don't fall back: they fail the refresh and are retried later.
+`Device::install_profile()` (`crates/sidelight_utils/src/device.rs`) sends misagent's `Install` message itself and reads the signed status, so a refusal reads "the device refused the new profile (misagent <code>, 0x<code>)". `update_provisioning_profiles()` returns that reason instead of failing, and `refresh_app()` then signs the kept copy again and sends the changed files. If that fails too, both reasons are shown. Errors from Apple's servers or the network while fetching profiles don't fall back: they fail the refresh and are retried later.
 
 ### Apple's block on an Apple ID's signing
 
-When an install or refresh fails with iOS's `0xe8008024` ("The provisioning profile is banned") or `0xe8008018` ("The identity used to sign the executable is no longer valid"), Apple has stopped that Apple ID's team signing apps devices accept ([troubleshooting.md](troubleshooting.md), "Apple has stopped this Apple ID from signing apps"). `sidelight_utils::signing_blocked()` recognises both, as codes (hex, signed or unsigned) or words. Then:
+When an install or refresh fails with iOS's `0xe8008024` ("The provisioning profile is banned") or `0xe8008018` ("The identity used to sign the executable is no longer valid"), Apple has stopped that Apple ID's team from signing apps that devices will accept ([troubleshooting.md](troubleshooting.md), "Apple has stopped this Apple ID from signing apps"). `sidelight_utils::signing_blocked()` recognises both, as codes (hex, signed or unsigned) or words. Then:
 
 - `refresh_app()` notes the Apple ID in `accounts.json`'s `signing_blocked` (`note_signing()`), and the pass leaves every app of that Apple ID alone from then on: no retries, no running-out notices, and they no longer keep the computer awake. One notice says Auto Refresh has stopped and why; Settings shows "Auto Refresh stopped" under the Apple ID, and the tray menu beside each of its apps.
 - A refused profile with these codes isn't followed by signing the app again, and an install that sends only what changed doesn't fall back to sending the whole app: either would be refused the same way.
-- An install from the window to an iPhone or iPad, with that Apple ID, that goes through takes it off the list, and Auto Refresh starts again (an install to this Mac, an export or an app installed as it came doesn't count). One that fails the same way puts it on the list. Refresh Now in the tray still tries when asked.
+- A successful install from the window to an iPhone or iPad with that Apple ID takes it off the list, and Auto Refresh starts again (an install to this Mac, an export or an install without signing doesn't count). One that fails the same way puts it back on the list. Refresh Now in the tray still tries when asked.
 - An install with another Apple ID to a phone kept under a blocked one moves that phone to the new Apple ID (`keep_for_auto_refresh()` in `install.rs`), so all its apps are renewed with it from then on.
-- Only an app Sidelight signed with an Apple ID gets these words: an app installed as it came, whose own signature iOS refuses with `0xe8008018`, shows iOS's words as they are (the progress screen's `apple_id_signed`; in sidelight-cli, only `sign --apple-id`).
+- Only an app Sidelight signed with an Apple ID gets this message: an app installed without signing, whose own signature iOS refuses with `0xe8008018`, shows iOS's own words (the progress screen's `apple_id_signed`; in sidelight-cli, only `sign --apple-id`).
 - Settings changed from the window are read from the file again first (`as_saved()`), so an older copy never undoes a stop Auto Refresh has just saved.
 
 ### Never a different version
@@ -76,7 +76,7 @@ Before signing an app again over a copy on the phone, `refresh_app()` compares t
 
 ### A new certificate
 
-When a refresh has to make a new signing certificate (the old one was revoked or reset), every app of that Apple ID, on every phone, is still signed with the old one. New profiles alone would not make them open, yet 2.7.3 sent only profiles to every app after the pass that made the certificate, and reported success. Now the pass that makes it calls `AccountStore::mark_resign_owed_sync()`, which sets `resign_owed` on each of those apps in `accounts.json`. `renewal()` takes the profiles-only route only when nothing is owed, and the mark is cleared only after a real re-sign. The mark is saved before the renewal goes on, so it survives a refresh that stops part way.
+When a refresh has to make a new signing certificate (the old one was revoked or reset), every app of that Apple ID, on every phone, is still signed with the old one. New profiles alone would not make them open, though the refresh would still report success. So the pass that makes the certificate calls `AccountStore::mark_resign_owed_sync()`, which sets `resign_owed` on each of those apps in `accounts.json`. `renewal()` takes the profiles-only route only when nothing is owed, and the mark is cleared only after a real re-sign. The mark is saved before the renewal goes on, so it survives a refresh that stops part way.
 
 A certificate reset still asks first: the question opens Sidelight's window, and the checker waits for the answer.
 
@@ -88,19 +88,19 @@ Before a profiles-only renewal, `remote::reach::profile_end_on_phone()` reads th
 
 A failed refresh is tried again after 30 minutes (`RETRY_AFTER`); each failure in a row doubles the wait, up to 6 hours (`RETRY_MAX`). A retry starts without the "Started refreshing" notification. Notices about one app (a failure, or the app running out) are shown at most once every 12 hours (`NOTICE_GAP`). Once an app is no longer due, both the wait and the notice timer are cleared, so a later failure starts afresh.
 
-`warn_if_running_out()` speaks only when the app is due, its phone hasn't been reached and 2 days or less are left. The time is given by `time_left()`: "3 days" (to the nearest day), "20 hours", "an hour" or "less than an hour". The menu's lines use the same words (`tray.rs`, `app_line`), with `runs_out()` taken as 3 days after the app was due.
+`warn_if_running_out()` notifies only when the app is due, its phone hasn't been reached and 2 days or less are left. The time is given by `time_left()`: "3 days" (to the nearest day), "20 hours", "an hour" or "less than an hour". The menu's lines use the same words (`tray.rs`, `app_line`), with `runs_out()` taken as 3 days after the app was due.
 
 ### The cable and Wi-Fi
 
-usbmuxd lists a phone with Wi-Fi syncing on twice, once for the cable and once for the network, both with the same UDID. 2.7.3 kept the checker's list of phones by UDID, so the cable's disconnect removed the phone while its network entry was still listed; usbmuxd sends no new event for the network entry, so the phone stayed forgotten until it left the network or Sidelight restarted.
+usbmuxd lists a phone with Wi-Fi syncing on twice, once for the cable and once for the network, both with the same UDID. A list of phones kept by UDID alone loses the phone when its cable entry disconnects, though its network entry is still listed, and usbmuxd sends no new event for the network entry, so the phone would stay forgotten until it left the network.
 
-Now `Message::DeviceDisconnected` (`apps/sidelight/src/screen/mod.rs`) keeps the phone in the checker's list through any entry still listed, and `Message::DeviceConnected` lets a network entry replace a cable entry only when the cable entry has gone. When both are there, the cable is used (`on_cable()`, `crates/sidelight_utils/src/device_watch.rs`).
+`Message::DeviceDisconnected` (`apps/sidelight/src/screen/mod.rs`) keeps the phone in the checker's list through any entry still listed, and `Message::DeviceConnected` lets a network entry replace a cable entry only when the cable entry has gone. When both are there, the cable is used (`on_cable()`, `crates/sidelight_utils/src/device_watch.rs`).
 
 ### Launch on Startup
 
 Launch on Startup (`apps/sidelight/src/startup.rs`, through the `auto-launcher` crate) writes a LaunchAgent on the Mac (`~/Library/LaunchAgents/Sidelight.plist`), a `Run` value under `HKEY_CURRENT_USER` on Windows, and an XDG autostart entry on Linux, each running Sidelight with `--tray`.
 
-In 2.7.3 the entry named whichever copy of Impactor ticked the box. Moved, replaced by a copy in another folder, or ticked in a copy macOS was running from a temporary place (App Translocation, for a downloaded app not yet moved), it started nothing. Now:
+An entry names one copy of the app. If that copy is moved or replaced by a copy in another folder, or the box was ticked while macOS ran the app from a temporary place (App Translocation, for a downloaded app not yet moved), the entry starts nothing. So:
 
 - At every launch, `keep_auto_start_current()` reads the program the entry names and points it at the running copy when that program is gone, or, on a Mac, when the running copy is in an Applications folder. Any other copy, such as a development build run from elsewhere, leaves the entry alone.
 - The first app kept for Auto Refresh switches it on (`switch_on_for_auto_refresh()`, called where the app is saved for
@@ -108,13 +108,13 @@ In 2.7.3 the entry named whichever copy of Impactor ticked the box. Moved, repla
   so switched off by hand it stays off. If switching on fails (a translocated copy), no mark is left and the next app
   tries again.
 - Ticking the box in a translocated copy is refused with "Move Sidelight into the Applications folder first, then tick Launch on Startup again."
-- On Windows and Linux the path is written in quotes (`quoted()`). `auto-launcher` writes `<path> --tray` as it is, and a space in the path then makes Windows try each part in turn (`C:\Program.exe` first, for a path under `C:\Program Files`) and splits a Linux desktop entry. An unquoted entry written by an earlier version is still read (`unquoted()`).
+- On Windows and Linux the path is written in quotes (`quoted()`). `auto-launcher` writes `<path> --tray` as it is, and a space in the path then makes Windows try each part in turn (`C:\Program.exe` first, for a path under `C:\Program Files`) and splits a Linux desktop entry. An unquoted entry, such as one Impactor wrote, is still read (`unquoted()`).
 
 ### What is stored
 
 Sidelight's data folder is `Sidelight` in `~/.config` on macOS and Linux (or in `$XDG_CONFIG_HOME` when it is set) and in `%APPDATA%` on Windows.
 
-- `accounts.json`: under `refreshes`, one `RefreshDevice` per phone (UDID, name, Apple ID, `is_mac`, its apps and, for refresh from anywhere, `remote`), each app a `RefreshApp` (`path`, `name`, `bundle_id`, `scheduled_refresh`, `resign_owed`). The new fields are optional, so files written by 2.7.3 load, and 2.7.3 can still read files written by this version.
+- `accounts.json`: under `refreshes`, one `RefreshDevice` per phone (UDID, name, Apple ID, `is_mac`, its apps and, for refresh from anywhere, `remote`), each app a `RefreshApp` (`path`, `name`, `bundle_id`, `scheduled_refresh`, `resign_owed`). The newer fields are optional, so a file brought over from Impactor loads.
 - `accounts.json`'s `signing_blocked`: the Apple IDs Auto Refresh leaves alone after Apple's block, written only when there is one; removing the Apple ID removes it too.
 - `refresh_store/<name>-<uuid>.app`: the kept signed copy of each app. Installing the same app again with Auto Refresh replaces its entry and removes the old copy, only after the new list is saved and only inside `refresh_store`.
 - `updates/<udid>/<bundle id>.txt`: what the last install sent, so the next re-sign sends only what changed.
@@ -137,7 +137,7 @@ A finished refresh reads `accounts.json` again and changes only its own app's sc
 
 - `refresh.rs`: `new_profiles_only_when_the_installed_copy_has_todays_certificate` (`renewal()`), `an_app_waiting_for_home_is_not_tried_through_tailscale` (`route()`), `reminders_are_made_only_with_the_switch_on`, `kept_awake_only_for_an_app_that_can_still_be_renewed_from_here`, `apples_block_stops_auto_refresh_until_an_install_goes_through` (`note_signing()`).
 - `startup.rs`: `entry_paths_survive_quoting` (paths with spaces, quotes, backticks and dollar signs, for Windows and Linux, and an entry written without quotes), `desktop_entry_escapes`.
-- `sidelight_store/src/store.rs`: `old_file_loads` (a 2.7.3 file), `older_reader_reads_new_file` (2.7.3's types reading a new file), `new_file_round_trips`, `a_new_certificate_marks_every_app_of_its_account`, `a_blocked_apple_id_is_kept_until_cleared_and_forgotten_with_its_account`.
+- `sidelight_store/src/store.rs`: `old_file_loads` (a file written by Impactor), `older_reader_reads_new_file` (the older types reading a new file), `new_file_round_trips`, `a_new_certificate_marks_every_app_of_its_account`, `a_blocked_apple_id_is_kept_until_cleared_and_forgotten_with_its_account`.
 - `sidelight_utils/src/update.rs`: `only_what_changed_counts_towards_the_limit`.
 - `sidelight_utils/src/blocked.rs`: `both_refusals_are_recognised_however_they_are_written`, `other_refusals_are_not`.
 
@@ -150,9 +150,9 @@ An iPad Air on iOS 27.2.1, on Wi-Fi only, a small test app and a paid developer 
 - **A refused profile** (the test switch below): "New profile not taken (refused for a test); signing ... again instead", the installed copy's keychain groups kept, only the changed files sent, done in 8 s. The app then opened and still found its keychain item.
 - **The version check:** with the kept copy's `CFBundleShortVersionString` changed to 0.9, the refresh stopped with "the device has 1.0 (build 1), but the copy kept for refreshing is 0.9 (build 1) ...", nothing was installed, and the notice said "Trying again in 30 minutes".
 - **Running out:** a made-up phone that never connects, its app due 2 days ago: the notice "... stops opening in 23 hours. Unlock ...".
-- **The cable in and out:** the locked iPad attached over USB twice, for under 3 s each time, while its Wi-Fi entry stayed (the case that used to drop the phone). The app, made due, was renewed at the next pass over Wi-Fi in 7 s. Attaches this short show only in usbmuxd's own log, `/usr/bin/log show --predicate 'process == "usbmuxd"'` (the full path, as zsh has a `log` builtin); polling usbmuxd's device list every 10 s missed both.
+- **The cable in and out:** the locked iPad attached over USB twice, for under 3 s each time, while its Wi-Fi entry stayed (the case described under "The cable and Wi-Fi"). The app, made due, was renewed at the next pass over Wi-Fi in 7 s. Attaches this short show only in usbmuxd's own log, `/usr/bin/log show --predicate 'process == "usbmuxd"'` (the full path, as zsh has a `log` builtin); polling usbmuxd's device list every 10 s missed both.
 - **Launch on Startup, Mac** (a throwaway home folder): an entry naming a copy that is gone moves to the running one; an entry naming a copy that exists is left alone by a copy elsewhere; a copy in an Applications folder takes it over; a copy in an `AppTranslocation` folder leaves it; with Launch on Startup off no entry is made.
-- **Launch on Startup, Windows** (release builds): an entry naming a copy that is gone, quoted or as an earlier version wrote it, became `"<this program>" --tray`; an entry naming another program that exists was left alone; the written value, run as a command line, started Sidelight in the tray in 4 s.
+- **Launch on Startup, Windows** (release builds): an entry naming a copy that is gone, quoted or unquoted, became `"<this program>" --tray`; an entry naming another program that exists was left alone; the written value, run as a command line, started Sidelight in the tray in 4 s.
 
 ### Test switch
 

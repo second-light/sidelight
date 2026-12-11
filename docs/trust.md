@@ -1,10 +1,10 @@
-# Trust, by itself
+# Asking a phone to trust the computer
 
 Before a computer can install on an iPhone or iPad, the two must be paired: the phone asks "Trust This Computer?", and
-once Trust is tapped, the computer's device service keeps a pairing record for it. Impactor 2.7.3 left this to a Trust
-Device button in Utilities. On macOS and Linux the system raises the box by itself, so the button was rarely needed
-there; on Windows with only Apple's device service (no iTunes) nothing raised it, so a first install failed with
-"missing PairRecordData" until the button was found. This version asks by itself, and the button is gone.
+once Trust is tapped, the computer's device service keeps a pairing record for it. On macOS and Linux the system raises
+that box itself. On Windows with only Apple's device service (no iTunes) nothing raises it, and a first install fails
+with "missing PairRecordData". Sidelight watches each phone on the cable, raises the box itself on Windows, and says
+on the main page what to do.
 
 ## Using it
 
@@ -30,8 +30,8 @@ iOS doesn't ask again on the same cable connection, so the phone has to be plugg
 
 An install that fails because the phone doesn't trust the computer ends with "This device doesn't trust this computer
 yet. Plug it in by cable, unlock it and tap Trust, then try again." instead of the phone's own words ("missing
-PairRecordData in pair record response", "user denied pairing trust", "device does not have pairing file"). Settings'
-Pairing files use the same words.
+PairRecordData in pair record response", "user denied pairing trust", "device does not have pairing file"). The Pairing
+files section in Settings uses the same message.
 
 ## How it works
 
@@ -58,28 +58,28 @@ Pairing works only over a cable: over Wi-Fi a phone refuses to be asked ("this r
 over Wi-Fi only once it already trusts the computer. The watch runs for phones on the cable only, and `Device::pair`
 refuses any other.
 
-A watch that can't reach the phone (30 failed looks in a row, about a minute) slows down: it looks every 30 seconds,
+A watch that can't reach the phone (30 failed checks in a row, about a minute) slows down: it checks every 30 seconds,
 without raising the Trust box, until the phone trusts the computer or is unplugged; the log says when it slows. When the device service restarts, each phone it lists again gets a new watch.
 
 ### Previewing the line
 In a build made with `SIDELIGHT_TEST_SWITCHES` set at compile time, `SIDELIGHT_PREVIEW_TRUST` = `waiting` or `refused`
-shows the line for the made-up iPhone on the boards with a phone (board 2), and on board 13 the failed install's words.
-Release builds ignore it.
+shows the line for a made-up iPhone on the preview screens that list a phone (`SIDELIGHT_PREVIEW_BOARD=2`), and the
+failed install's message on preview screen 13. Release builds ignore it.
 
 ## Limits and known issues
 
 - On macOS, a phone where "Don't Trust" was tapped shows the waiting line rather than the refused one: macOS answers
   the box, and Sidelight only sees that there is still no record.
-- Windows with iTunes or Apple Devices open: either may raise the box as well. Not yet tried beside Sidelight's own.
+- Windows with iTunes or Apple Devices open: either may raise the box as well; untested alongside Sidelight's own.
 
 ## How it was tested
 - Unit tests: what each answer from the phone means (`answers_mean_trusted_refused_or_waiting`), pairing only over the
   cable, only Windows raising the box, and the failed install's words (`plain_error_not_trusted`).
 - On a Mac, with a phone on Wi-Fi and a stand-in device service in front of the real one (`USBMUXD_SOCKET_ADDRESS`
   pointed at it) that lists the phone as on the cable and answers "no pairing record" while told to: the line
-  "Trust this computer on ..." appeared within the first look, and went by itself within one look once the record was
-  answered again.
-- The line, the refusal and the failed install photographed from a test build in both looks
+  "Trust this computer on ..." appeared on the first check, and went on the next check once the record was served
+  again.
+- The line, the refusal and the failed install captured from a test build in light and dark mode
   (`SIDELIGHT_PREVIEW_TRUST`).
 
 ## Code map

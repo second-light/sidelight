@@ -2,11 +2,9 @@
 
 Sidelight reaches an iPhone or iPad through Apple's device service (usbmuxd), the background service every sideloading
 tool uses to talk to a phone on the cable or on the same Wi-Fi. Windows has no such service of its own: it comes with
-Apple's software. Impactor 2.7.3 had two problems with that. It connected to the service once, at start-up, so when the
-service stopped, restarted or was replaced while Impactor ran, the device list stayed empty until Impactor itself was
-restarted. And on a PC without iTunes there was no service at all, so no phone ever appeared. This version follows the
-service wherever it goes and lists the phones again by itself, and when the service is missing on Windows, it offers
-to set up Apple Mobile Device Support straight from Apple, with no iTunes.
+Apple's software. The service can stop, restart or be replaced while Sidelight runs, and a PC without iTunes has none
+at all. Sidelight follows the service wherever it goes and lists the phones again without a restart, and when the
+service is missing on Windows, it offers to set up Apple Mobile Device Support straight from Apple, with no iTunes.
 
 ## Using it
 
@@ -17,7 +15,7 @@ even though the new service gives it a new number.
 
 The usual way this happens on Windows: opening iTunes can replace iTunes from Apple's website with the Microsoft Store
 version, and Windows Installer then removes Apple Mobile Device Support with it. The Store version runs a copy of the
-service of its own from when iTunes is opened. Sidelight finds the new service without being restarted.
+service of its own, but only once iTunes has been opened. Sidelight finds the new service without being restarted.
 
 ### Setting up Apple's device service without iTunes
 When Windows has no device service, the main page shows a line under the bar with the device list:
@@ -66,8 +64,7 @@ installed, and only on a 64-bit Intel or AMD PC (see "When Set up is offered" be
 On Windows the service listens on `127.0.0.1:27015`; on macOS and Linux it is the Unix socket `/var/run/usbmuxd`.
 Setting `USBMUXD_SOCKET_ADDRESS` points Sidelight somewhere else (an `address:port`, or on macOS and Linux a socket
 path), which tools that stand in for Apple's service, such as netmuxd, rely on. Every connection Sidelight and sidelight-cli
-make to the service now reads it; in 2.7.3 several used the default address regardless: the device listener,
-the phone's name, Trust Device (now the Trust watch), Install Pairing, `get_device_for_id` and sidelight-cli's `device` command.
+make to the service reads it.
 
 On Windows the service comes in two forms:
 - Apple Mobile Device Support, which iTunes from Apple's website installs: a Windows service named "Apple Mobile
@@ -83,23 +80,22 @@ Apple's service (the service's registry key, or a named event the service create
 reach the phone.
 
 ### Following the service
-The 2.7.3 listener (`device_listener` in `apps/plumeimpactor/src/subscriptions.rs`) made one connection when the app
-started, listed the phones, asked to be told of changes, and read events until the stream ended. That had four
-consequences:
-- if the service wasn't running at that moment, the listener gave up for good;
-- when the service stopped, restarted or was replaced, idevice's event stream ended after its first error, the
-  listener's thread ended with it, and nothing connected again;
-- the phones listed before stayed in the device list and in Auto Refresh's list under the old service's numbers. A new
-  service numbers its phones afresh, so an install or refresh could ask it for a number that now belongs to another
+A listener that connects once when the app starts, lists the phones, asks to be told of changes and reads events until
+the stream ends fails in four ways:
+- if the service isn't running at that moment, the listener gives up for good;
+- when the service stops, restarts or is replaced, idevice's event stream ends after its first error, the listener's
+  thread ends with it, and nothing connects again;
+- the phones listed before stay in the device list and in Auto Refresh's list under the old service's numbers. A new
+  service numbers its phones afresh, so an install or refresh can ask it for a number that now belongs to another
   phone, or to none;
-- a service that accepted the connection but never answered left the listener waiting for ever.
+- a service that accepts the connection but never answers leaves the listener waiting for ever.
 
 Every other use of the service (installs, the Trust watch, the profile and installation calls in
-`crates/sidelight_utils/src/device.rs`, sidelight-cli's `device` command) connects for one job and lets go, so the next job
-connects afresh. Auto Refresh and refresh from anywhere read the phones from the listener's list, so they were blind
-with it and are fixed with it.
+`crates/sidelight_utils/src/device.rs`, sidelight-cli's `device` command) connects for one job and disconnects, so the next job
+connects afresh. Auto Refresh and refresh from anywhere read the phones from the listener's list, so they depend on it
+too.
 
-The new listener is `follow_devices(addr, retry, setup_limit, report)` in `crates/sidelight_utils/src/device_watch.rs`.
+The listener is `follow_devices(addr, retry, setup_limit, report)` in `crates/sidelight_utils/src/device_watch.rs`.
 It reports `DeviceEvent`s through the `report` callback:
 
 ```rust
@@ -117,22 +113,21 @@ pub enum DeviceEvent {
    to tell of changes would otherwise make them appear and vanish on every try.
 3. It then reports each phone attaching or leaving. Apple's service also announces, to a new listener, the phones it
    has just listed; `follow_devices` keeps the set of service numbers it has reported, so each phone is reported once.
-   2.7.3 asked each phone its name twice at start-up for this reason.
 4. When the connection ends for any reason (the service closed it, an error, a damaged message, a time limit), every
    phone in the set is reported `Detached`, since a new service numbers them afresh. `Service(false)` is reported once,
    not on every failed try, and it connects again every `retry` (2 seconds in the app). The first good connection after
    that reports `Service(true)` once.
 5. It returns as soon as `report` returns false, that is, once the app no longer listens.
 
-`device_listener` runs `follow_devices` on a thread with its own single-threaded Tokio runtime (idevice's event stream
+`devices()` in `apps/sidelight/src/subscriptions.rs` runs `follow_devices` on a thread with its own single-threaded Tokio runtime (idevice's event stream
 isn't `Send`), with the address from `USBMUXD_SOCKET_ADDRESS` if set, else Apple's usual one. It turns the events into
 `Message::DeviceConnected`, `Message::DeviceDisconnected` and `Message::DeviceServiceAnswering`. On Apple silicon Macs
-it adds "This Mac" first, as before.
+it adds "This Mac" first.
 
 #### Names
 Each phone attaching becomes a `Device` through `Device::new`, which asks the phone its name over lockdown
-(`name_of` in `device.rs`). Events are handled one at a time, so in 2.7.3 one phone that never answered held up every
-phone after it. `name_of` now gives up after 10 seconds and the phone is listed without a name.
+(`name_of` in `device.rs`). Events are handled one at a time, so one phone that never answers would hold up every
+phone after it. `name_of` gives up after 10 seconds and the phone is listed without a name.
 
 #### Choosing again
 `Sidelight::chosen` in `apps/sidelight/src/screen/mod.rs` keeps the UDID of the phone last
@@ -143,7 +138,7 @@ chosen in the list (or the first phone listed). Two functions in `device_watch.r
 - `choice_after_leaving(devices, gone)`: when the selected entry leaves, the same phone's other entry is selected if
   there is one (unplugged but still on Wi-Fi), else the first device in the list.
 
-2.7.3 selected whichever device happened to come first. The same events keep Auto Refresh's own list
+The same events keep Auto Refresh's own list
 (`CONNECTED` in `screen/mod.rs`) current, so after the service restarts it holds only the new numbers.
 
 #### Logging
@@ -181,7 +176,7 @@ The routes to a working device service on Windows, and what each costs the user:
 | The Microsoft Store iTunes | installs it, and opens it after every restart of the PC | the service only exists from when iTunes is first opened |
 | Apple's "Apple Devices" app from the Microsoft Store | installs it, no administrator rights | not known whether its service runs while the app is closed |
 | A device service of Sidelight's own, talking to Apple's USB driver directly (as netmuxd does) | gives administrator rights | Apple's driver interface isn't documented; the alternative, replacing Apple's driver with a generic one, breaks iTunes and doesn't work on Windows on ARM; no Wi-Fi |
-| Apple Mobile Device Support alone, downloaded from Apple (this version) | presses Set up and allows one Windows prompt | depends on Apple's catalogue continuing to list the installer |
+| Apple Mobile Device Support alone, downloaded from Apple (Sidelight) | presses Set up and allows one Windows prompt | depends on Apple's catalogue continuing to list the installer |
 
 Apple Mobile Device Support on its own gives a permanent background service that finds phones on the cable and over
 Wi-Fi with nothing to keep open, which is what Auto Refresh needs. Sidelight doesn't ship Apple's installer, which is
@@ -223,7 +218,7 @@ posted on 4 March 2026 (the one in iTunes 12.13.10.3), 40,308,736 bytes.
 `web_client()` is https only, even after a redirect, and gives 15 seconds to connect and 60 seconds with nothing
 arriving before it gives up. `download()` refuses a reply whose length isn't the size Apple's catalogue lists, stops as
 soon as more arrives than listed, and checks the total at the end. A failed download leaves no file behind. Progress is
-told once per whole megabyte (`by_megabyte`), about 40 updates instead of one per network chunk.
+reported once per megabyte (`by_megabyte`), about 40 updates instead of one per network chunk.
 
 The file goes into a work folder of its own in the temp folder, `plume_device_service_<ID>` (a `Stage`, see
 [work-folders.md](work-folders.md)). The folder is removed when Set up ends, however it ends. If Sidelight is quit or
@@ -269,7 +264,7 @@ Set up runs on a thread of its own (`set_up` in `screen/device_service.rs`, call
 
 ### After Set up
 Apple's service starts before its installer ends, so a phone may already be listed by the time Set up finishes.
-`after_setup` then simply removes the line. Otherwise a success shows "ready", which stays until the first phone
+`after_setup` then removes the line. Otherwise a success shows "ready", which stays until the first phone
 appears. A failure isn't shown if the service already answers by other means.
 
 If the service is silent for 30 seconds after Set up, or for 30 seconds after it stops later while the line says
@@ -283,10 +278,10 @@ answer, goes straight to the restart line rather than downloading it again. Set 
 
 ### The line and its translations
 `view()` gives every state a headline and a dimmer line under it, so the page doesn't move as the state changes. Every
-translation keeps both lines on one line beside its button. Measured on Windows, a line and its button of up to 75 of
-the window's letters stayed on one line and 76 or more wrapped, moving everything below by 7 pixels. The test
+translation keeps both lines on one line beside its button. Measured on Windows, a line and its button of up to 75
+characters stayed on one line and 76 or more wrapped, moving everything below by 7 pixels. The test
 `every_translation_fits_on_one_line_beside_its_button` holds every language to 74, counting Chinese and Japanese
-letters as two (`unicode-width`) and allowing for the headline's larger type. German's buttons are wider, so its lines
+characters as two (`unicode-width`) and allowing for the headline's larger type. German's buttons are wider, so its lines
 are shorter. The strings are the `devsvc_*` keys in `locales/*.toml`.
 
 ## Limits and known issues
@@ -314,8 +309,8 @@ are shorter. The strings are the `devsvc_*` keys in `locales/*.toml`.
   its return once, a service started later, a hung service tried again, a service refusing `Listen` showing no phones,
   a phone that never answers its name not holding up the list, the chosen phone chosen again when it returns and kept
   on Wi-Fi when unplugged, and the listener stopping once nobody listens (also while the service goes). The tests
-  for a restarted service, a service started later and a hung service were run against the 2.7.3 listener moved over
-  unchanged, and failed with exactly the faults seen on Windows: a phone still believed to be there, a listener that
+  for a restarted service, a service started later and a hung service were also run against a listener that connects
+  only once, and failed with exactly the faults seen on Windows: a phone still believed to be there, a listener that
   had given up, and one waiting for ever.
 - `cargo test -p sidelight_utils device_service_setup`: the installer picked from a trimmed copy of Apple's real catalogue
   (`crates/sidelight_utils/src/testdata/windows-catalogue.plist`), look-alike hosts and unlikely sizes ignored, a catalogue
@@ -352,9 +347,9 @@ Started again: answering 2 seconds later.
 - Beside the Microsoft Store iTunes: with the service from Set up installed, iTunes used it and started no device
   process of its own; Sidelight kept its phone and logged no warning. A fresh start with the service installed shows no
   line at all.
-- Pairing (then the Trust Device button) with an iPad Air on the cable, using the service from Set up: the iPad asked "Trust This Computer?",
-  Trust was tapped, and Sidelight said "Device paired successfully!" the first time.
-- Every language in every state, photographed at 100% display scaling: no line wraps and nothing moves between states.
+- Pairing an iPad Air on the cable, using the service from Set up: the iPad asked "Trust This Computer?", Trust was
+  tapped, and pairing succeeded the first time.
+- Every language in every state, captured at 100% display scaling: no line wraps and nothing moves between states.
 
 ### Previewing the line
 In a build made with `SIDELIGHT_TEST_SWITCHES` set at compile time, the environment variable

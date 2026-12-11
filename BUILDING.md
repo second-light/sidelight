@@ -35,7 +35,7 @@ The helper and the app are then signed with the hardened runtime, and the app wi
 `package/macos/Sidelight.entitlements` (Reminders). An ad hoc signature changes with every build, so macOS asks for the
 Reminders permission again after each one; a real certificate keeps it. Never write the identity into the repository.
 
-**On a Mac with 8 GB of memory**, build without debug info, or the final link alone needs over 5 GB:
+On a Mac with 8 GB of memory, build without debug info; otherwise the final link alone needs over 5 GB:
 ```sh
 CARGO_PROFILE_RELEASE_DEBUG=false make macos BUNDLE=1 PROFILE=release
 ```
@@ -81,5 +81,5 @@ Windows. Run one with `cargo test -p <package> <test name> -- --ignored` on a ma
 
 Builds made with the environment variable `SIDELIGHT_TEST_SWITCHES` set at compile time accept extra test switches at
 run time (for example `SIDELIGHT_TEST_COMMANDS`, `SIDELIGHT_TAILNET_HELPER`, `SIDELIGHT_TEST_REFUSE_PROFILE`). Release
-builds ignore them completely. The tests need them: `sidelight_core`'s `apple_requests` sends Apple's traffic to a
-stand-in on the computer (`SIDELIGHT_TEST_APPLE`), and refuses to run in a build without them.
+builds ignore them completely. The tests need such a build: `sidelight_core`'s `apple_requests` sends Apple's traffic to
+a local stand-in server (`SIDELIGHT_TEST_APPLE`), and refuses to run in a build without the switches.
