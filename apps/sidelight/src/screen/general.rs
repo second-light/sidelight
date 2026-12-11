@@ -1,16 +1,15 @@
-//! The main page (boards 2 and 3): the drop area for an app file, Import, and the links under it.
+//! The main page (boards 2 and 3): the drop area for an app file, and the links under it.
 use std::path::PathBuf;
 
-use iced::widget::{Space, button, column, container, hover, row, stack, text};
-use iced::{Center, Element, Fill, Task, padding};
+use iced::widget::{button, column, container, hover, mouse_area, row, stack, text};
+use iced::{Center, Element, Fill, Task, mouse, padding};
 use rust_i18n::t;
 use sidelight_utils::Package;
 
-use super::parts::main_button;
 use crate::appearance::{self, INTER_SEMIBOLD, Look, Symbol, style, symbol, symbol_stroke};
 
 const GITHUB_URL: &str = "https://github.com/second-light/sidelight";
-const DONATE_URL: &str = "https://github.com/sponsors/claration";
+const DONATE_URL: &str = "https://github.com/sponsors/second-light";
 /// The app files Sidelight opens.
 const KINDS: [&str; 2] = ["ipa", "tipa"];
 
@@ -19,7 +18,8 @@ pub enum Message {
     /// A file is held over the window (true), or taken away again.
     Hovered(bool),
     Dropped(Vec<PathBuf>),
-    /// Import: the file picker, then the file chosen in it, if any.
+    Pointed(bool),
+    /// The drop area clicked: the file picker, then the file chosen, if any.
     Import,
     Picked(Option<PathBuf>),
     /// An app file read: the install page takes over (screen/mod.rs).
@@ -32,6 +32,7 @@ pub enum Message {
 pub struct GeneralScreen {
     /// A file is held over the window: the drop area lights up (board 3).
     lit: bool,
+    pointed: bool,
 }
 
 /// The first of `files` that reads as an app, as the message that opens it.
@@ -59,6 +60,10 @@ impl GeneralScreen {
                 self.lit = lit;
                 Task::none()
             }
+            Message::Pointed(pointed) => {
+                self.pointed = pointed;
+                Task::none()
+            }
             Message::Dropped(files) => {
                 self.lit = false;
                 let is_app = |file: &PathBuf| {
@@ -81,9 +86,10 @@ impl GeneralScreen {
         }
     }
 
-    /// Board 2: the drop area and, under it, the quiet links and Import; board 3 while a file is held over it.
+    /// Board 2: the drop area and, under it, the quiet links; board 3 while a file is held over it.
     pub fn view(&self, look: Look, scale: f32) -> Element<'_, Message> {
         let lit = self.lit;
+        let filled = lit || self.pointed;
         let (title, help) = if lit {
             (t!("drop_let_go"), t!("drop_let_go_help"))
         } else {
@@ -93,10 +99,10 @@ impl GeneralScreen {
             Symbol::Import,
             28.0,
             1.6,
-            if lit { look.on_accent } else { look.accent },
+            if filled { look.on_accent } else { look.accent },
         ))
         .center(64)
-        .style(move |_| style::well(if lit { look.accent } else { look.well }));
+        .style(move |_| style::well(if filled { look.accent } else { look.well }));
         let words = column![
             container(well).padding(padding::bottom(8)),
             text(title)
@@ -110,10 +116,14 @@ impl GeneralScreen {
         ]
         .spacing(6)
         .align_x(Center);
-        let area = stack![
+        let area = mouse_area(stack![
             appearance::drop_back(look, lit, scale),
             container(words).center(Fill),
-        ];
+        ])
+        .on_press(Message::Import)
+        .on_enter(Message::Pointed(true))
+        .on_exit(Message::Pointed(false))
+        .interaction(mouse::Interaction::Pointer);
 
         let link = |s: Symbol, words: String, message: Message| {
             let drawn = move |colour| {
@@ -132,28 +142,14 @@ impl GeneralScreen {
             // Dim, and the text colour (symbol too) under the pointer.
             hover(drawn(look.dim), drawn(look.text))
         };
-        let import = main_button(
-            look,
-            Symbol::Import,
-            t!("import").into(),
-            true,
-            Some(Message::Import),
+        let foot = container(
+            row![
+                link(Symbol::Star, t!("star_on_github").into(), Message::GitHub),
+                link(Symbol::Heart, t!("support").into(), Message::Support),
+            ]
+            .spacing(24),
         )
-        .width(200);
-        let foot = row![
-            container(
-                row![
-                    link(Symbol::Star, t!("star_on_github").into(), Message::GitHub),
-                    link(Symbol::Heart, t!("support").into(), Message::Support),
-                ]
-                .spacing(16)
-            )
-            .padding(padding::left(2)),
-            Space::new().width(Fill),
-            import,
-        ]
-        .spacing(16)
-        .align_y(Center);
+        .center_x(Fill);
 
         column![area, foot].spacing(appearance::GAP).into()
     }

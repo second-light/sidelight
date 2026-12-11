@@ -59,7 +59,7 @@ The first release of Sidelight, built on Impactor 2.7.3.
   under This device and Pairing files, and Settings shows the version number; Reset Anisette Data is under
   Troubleshooting; Export P12 and Remove Account are in each account's own menu. Launch on Startup switches on by
   itself the first time Auto Refresh is used, and Settings says so. Star on GitHub and Support Sidelight are small
-  links on the main page.
+  links on the main page. Clicking the drop area opens the file picker, in place of the Import button.
 - **Auto Refresh is no longer marked beta.** It carries on over Wi-Fi when the cable is pulled out, re-signs the app
   (sending only the changed files) when the device won't take a new profile, never puts back a different version over
   the one installed since, and retries a failed refresh after 30 minutes, then less often, up to every 6 hours.
