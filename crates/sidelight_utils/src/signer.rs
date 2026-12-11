@@ -1,7 +1,9 @@
 //! Signing an unpacked app, in three steps: changing it as chosen, registering it and its extensions with Apple
 //! for profiles (Apple ID signing only), and signing every part, deepest first.
 
-use crate::{Bundle, BundleType, Device, Error, PlistInfoTrait, SignerApp, SignerMode, SignerOptions, Tweak};
+use crate::{
+    Bundle, BundleType, Device, Error, PlistInfoTrait, SignerApp, SignerMode, SignerOptions, Tweak,
+};
 use futures::future::try_join_all;
 use plist::{Dictionary, Value};
 use sidelight_core::{
@@ -28,14 +30,24 @@ pub struct Signer {
 
 impl Signer {
     pub fn new(certificate: Option<CertificateIdentity>, options: SignerOptions) -> Self {
-        Self { certificate, options, provisioning_files: Vec::new(), keep_keychain: None }
+        Self {
+            certificate,
+            options,
+            provisioning_files: Vec::new(),
+            keep_keychain: None,
+        }
     }
 
     /// Before signing for `device`: signs the app with the keychain groups of its copy already there, so it
     /// still reads what it kept in the keychain (some games keep their save key there; another tool's groups
     /// would hide it). Gives back that copy's team when another Apple ID signed it: no install can reach that
     /// team's keychain.
-    pub async fn keep_installed_keychain(&mut self, bundle: &Bundle, device: &Device, team_id: &str) -> Option<String> {
+    pub async fn keep_installed_keychain(
+        &mut self,
+        bundle: &Bundle,
+        device: &Device,
+        team_id: &str,
+    ) -> Option<String> {
         let id = bundle.get_bundle_identifier()?;
         match device.installed_keychain(&id).await {
             Ok(Some((Some(team), _))) if team != team_id => Some(team),
@@ -54,7 +66,11 @@ impl Signer {
 
     /// Makes the chosen changes to the app before it is signed. Without a custom bundle ID, an Apple ID
     /// signing gives the app (and its extensions) one of its own: the original with the team's ID after it.
-    pub async fn modify_bundle(&mut self, bundle: &Bundle, team_id: &Option<String>) -> Result<(), Error> {
+    pub async fn modify_bundle(
+        &mut self,
+        bundle: &Bundle,
+        team_id: &Option<String>,
+    ) -> Result<(), Error> {
         let options = &self.options;
         if options.mode == SignerMode::None {
             return Ok(());
@@ -69,12 +85,36 @@ impl Signer {
         }
         let features = &options.features;
         let keys = [
-            (features.support_minimum_os_version, "MinimumOSVersion", Value::from("7.0")),
-            (features.support_file_sharing, "UIFileSharingEnabled", true.into()),
-            (features.support_file_sharing, "UISupportsDocumentBrowser", true.into()),
-            (features.support_ipad_fullscreen, "UIRequiresFullScreen", true.into()),
-            (features.support_game_mode, "GCSupportsGameMode", true.into()),
-            (features.support_pro_motion, "CADisableMinimumFrameDurationOnPhone", true.into()),
+            (
+                features.support_minimum_os_version,
+                "MinimumOSVersion",
+                Value::from("7.0"),
+            ),
+            (
+                features.support_file_sharing,
+                "UIFileSharingEnabled",
+                true.into(),
+            ),
+            (
+                features.support_file_sharing,
+                "UISupportsDocumentBrowser",
+                true.into(),
+            ),
+            (
+                features.support_ipad_fullscreen,
+                "UIRequiresFullScreen",
+                true.into(),
+            ),
+            (
+                features.support_game_mode,
+                "GCSupportsGameMode",
+                true.into(),
+            ),
+            (
+                features.support_pro_motion,
+                "CADisableMinimumFrameDurationOnPhone",
+                true.into(),
+            ),
         ];
         for (_, key, value) in keys.into_iter().filter(|(chosen, ..)| *chosen) {
             bundle.set_info_plist_key(key, value)?;
@@ -109,8 +149,12 @@ impl Signer {
         // Liquid Glass: iOS 26 draws it only for programs built with its own SDK.
         if options.features.support_liquid_glass {
             bundle.set_info_plist_key("UIDesignRequiresCompatibility", false)?;
-            let program = bundle.get_executable().map(|name| bundle.bundle_dir().join(name));
-            let program = program.filter(|p| p.exists()).ok_or(Error::BundleInfoPlistMissing)?;
+            let program = bundle
+                .get_executable()
+                .map(|name| bundle.bundle_dir().join(name));
+            let program = program
+                .filter(|p| p.exists())
+                .ok_or(Error::BundleInfoPlistMissing)?;
             MachO::new(&program)?.replace_sdk_version("26.0.0")?;
         }
         Ok(())
@@ -119,8 +163,12 @@ impl Signer {
     /// SideStore and AltStore sign apps with the same certificate: they find it in their own folder, with its
     /// serial number in their Info.plist. In LiveContainer, SideStore is the framework inside.
     async fn give_certificate(&self, bundle: &Bundle) -> Result<(), Error> {
-        let Some(cert) = &self.certificate else { return Ok(()) };
-        let (Some(p12), Some(serial)) = (&cert.p12_data, &cert.serial_number) else { return Ok(()) };
+        let Some(cert) = &self.certificate else {
+            return Ok(());
+        };
+        let (Some(p12), Some(serial)) = (&cert.p12_data, &cert.serial_number) else {
+            return Ok(());
+        };
         let holder = match self.options.app {
             SignerApp::SideStore | SignerApp::AltStore => Some(bundle.clone()),
             SignerApp::LiveContainerAndSideStore => bundle
@@ -145,7 +193,8 @@ impl Signer {
         team_id: &String,
         is_refresh: bool,
     ) -> Result<(), Error> {
-        self.register_with(bundle, session, team_id, is_refresh).await
+        self.register_with(bundle, session, team_id, is_refresh)
+            .await
     }
 
     async fn register_with<S: DeveloperServices>(
@@ -159,10 +208,12 @@ impl Signer {
             return Ok(());
         }
         let options = &self.options;
-        let parts = entitled_parts(bundle)?
-            .into_iter()
-            .filter(|part| !options.embedding.single_profile || part.bundle_dir() == bundle.bundle_dir());
-        let registered = try_join_all(parts.map(|part| register_part(part, bundle, apple, team, options, is_refresh)));
+        let parts = entitled_parts(bundle)?.into_iter().filter(|part| {
+            !options.embedding.single_profile || part.bundle_dir() == bundle.bundle_dir()
+        });
+        let registered = try_join_all(
+            parts.map(|part| register_part(part, bundle, apple, team, options, is_refresh)),
+        );
         self.provisioning_files = registered.await?;
         Ok(())
     }
@@ -203,22 +254,38 @@ impl Signer {
 
         let mut entitlements = NO_ENTITLEMENTS.to_owned();
         let id = part.get_bundle_identifier();
-        let own = self.provisioning_files.iter().find(|p| id.is_some() && p.bundle_id() == id);
-        let profile = own.or(self.provisioning_files.first()).filter(|_| part.bundle_type().should_have_entitlements());
+        let own = self
+            .provisioning_files
+            .iter()
+            .find(|p| id.is_some() && p.bundle_id() == id);
+        let profile = own
+            .or(self.provisioning_files.first())
+            .filter(|_| part.bundle_type().should_have_entitlements());
         if let Some(profile) = profile {
             let mut profile = profile.clone();
             if let (Some(program), Some(id)) = (part.get_executable(), &id) {
-                profile.merge_entitlements(part.bundle_dir().join(program), id).ok();
-                if let Some((_, groups)) = self.keep_keychain.as_ref().filter(|(kept, _)| kept == id) {
+                profile
+                    .merge_entitlements(part.bundle_dir().join(program), id)
+                    .ok();
+                if let Some((_, groups)) =
+                    self.keep_keychain.as_ref().filter(|(kept, _)| kept == id)
+                {
                     profile.keep_keychain_groups(groups);
                 }
             }
-            std::fs::write(part.bundle_dir().join("embedded.mobileprovision"), &profile.data)?;
+            std::fs::write(
+                part.bundle_dir().join("embedded.mobileprovision"),
+                &profile.data,
+            )?;
             if let Ok(xml) = profile.entitlements_as_bytes() {
                 entitlements = String::from_utf8_lossy(&xml).into_owned();
             }
         }
-        let custom = self.options.custom_entitlements.as_ref().filter(|_| self.options.embedding.single_profile);
+        let custom = self
+            .options
+            .custom_entitlements
+            .as_ref()
+            .filter(|_| self.options.embedding.single_profile);
         if let Some(custom) = custom {
             entitlements = String::from_utf8_lossy(&std::fs::read(custom)?).into_owned();
         }
@@ -247,13 +314,20 @@ async fn register_part<S: DeveloperServices>(
     is_refresh: bool,
 ) -> Result<MobileProvision, Error> {
     let missing = |what: &str| Error::Other(format!("Failed to get {what}."));
-    let program = part.get_executable().ok_or_else(|| missing("bundle executable name"))?;
+    let program = part
+        .get_executable()
+        .ok_or_else(|| missing("bundle executable name"))?;
     let program = MachO::new(&part.bundle_dir().join(program))?;
-    let id = part.get_bundle_identifier().ok_or_else(|| missing("bundle identifier"))?;
+    let id = part
+        .get_bundle_identifier()
+        .ok_or_else(|| missing("bundle identifier"))?;
     let name = part.get_bundle_name().unwrap_or_else(|| id.clone());
 
     apple.ensure_app_id(team, &name, &id).await?;
-    let app_id_id = apple.app_id_id(team, &id).await?.ok_or_else(|| missing("ensured app ID"))?;
+    let app_id_id = apple
+        .app_id_id(team, &id)
+        .await?
+        .ok_or_else(|| missing("ensured app ID"))?;
     if let Some(entitlements) = program.entitlements() {
         apple.request_capabilities(team, &id, entitlements).await?;
     }
@@ -261,7 +335,11 @@ async fn register_part<S: DeveloperServices>(
     if let Some(groups) = program.app_groups_for_entitlements() {
         let mut group_ids = Vec::new();
         for group in groups.iter().filter(|g| g.starts_with("group.")) {
-            let group = if is_refresh { group.clone() } else { format!("{group}.{team}") };
+            let group = if is_refresh {
+                group.clone()
+            } else {
+                format!("{group}.{team}")
+            };
             group_ids.push(apple.ensure_app_group(team, &group, &group).await?);
         }
         let own_group = format!("group.{id}.{team}");
@@ -270,10 +348,15 @@ async fn register_part<S: DeveloperServices>(
         }
         // SideStore and AltStore read their groups' new names from here.
         if !is_refresh && matches!(options.app, SignerApp::SideStore | SignerApp::AltStore) {
-            let renamed = groups.iter().map(|g| Value::String(format!("{g}.{team}"))).collect();
+            let renamed = groups
+                .iter()
+                .map(|g| Value::String(format!("{g}.{team}")))
+                .collect();
             app.set_info_plist_key("ALTAppGroups", Value::Array(renamed))?;
         }
-        apple.assign_app_groups(team, &app_id_id, &group_ids).await?;
+        apple
+            .assign_app_groups(team, &app_id_id, &group_ids)
+            .await?;
     }
 
     let profile = apple.profile(team, &app_id_id).await?;
@@ -286,9 +369,15 @@ async fn register_part<S: DeveloperServices>(
 fn replace_icon(bundle: &Bundle, icon: &std::path::Path) -> Result<(), Error> {
     let picture = image::open(icon)?;
     // Named as the Info.plist lists them, with the scale (and device) after.
-    for (name, scale, side) in [("FRIcon60x60", "@2x.png", 120), ("FRIcon76x76", "@2x~ipad.png", 152)] {
+    for (name, scale, side) in [
+        ("FRIcon60x60", "@2x.png", 120),
+        ("FRIcon76x76", "@2x~ipad.png", 152),
+    ] {
         let square = picture.resize_to_fill(side, side, image::imageops::FilterType::Lanczos3);
-        square.save_with_format(bundle.bundle_dir().join(format!("{name}{scale}")), image::ImageFormat::Png)?;
+        square.save_with_format(
+            bundle.bundle_dir().join(format!("{name}{scale}")),
+            image::ImageFormat::Png,
+        )?;
     }
     let icons = |files: &[&str]| {
         let files = Value::Array(files.iter().map(|&f| Value::from(f)).collect());
@@ -296,7 +385,10 @@ fn replace_icon(bundle: &Bundle, icon: &std::path::Path) -> Result<(), Error> {
             ("CFBundleIconFiles".to_owned(), files),
             ("CFBundleIconName".to_owned(), Value::from("FRIcon")),
         ]);
-        Value::Dictionary(Dictionary::from_iter([("CFBundlePrimaryIcon".to_owned(), Value::Dictionary(primary))]))
+        Value::Dictionary(Dictionary::from_iter([(
+            "CFBundlePrimaryIcon".to_owned(),
+            Value::Dictionary(primary),
+        )]))
     };
     bundle.set_info_plist_key("CFBundleIcons", icons(&["FRIcon60x60"]))?;
     bundle.set_info_plist_key("CFBundleIcons~ipad", icons(&["FRIcon60x60", "FRIcon76x76"]))
@@ -306,10 +398,25 @@ fn replace_icon(bundle: &Bundle, icon: &std::path::Path) -> Result<(), Error> {
 trait DeveloperServices {
     async fn ensure_app_id(&self, team: &String, name: &String, id: &String) -> Result<(), Error>;
     async fn app_id_id(&self, team: &String, id: &String) -> Result<Option<String>, Error>;
-    async fn request_capabilities(&self, team: &String, id: &String, entitlements: &Dictionary) -> Result<(), Error>;
+    async fn request_capabilities(
+        &self,
+        team: &String,
+        id: &String,
+        entitlements: &Dictionary,
+    ) -> Result<(), Error>;
     /// The group's ID with Apple.
-    async fn ensure_app_group(&self, team: &String, name: &String, id: &String) -> Result<String, Error>;
-    async fn assign_app_groups(&self, team: &String, app_id_id: &String, groups: &Vec<String>) -> Result<(), Error>;
+    async fn ensure_app_group(
+        &self,
+        team: &String,
+        name: &String,
+        id: &String,
+    ) -> Result<String, Error>;
+    async fn assign_app_groups(
+        &self,
+        team: &String,
+        app_id_id: &String,
+        groups: &Vec<String>,
+    ) -> Result<(), Error>;
     /// The profile file as Apple sends it.
     async fn profile(&self, team: &String, app_id_id: &String) -> Result<Vec<u8>, Error>;
 }
@@ -321,24 +428,52 @@ impl DeveloperServices for DeveloperSession {
     }
 
     async fn app_id_id(&self, team: &String, id: &String) -> Result<Option<String>, Error> {
-        Ok(self.qh_get_app_id(team, id).await?.map(|found| found.app_id_id))
+        Ok(self
+            .qh_get_app_id(team, id)
+            .await?
+            .map(|found| found.app_id_id))
     }
 
-    async fn request_capabilities(&self, team: &String, id: &String, entitlements: &Dictionary) -> Result<(), Error> {
-        Ok(self.v1_request_capabilities_for_entitlements(team, id, entitlements).await?)
+    async fn request_capabilities(
+        &self,
+        team: &String,
+        id: &String,
+        entitlements: &Dictionary,
+    ) -> Result<(), Error> {
+        Ok(self
+            .v1_request_capabilities_for_entitlements(team, id, entitlements)
+            .await?)
     }
 
-    async fn ensure_app_group(&self, team: &String, name: &String, id: &String) -> Result<String, Error> {
-        Ok(self.qh_ensure_app_group(team, name, id).await?.application_group)
+    async fn ensure_app_group(
+        &self,
+        team: &String,
+        name: &String,
+        id: &String,
+    ) -> Result<String, Error> {
+        Ok(self
+            .qh_ensure_app_group(team, name, id)
+            .await?
+            .application_group)
     }
 
-    async fn assign_app_groups(&self, team: &String, app_id_id: &String, groups: &Vec<String>) -> Result<(), Error> {
+    async fn assign_app_groups(
+        &self,
+        team: &String,
+        app_id_id: &String,
+        groups: &Vec<String>,
+    ) -> Result<(), Error> {
         self.qh_assign_app_group(team, app_id_id, groups).await?;
         Ok(())
     }
 
     async fn profile(&self, team: &String, app_id_id: &String) -> Result<Vec<u8>, Error> {
-        Ok(self.qh_get_profile(team, app_id_id).await?.provisioning_profile.encoded_profile.into())
+        Ok(self
+            .qh_get_profile(team, app_id_id)
+            .await?
+            .provisioning_profile
+            .encoded_profile
+            .into())
     }
 }
 
@@ -387,7 +522,12 @@ mod tests {
     }
 
     impl DeveloperServices for Apple {
-        async fn ensure_app_id(&self, team: &String, name: &String, id: &String) -> Result<(), Error> {
+        async fn ensure_app_id(
+            &self,
+            team: &String,
+            name: &String,
+            id: &String,
+        ) -> Result<(), Error> {
             self.call(format!("ensure app ID {team} {name:?} {id}"))
         }
 
@@ -413,7 +553,11 @@ mod tests {
             id: &String,
         ) -> Result<String, Error> {
             self.call(format!("ensure group {team} {name:?} {id}"))?;
-            Ok(if self.group_ids_are_names { id.clone() } else { format!("GID-{id}") })
+            Ok(if self.group_ids_are_names {
+                id.clone()
+            } else {
+                format!("GID-{id}")
+            })
         }
 
         async fn assign_app_groups(
@@ -438,15 +582,22 @@ mod tests {
     }
 
     fn ad_hoc(path: &Path, groups: &[&str]) {
-        let groups: String = groups.iter().map(|g| format!("<string>{g}</string>")).collect();
+        let groups: String = groups
+            .iter()
+            .map(|g| format!("<string>{g}</string>"))
+            .collect();
         let xml = format!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict>\
              <key>com.apple.security.application-groups</key><array>{groups}</array>\
              <key>get-task-allow</key><true/></dict></plist>"
         );
         let mut settings = SigningSettings::default();
-        settings.set_entitlements_xml(SettingsScope::Main, xml).unwrap();
-        UnifiedSigner::new(settings).sign_path_in_place(path).unwrap();
+        settings
+            .set_entitlements_xml(SettingsScope::Main, xml)
+            .unwrap();
+        UnifiedSigner::new(settings)
+            .sign_path_in_place(path)
+            .unwrap();
     }
 
     /// The test app with an extension and a framework, each program given app groups.
@@ -457,19 +608,26 @@ mod tests {
         let ext = app.join("PlugIns/Ext.appex");
         std::fs::create_dir_all(&ext).unwrap();
         let mut info = plist::Dictionary::new();
-        info.insert("CFBundleIdentifier".into(), "io.github.second-light.UpdateTest.ext".into());
+        info.insert(
+            "CFBundleIdentifier".into(),
+            "io.github.second-light.UpdateTest.ext".into(),
+        );
         info.insert("CFBundleName".into(), "Ext".into());
         if extension_executable {
             info.insert("CFBundleExecutable".into(), "Ext".into());
         }
-        plist::Value::Dictionary(info).to_file_xml(ext.join("Info.plist")).unwrap();
+        plist::Value::Dictionary(info)
+            .to_file_xml(ext.join("Info.plist"))
+            .unwrap();
         std::fs::copy(fixture("Tweak.dylib"), ext.join("Ext")).unwrap();
         let fw = app.join("Frameworks/F.framework");
         std::fs::create_dir_all(&fw).unwrap();
         let mut info = plist::Dictionary::new();
         info.insert("CFBundleIdentifier".into(), "f.fw".into());
         info.insert("CFBundleExecutable".into(), "F".into());
-        plist::Value::Dictionary(info).to_file_xml(fw.join("Info.plist")).unwrap();
+        plist::Value::Dictionary(info)
+            .to_file_xml(fw.join("Info.plist"))
+            .unwrap();
         std::fs::copy(fixture("Tweak.dylib"), fw.join("F")).unwrap();
         if !groups.is_empty() {
             if extension_executable {
@@ -480,18 +638,32 @@ mod tests {
         Bundle::new(app).unwrap()
     }
 
-    fn run(name: &str, apple: Apple, options: SignerOptions, refresh: bool, groups: &[&str], ext_exec: bool) -> String {
-        let dir = std::env::temp_dir().join(format!("sidelight-register-{}-{name}", std::process::id()));
+    fn run(
+        name: &str,
+        apple: Apple,
+        options: SignerOptions,
+        refresh: bool,
+        groups: &[&str],
+        ext_exec: bool,
+    ) -> String {
+        let dir =
+            std::env::temp_dir().join(format!("sidelight-register-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let bundle = app(&dir, groups, ext_exec);
         let mut signer = Signer::new(None, options);
-        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
         let team = "TEAM123456".to_string();
         let result = rt.block_on(signer.register_with(&bundle, &apple, &team, refresh));
-        let mut out = format!("== {name}: {}\n", match result {
-            Ok(()) => "ok".to_string(),
-            Err(e) => format!("error: {e}"),
-        });
+        let mut out = format!(
+            "== {name}: {}\n",
+            match result {
+                Ok(()) => "ok".to_string(),
+                Err(e) => format!("error: {e}"),
+            }
+        );
         for line in apple.log.borrow().iter() {
             writeln!(out, "{line}").unwrap();
         }
@@ -503,12 +675,22 @@ mod tests {
             let profile = b.bundle_dir().join("embedded.mobileprovision");
             if profile.exists() {
                 let same = std::fs::read(&profile).unwrap() == apple.profile;
-                writeln!(out, "profile in {:?}, as Apple gave it {same}", b.bundle_dir().file_name().unwrap()).unwrap();
+                writeln!(
+                    out,
+                    "profile in {:?}, as Apple gave it {same}",
+                    b.bundle_dir().file_name().unwrap()
+                )
+                .unwrap();
             }
         }
         let info = plist::Value::from_file(bundle.bundle_dir().join("Info.plist")).unwrap();
         let alt = info.as_dictionary().unwrap().get("ALTAppGroups");
-        writeln!(out, "ALTAppGroups {alt:?}, id {:?}", bundle.get_bundle_identifier()).unwrap();
+        writeln!(
+            out,
+            "ALTAppGroups {alt:?}, id {:?}",
+            bundle.get_bundle_identifier()
+        )
+        .unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         out
     }
@@ -516,40 +698,130 @@ mod tests {
     #[test]
     fn registers_each_app_and_extension() {
         use crate::{SignerApp as App, SignerMode as Mode};
-        let app = |app: App| SignerOptions { app, ..Default::default() };
-        let mode = |mode: Mode| SignerOptions { mode, ..Default::default() };
+        let app = |app: App| SignerOptions {
+            app,
+            ..Default::default()
+        };
+        let mode = |mode: Mode| SignerOptions {
+            mode,
+            ..Default::default()
+        };
         let plain = SignerOptions::default;
-        let named = || Apple { group_ids_are_names: true, ..Apple::new() };
+        let named = || Apple {
+            group_ids_are_names: true,
+            ..Apple::new()
+        };
         const GROUPS: &[&str] = &["group.a", "other.b", "group.c"];
         const OWN: &[&str] = &["group.io.github.second-light.UpdateTest"];
         let mut out = String::new();
         out += &run("no groups", Apple::new(), plain(), false, &[], true);
         out += &run("groups", Apple::new(), plain(), false, GROUPS, true);
-        out += &run("groups, SideStore", Apple::new(), app(App::SideStore), false, GROUPS, true);
-        out += &run("groups, AltStore", Apple::new(), app(App::AltStore), false, GROUPS, true);
-        out += &run("groups, SideStore, refresh", Apple::new(), app(App::SideStore), true, GROUPS, true);
-        out += &run("groups named by Apple as asked", named(), plain(), false, GROUPS, true);
-        out += &run("own default group listed", named(), plain(), false, OWN, true);
+        out += &run(
+            "groups, SideStore",
+            Apple::new(),
+            app(App::SideStore),
+            false,
+            GROUPS,
+            true,
+        );
+        out += &run(
+            "groups, AltStore",
+            Apple::new(),
+            app(App::AltStore),
+            false,
+            GROUPS,
+            true,
+        );
+        out += &run(
+            "groups, SideStore, refresh",
+            Apple::new(),
+            app(App::SideStore),
+            true,
+            GROUPS,
+            true,
+        );
+        out += &run(
+            "groups named by Apple as asked",
+            named(),
+            plain(),
+            false,
+            GROUPS,
+            true,
+        );
+        out += &run(
+            "own default group listed",
+            named(),
+            plain(),
+            false,
+            OWN,
+            true,
+        );
         let mut single = app(App::SideStore);
         single.embedding.single_profile = true;
         out += &run("one profile", Apple::new(), single, false, GROUPS, true);
-        out += &run("no app ID", Apple { no_app_id: true, ..Apple::new() }, plain(), false, GROUPS, true);
-        out += &run("extension without a program", Apple::new(), plain(), false, &[], false);
+        out += &run(
+            "no app ID",
+            Apple {
+                no_app_id: true,
+                ..Apple::new()
+            },
+            plain(),
+            false,
+            GROUPS,
+            true,
+        );
+        out += &run(
+            "extension without a program",
+            Apple::new(),
+            plain(),
+            false,
+            &[],
+            false,
+        );
         for at in [1, 4, 6] {
-            let failing = Apple { fail_at: Some(at), ..Apple::new() };
-            out += &run(&format!("call {at} fails"), failing, app(App::SideStore), false, GROUPS, true);
+            let failing = Apple {
+                fail_at: Some(at),
+                ..Apple::new()
+            };
+            out += &run(
+                &format!("call {at} fails"),
+                failing,
+                app(App::SideStore),
+                false,
+                GROUPS,
+                true,
+            );
         }
-        out += &run("ad hoc", Apple::new(), mode(Mode::Adhoc), false, GROUPS, true);
-        out += &run("no change", Apple::new(), mode(Mode::None), false, GROUPS, true);
+        out += &run(
+            "ad hoc",
+            Apple::new(),
+            mode(Mode::Adhoc),
+            false,
+            GROUPS,
+            true,
+        );
+        out += &run(
+            "no change",
+            Apple::new(),
+            mode(Mode::None),
+            false,
+            GROUPS,
+            true,
+        );
 
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/signing-tools/register.txt");
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/signing-tools/register.txt");
         if std::env::var("SIDELIGHT_RECORD_TOOLS").as_deref() == Ok("1")
             && std::fs::read_to_string(&path).ok().as_deref() != Some(out.as_str())
         {
             std::fs::write(&path, &out).unwrap();
-            panic!("recorded register.txt: read its difference, then run again without SIDELIGHT_RECORD_TOOLS");
+            panic!(
+                "recorded register.txt: read its difference, then run again without SIDELIGHT_RECORD_TOOLS"
+            );
         }
-        let want = std::fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
+        let want = std::fs::read_to_string(&path)
+            .unwrap()
+            .replace("\r\n", "\n");
         for (i, (w, g)) in want.lines().zip(out.lines()).enumerate() {
             assert_eq!(w, g, "register.txt differs, line {}", i + 1);
         }

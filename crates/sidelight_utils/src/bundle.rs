@@ -54,9 +54,16 @@ impl Bundle {
         if !info_plist_path.exists() {
             return Err(Error::BundleInfoPlistMissing);
         }
-        let extension = bundle_dir.extension().and_then(|e| e.to_str()).unwrap_or_default();
+        let extension = bundle_dir
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or_default();
         let bundle_type = BundleType::from_extension(extension).unwrap_or(BundleType::Unknown);
-        Ok(Self { bundle_dir, bundle_type, info_plist_path })
+        Ok(Self {
+            bundle_dir,
+            bundle_type,
+            info_plist_path,
+        })
     }
 
     pub fn bundle_dir(&self) -> &PathBuf {
@@ -99,9 +106,15 @@ impl Bundle {
 
     /// Swaps the old ID for the new wherever it appears in the bundle's own ID and the IDs that tie a watch app
     /// or extension to its phone app. The file is written only when something changed.
-    pub fn set_matching_identifier(&self, old_identifier: &str, new_identifier: &str) -> Result<(), Error> {
+    pub fn set_matching_identifier(
+        &self,
+        old_identifier: &str,
+        new_identifier: &str,
+    ) -> Result<(), Error> {
         let mut info = Value::from_file(&self.info_plist_path)?;
-        let Some(keys) = info.as_dictionary_mut() else { return Ok(()) };
+        let Some(keys) = info.as_dictionary_mut() else {
+            return Ok(());
+        };
         let swap = |value: Option<&mut Value>| match value {
             Some(Value::String(id)) => {
                 let swapped = id.replace(old_identifier, new_identifier);
@@ -169,7 +182,8 @@ fn parts_inside(folder: &Path) -> Result<Vec<Bundle>, Error> {
 /// A real file (not a link) named as a library, starting with a Mach-O or universal program's magic number in
 /// either byte order.
 fn is_library(path: &Path, name: &str) -> bool {
-    if !(name.ends_with(".dylib") || name.ends_with(".so")) || path.is_symlink() || !path.is_file() {
+    if !(name.ends_with(".dylib") || name.ends_with(".so")) || path.is_symlink() || !path.is_file()
+    {
         return false;
     }
     let mut magic = [0; 4];

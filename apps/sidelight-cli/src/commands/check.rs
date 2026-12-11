@@ -85,7 +85,10 @@ pub async fn execute(args: CheckArgs) -> Result<()> {
             let active = routes.active();
             println!("active\t{}\t{}", active.server, mac(&active.identity));
             routes.servers.iter().for_each(|s| println!("server\t{s}"));
-            routes.identities.iter().for_each(|i| println!("mac\t{}", mac(i)));
+            routes
+                .identities
+                .iter()
+                .for_each(|i| println!("mac\t{}", mac(i)));
             Ok(())
         }
     }
@@ -97,17 +100,31 @@ async fn sign_in(args: SignInArgs) -> Result<()> {
     let routes = match (args.server, args.mac) {
         (Some(server), Some(mac)) => {
             let (client_info, user_agent) = mac.split_once("||").unwrap_or((&mac, ""));
-            let identity = Identity { client_info: client_info.into(), user_agent: user_agent.into() };
+            let identity = Identity {
+                client_info: client_info.into(),
+                user_agent: user_agent.into(),
+            };
             vec![Route { server, identity }]
         }
         _ => {
             let list = Routes::load(&args.data);
-            let pairs = list.servers.iter().flat_map(|s| list.identities.iter().map(move |i| (s, i)));
-            pairs.map(|(server, identity)| Route { server: server.clone(), identity: identity.clone() }).collect()
+            let pairs = list
+                .servers
+                .iter()
+                .flat_map(|s| list.identities.iter().map(move |i| (s, i)));
+            pairs
+                .map(|(server, identity)| Route {
+                    server: server.clone(),
+                    identity: identity.clone(),
+                })
+                .collect()
         }
     };
     for route in routes {
-        let email = args.email.clone().unwrap_or_else(|| format!("impactor-watch-{}@gmail.com", random()));
+        let email = args
+            .email
+            .clone()
+            .unwrap_or_else(|| format!("impactor-watch-{}@gmail.com", random()));
         let (verdict, detail) = first_step(&config, &route, &email).await;
         let detail = detail.replace(['\t', '\n'], " ");
         println!("{}\t{}\t{verdict}\t{detail}", route.server, route.mac());
@@ -115,7 +132,11 @@ async fn sign_in(args: SignInArgs) -> Result<()> {
     Ok(())
 }
 
-async fn first_step(config: &AnisetteConfiguration, route: &Route, email: &str) -> (String, String) {
+async fn first_step(
+    config: &AnisetteConfiguration,
+    route: &Route,
+    email: &str,
+) -> (String, String) {
     let anisette = match AnisetteData::with_route(config.clone(), route.clone()).await {
         Ok(anisette) => anisette,
         Err(e) => return ("server failed".into(), e.to_string()),
@@ -137,7 +158,13 @@ async fn first_step(config: &AnisetteConfiguration, route: &Route, email: &str) 
 
 /// Hex from the clock, different on every call.
 fn random() -> String {
-    format!("{:x}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos())
+    format!(
+        "{:x}",
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+    )
 }
 
 /// The test profile's App ID, made once per team and kept.
@@ -152,27 +179,48 @@ async fn profile(args: &ProfileArgs) -> Result<(String, usize), (&'static str, S
         Err(_) => ("account", "no saved sign-in".into()),
     })?;
     let identifier = format!("watch.impactor.{}", args.team.to_lowercase());
-    let app_id = session.qh_ensure_app_id(&args.team, WATCH_APP, &identifier).await;
+    let app_id = session
+        .qh_ensure_app_id(&args.team, WATCH_APP, &identifier)
+        .await;
     let app_id = app_id.map_err(|e| ("app id", apple(e)))?;
     let profile = session.qh_get_profile(&args.team, &app_id.app_id_id).await;
-    let profile = profile.map_err(|e| ("profile", apple(e)))?.provisioning_profile;
+    let profile = profile
+        .map_err(|e| ("profile", apple(e)))?
+        .provisioning_profile;
     let profile = MobileProvision::load_with_bytes(profile.encoded_profile.into());
     let profile = profile.map_err(|e| ("profile", apple(e)))?;
     let (uuid, expires) = facts(&profile.data).ok_or(("profile", "unreadable".to_string()))?;
 
-    let found = async { UsbmuxdAddr::from_env_var().unwrap_or_default().connect(0).await?.get_devices().await };
+    let found = async {
+        UsbmuxdAddr::from_env_var()
+            .unwrap_or_default()
+            .connect(0)
+            .await?
+            .get_devices()
+            .await
+    };
     let found = found.await.map_err(|e| ("device", e.to_string()))?;
-    let found = found.into_iter().find(|d| d.udid == args.udid).ok_or(("device", "not found".to_string()))?;
+    let found = found
+        .into_iter()
+        .find(|d| d.udid == args.udid)
+        .ok_or(("device", "not found".to_string()))?;
     let device = Device::new(found.clone()).await;
-    device.install_profile(&profile).await.map_err(|e| ("install", e.to_string()))?;
+    device
+        .install_profile(&profile)
+        .await
+        .map_err(|e| ("install", e.to_string()))?;
 
     // Last week's test profiles come off; anything else on the device is left alone
-    let provider = found.to_provider(UsbmuxdAddr::from_env_var().unwrap_or_default(), "impactor_watch");
+    let provider = found.to_provider(
+        UsbmuxdAddr::from_env_var().unwrap_or_default(),
+        "impactor_watch",
+    );
     let tidy = async {
         let mut misagent = MisagentClient::connect(&provider).await?;
         let mut removed = 0;
         for other in misagent.copy_all().await? {
-            let ours = app_identifier(&other).is_some_and(|a| a.ends_with(&format!(".{identifier}")));
+            let ours =
+                app_identifier(&other).is_some_and(|a| a.ends_with(&format!(".{identifier}")));
             if let (true, Some((id, _))) = (ours, facts(&other)) {
                 if id != uuid {
                     misagent.remove(&id).await?;
@@ -190,7 +238,9 @@ async fn profile(args: &ProfileArgs) -> Result<(String, usize), (&'static str, S
 fn plist_of(data: &[u8]) -> Option<plist::Dictionary> {
     let start = data.windows(6).position(|w| w == b"<plist")?;
     let end = data.windows(8).rposition(|w| w == b"</plist>")? + 8;
-    plist::Value::from_reader_xml(&data[start..end]).ok()?.into_dictionary()
+    plist::Value::from_reader_xml(&data[start..end])
+        .ok()?
+        .into_dictionary()
 }
 
 /// A profile's UUID and expiry date (`2026-12-12`).
@@ -204,5 +254,10 @@ fn facts(data: &[u8]) -> Option<(String, String)> {
 fn app_identifier(data: &[u8]) -> Option<String> {
     let plist = plist_of(data)?;
     let entitlements = plist.get("Entitlements")?.as_dictionary()?;
-    Some(entitlements.get("application-identifier")?.as_string()?.to_string())
+    Some(
+        entitlements
+            .get("application-identifier")?
+            .as_string()?
+            .to_string(),
+    )
 }

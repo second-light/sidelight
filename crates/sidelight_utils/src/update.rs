@@ -6,9 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
+use crate::link::DeviceLink;
 use idevice::afc::AfcClient;
 use idevice::afc::opcode::AfcFopenMode;
-use crate::link::DeviceLink;
 use plist::Value;
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncReadExt;
@@ -61,7 +61,12 @@ fn scan(app: &Path) -> Result<(Files, Vec<String>), Error> {
     let mut dirs = vec![app.to_path_buf()];
     let mut buf = vec![0u8; 1 << 20];
     let name_of = |path: &Path| {
-        let parts: Vec<_> = path.strip_prefix(app).unwrap().iter().map(|p| p.to_string_lossy()).collect();
+        let parts: Vec<_> = path
+            .strip_prefix(app)
+            .unwrap()
+            .iter()
+            .map(|p| p.to_string_lossy())
+            .collect();
         parts.join("/")
     };
     while let Some(dir) = dirs.pop() {
@@ -87,7 +92,10 @@ fn scan(app: &Path) -> Result<(Files, Vec<String>), Error> {
                 hasher.update(&buf[..n]);
                 size += n as u64;
             }
-            files.insert(name_of(&entry.path()), (size, hex::encode(hasher.finalize())));
+            files.insert(
+                name_of(&entry.path()),
+                (size, hex::encode(hasher.finalize())),
+            );
         }
     }
     folders.sort_by(|a, b| sort_key(a).cmp(&sort_key(b)));
@@ -108,9 +116,13 @@ fn sort_key(name: &str) -> Vec<&str> {
 /// its `version`.
 async fn installed(link: &DeviceLink, bundle_id: &str) -> Result<(String, String), Error> {
     let mut ic = link.installation_proxy().await?;
-    let apps = ic.get_apps(Some("User"), Some(vec![bundle_id.to_string()])).await?;
+    let apps = ic
+        .get_apps(Some("User"), Some(vec![bundle_id.to_string()]))
+        .await?;
     let info = apps.get(bundle_id).and_then(Value::as_dictionary);
-    let seq = info.and_then(|d| d.get("SequenceNumber")).and_then(Value::as_unsigned_integer);
+    let seq = info
+        .and_then(|d| d.get("SequenceNumber"))
+        .and_then(Value::as_unsigned_integer);
     let path = info.and_then(|d| d.get("Path")).and_then(Value::as_string);
     match (seq, path, info) {
         (Some(seq), Some(path), Some(info)) => Ok((format!("{seq} {path}"), version(info))),
@@ -132,7 +144,11 @@ pub(crate) fn version(info: &plist::Dictionary) -> String {
         .into_iter()
         .filter_map(|key| info.get(key).and_then(Value::as_string))
         .collect();
-    if version.is_empty() { "0".to_string() } else { version.join(" ") }
+    if version.is_empty() {
+        "0".to_string()
+    } else {
+        version.join(" ")
+    }
 }
 
 async fn upload(afc: &mut AfcClient, local: &Path, remote: &str) -> Result<(), Error> {
@@ -173,7 +189,17 @@ pub(crate) async fn install<F: Progress<S>, S: Future<Output = ()> + Send>(
 
     let mut sent = false;
     if let Some(old) = Record::load(&record).filter(|_| try_changes) {
-        match send_changes(link, app, &bundle_id, &files, &old, max_send, progress.clone()).await {
+        match send_changes(
+            link,
+            app,
+            &bundle_id,
+            &files,
+            &old,
+            max_send,
+            progress.clone(),
+        )
+        .await
+        {
             Ok(()) => sent = true,
             Err(e @ Error::NeedsFullInstall(_)) => return Err(e), // the whole app is bigger still
             // Apple's block refuses the whole app too: one refusal is enough
@@ -248,7 +274,9 @@ async fn send_changes<F: Progress<S>, S: Future<Output = ()> + Send>(
         }
     }
     for name in old.files.keys().filter(|name| !files.contains_key(*name)) {
-        let gone = parents(name).find(|dir| !kept_dirs.contains(dir)).unwrap_or(name);
+        let gone = parents(name)
+            .find(|dir| !kept_dirs.contains(dir))
+            .unwrap_or(name);
         lines.insert(sort_key(gone), format!("-{gone}"));
     }
     let mut commands = format!("ipaD\n1\n{version}\n");
@@ -272,7 +300,10 @@ async fn send_changes<F: Progress<S>, S: Future<Output = ()> + Send>(
 
     let options = [
         ("CFBundleIdentifier", Value::from(bundle_id)),
-        ("InstallDeltaTypeKey", Value::from("InstallDeltaTypeSparseIPAFiles")),
+        (
+            "InstallDeltaTypeKey",
+            Value::from("InstallDeltaTypeSparseIPAFiles"),
+        ),
     ];
     let result = run_install(link, &package, &options, progress).await;
     if result.is_err() {
@@ -298,7 +329,10 @@ async fn send_all<F: Progress<S>, S: Future<Output = ()> + Send>(
     folders: &[String],
     mut progress: F,
 ) -> Result<(), Error> {
-    let remote = format!("PublicStaging/{}", app.file_name().unwrap().to_string_lossy());
+    let remote = format!(
+        "PublicStaging/{}",
+        app.file_name().unwrap().to_string_lossy()
+    );
     let mut afc = link.afc().await?;
     afc.mk_dir("PublicStaging").await.ok();
     afc.remove_all(&remote).await.ok();
@@ -375,13 +409,25 @@ mod tests {
     use super::*;
 
     fn files(list: &[(&str, u64, &str)]) -> Files {
-        list.iter().map(|(name, size, hash)| (name.to_string(), (*size, hash.to_string()))).collect()
+        list.iter()
+            .map(|(name, size, hash)| (name.to_string(), (*size, hash.to_string())))
+            .collect()
     }
 
     #[test]
     fn only_what_changed_counts_towards_the_limit() {
-        let old = files(&[("Info.plist", 1_000, "a"), ("App", 50_000_000, "b"), ("big.pak", 900_000_000, "c"), ("gone", 5, "d")]);
-        let new = files(&[("Info.plist", 1_000, "a"), ("App", 52_000_000, "B"), ("big.pak", 900_000_000, "c"), ("new.png", 10, "e")]);
+        let old = files(&[
+            ("Info.plist", 1_000, "a"),
+            ("App", 50_000_000, "b"),
+            ("big.pak", 900_000_000, "c"),
+            ("gone", 5, "d"),
+        ]);
+        let new = files(&[
+            ("Info.plist", 1_000, "a"),
+            ("App", 52_000_000, "B"),
+            ("big.pak", 900_000_000, "c"),
+            ("new.png", 10, "e"),
+        ]);
         // Info.plist always goes; the unchanged 900 MB doesn't.
         assert_eq!(changes_size(&new, &old), 1_000 + 52_000_000 + 10);
     }

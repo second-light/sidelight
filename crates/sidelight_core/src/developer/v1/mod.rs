@@ -12,8 +12,15 @@ use crate::Error;
 
 impl DeveloperSession {
     /// `path` (such as "bundleIds") with `body`; the reply read as `T`.
-    async fn v1<T: DeserializeOwned>(&self, path: &str, body: serde_json::Value, method: Method) -> Result<T, Error> {
-        let reply = self.v1_send_request(&format!("{SERVICES}/v1/{path}"), body, method).await?;
+    async fn v1<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        body: serde_json::Value,
+        method: Method,
+    ) -> Result<T, Error> {
+        let reply = self
+            .v1_send_request(&format!("{SERVICES}/v1/{path}"), body, method)
+            .await?;
         Ok(serde_json::from_value(reply)?)
     }
 }
@@ -43,7 +50,11 @@ impl V1ErrorDetail {
             url,
             result_code: self.result_code,
             http_code: self.status.parse().ok(),
-            message: self.detail.clone().or_else(|| self.title.clone()).unwrap_or_else(|| "Unknown API error".into()),
+            message: self
+                .detail
+                .clone()
+                .or_else(|| self.title.clone())
+                .unwrap_or_else(|| "Unknown API error".into()),
         }
     }
 }

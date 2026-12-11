@@ -9,7 +9,8 @@ use crate::developer::{DeveloperSession, letters_only};
 
 impl DeveloperSession {
     pub async fn qh_list_app_groups(&self, team_id: &str) -> Result<AppGroupsResponse, Error> {
-        self.qh("ios/listApplicationGroups", &[("teamId", team_id.into())]).await
+        self.qh("ios/listApplicationGroups", &[("teamId", team_id.into())])
+            .await
     }
 
     pub async fn qh_add_app_group(
@@ -18,15 +19,27 @@ impl DeveloperSession {
         name: &str,
         identifier: &str,
     ) -> Result<AppGroupResponse, Error> {
-        let fields =
-            [("teamId", team_id.into()), ("name", letters_only(name).into()), ("identifier", identifier.into())];
+        let fields = [
+            ("teamId", team_id.into()),
+            ("name", letters_only(name).into()),
+            ("identifier", identifier.into()),
+        ];
         self.qh("ios/addApplicationGroup", &fields).await
     }
 
     /// The group whose `identifier` (as "group.…") this is.
-    pub async fn qh_get_app_group(&self, team_id: &str, identifier: &str) -> Result<Option<ApplicationGroup>, Error> {
-        let groups = self.qh_list_app_groups(team_id).await?.application_group_list;
-        Ok(groups.into_iter().find(|group| group.identifier == identifier))
+    pub async fn qh_get_app_group(
+        &self,
+        team_id: &str,
+        identifier: &str,
+    ) -> Result<Option<ApplicationGroup>, Error> {
+        let groups = self
+            .qh_list_app_groups(team_id)
+            .await?
+            .application_group_list;
+        Ok(groups
+            .into_iter()
+            .find(|group| group.identifier == identifier))
     }
 
     /// The group, made first if the team hasn't one.
@@ -38,7 +51,10 @@ impl DeveloperSession {
     ) -> Result<ApplicationGroup, Error> {
         match self.qh_get_app_group(team_id, identifier).await? {
             Some(group) => Ok(group),
-            None => Ok(self.qh_add_app_group(team_id, name, identifier).await?.application_group),
+            None => Ok(self
+                .qh_add_app_group(team_id, name, identifier)
+                .await?
+                .application_group),
         }
     }
 
@@ -50,7 +66,11 @@ impl DeveloperSession {
         groups: &[String],
     ) -> Result<QHResponseMeta, Error> {
         let groups = Value::Array(groups.iter().map(|group| group.as_str().into()).collect());
-        let fields = [("teamId", team_id.into()), ("appIdId", app_id_id.into()), ("applicationGroups", groups)];
+        let fields = [
+            ("teamId", team_id.into()),
+            ("appIdId", app_id_id.into()),
+            ("applicationGroups", groups),
+        ];
         self.qh("ios/assignApplicationGroupToAppId", &fields).await
     }
 }

@@ -74,7 +74,8 @@ fn locked_in(status: u16, text: &str) -> Option<Error> {
     }
     let answer: CodeAnswer = serde_json::from_str(text).ok()?;
     let error = answer.service_errors.into_iter().next()?;
-    (error.code == crate::ACCOUNT_LOCKED.to_string()).then(|| Error::AuthSrpWithMessage(crate::ACCOUNT_LOCKED, error.message))
+    (error.code == crate::ACCOUNT_LOCKED.to_string())
+        .then(|| Error::AuthSrpWithMessage(crate::ACCOUNT_LOCKED, error.message))
 }
 
 fn sms_answer(status: u16, text: &str, body: VerifyBody) -> SmsSent {
@@ -91,7 +92,11 @@ fn sms_answer(status: u16, text: &str, body: VerifyBody) -> SmsSent {
     let id = body.phone_number.id;
     match &answer.security_code {
         Some(code) if code.too_many_codes_sent => SmsSent::UseLastCode(body, Said::NoMoreCodes),
-        Some(code) if code.too_many_codes_validated || code.security_code_locked || code.security_code_cooldown => {
+        Some(code)
+            if code.too_many_codes_validated
+                || code.security_code_locked
+                || code.security_code_cooldown =>
+        {
             SmsSent::No(Said::CodesPaused, answer.trusted_phone_numbers)
         }
         Some(_) if status == 412 && answer.mode == "sms" && answer.kind == "verification" => {
@@ -146,7 +151,12 @@ impl Account {
     /// Asks Apple to push a code to the account's devices.
     pub(super) async fn send_2fa_to_devices(&self) -> Result<LoginState, Error> {
         let headers = self.code_headers(false).await?;
-        let res = self.client.get("https://gsa.apple.com/auth/verify/trusteddevice").headers(headers).send().await?;
+        let res = self
+            .client
+            .get("https://gsa.apple.com/auth/verify/trusteddevice")
+            .headers(headers)
+            .send()
+            .await?;
         match res.status() {
             status if status.is_success() => Ok(LoginState::Needs2FAVerification),
             status => Err(Error::TwoFactor(Said::NotSentToDevices(status.as_u16()))),
@@ -157,8 +167,13 @@ impl Account {
     pub(super) async fn send_sms_2fa_to_devices(&self, id: u32) -> Result<SmsSent, Error> {
         let headers = self.code_headers(true).await?;
         let body = VerifyBody::sms(id);
-        let res =
-            self.client.put("https://gsa.apple.com/auth/verify/phone").headers(headers).json(&body).send().await?;
+        let res = self
+            .client
+            .put("https://gsa.apple.com/auth/verify/phone")
+            .headers(headers)
+            .json(&body)
+            .send()
+            .await?;
         let status = res.status().as_u16();
         let text = res.text().await.unwrap_or_default();
         if let Some(lock) = locked_in(status, &text) {
@@ -172,7 +187,12 @@ impl Account {
         let mut headers = self.code_headers(true).await?;
         // Twice, as it has always been sent
         headers.append(ACCEPT, HeaderValue::from_static("application/json"));
-        let res = self.client.get("https://gsa.apple.com/auth").headers(headers).send().await?;
+        let res = self
+            .client
+            .get("https://gsa.apple.com/auth")
+            .headers(headers)
+            .send()
+            .await?;
         Ok(res.json::<Numbers>().await?.trusted_phone_numbers)
     }
 
@@ -181,16 +201,22 @@ impl Account {
         let code = digits(&code)?;
         let headers = self.code_headers(false).await?;
         let typed = HeaderValue::from_str(&code).map_err(|_| Error::Parse)?;
-        let validate = self.client.get("https://gsa.apple.com/grandslam/GsService2/validate").headers(headers);
+        let validate = self
+            .client
+            .get("https://gsa.apple.com/grandslam/GsService2/validate")
+            .headers(headers);
         let res = validate.header("security-code", typed).send().await?;
 
         let status = res.status().as_u16();
         if let Some(e) = expired(status) {
             return Err(e);
         }
-        let reply: Dictionary =
-            plist::from_bytes(res.text().await?.as_bytes()).map_err(|_| Error::TwoFactor(Said::NoAnswer(status)))?;
-        if !(200..300).contains(&status) && !reply.contains_key("Status") && !reply.contains_key("ec") {
+        let reply: Dictionary = plist::from_bytes(res.text().await?.as_bytes())
+            .map_err(|_| Error::TwoFactor(Said::NoAnswer(status)))?;
+        if !(200..300).contains(&status)
+            && !reply.contains_key("Status")
+            && !reply.contains_key("ec")
+        {
             return Err(Error::TwoFactor(Said::NotAccepted(status)));
         }
         check_error(&reply).map_err(code_refused)?;
@@ -198,10 +224,19 @@ impl Account {
     }
 
     /// Checks a texted code.
-    pub(super) async fn verify_sms_2fa(&self, code: String, mut body: VerifyBody) -> Result<LoginState, Error> {
+    pub(super) async fn verify_sms_2fa(
+        &self,
+        code: String,
+        mut body: VerifyBody,
+    ) -> Result<LoginState, Error> {
         let headers = self.code_headers(true).await?;
-        body.security_code = Some(VerifyCode { code: digits(&code)? });
-        let check = self.client.post("https://gsa.apple.com/auth/verify/phone/securitycode").headers(headers);
+        body.security_code = Some(VerifyCode {
+            code: digits(&code)?,
+        });
+        let check = self
+            .client
+            .post("https://gsa.apple.com/auth/verify/phone/securitycode")
+            .headers(headers);
         let res = check.json(&body).send().await?;
 
         let status = res.status().as_u16();
@@ -214,7 +249,10 @@ impl Account {
                 return Err(lock);
             }
             let answer: CodeAnswer = serde_json::from_str(&text).unwrap_or_default();
-            let said = answer.service_errors.first().map_or(Said::NotAccepted(status), ServiceError::said);
+            let said = answer
+                .service_errors
+                .first()
+                .map_or(Said::NotAccepted(status), ServiceError::said);
             return Err(Error::TwoFactor(said));
         }
         Ok(LoginState::NeedsLogin)
@@ -224,12 +262,20 @@ impl Account {
     async fn code_headers(&self, json: bool) -> Result<HeaderMap, Error> {
         let spd = self.spd.as_ref().ok_or(Error::Parse)?;
         let text = |key| spd.get(key).and_then(Value::as_string).ok_or(Error::Parse);
-        let identity = general_purpose::STANDARD.encode(format!("{}:{}", text("adsid")?, text("GsIdmsToken")?));
+        let identity = general_purpose::STANDARD.encode(format!(
+            "{}:{}",
+            text("adsid")?,
+            text("GsIdmsToken")?
+        ));
         let value = |v: &str| HeaderValue::from_str(v).map_err(|_| Error::Parse);
 
         let anisette = self.get_anisette().await?;
         let mut headers = anisette.header_map()?;
-        let kind = HeaderValue::from_static(if json { "application/json" } else { "text/x-xml-plist" });
+        let kind = HeaderValue::from_static(if json {
+            "application/json"
+        } else {
+            "text/x-xml-plist"
+        });
         headers.insert(CONTENT_TYPE, kind.clone());
         headers.insert(ACCEPT, kind);
         headers.insert(USER_AGENT, value(&anisette.user_agent)?);
@@ -245,7 +291,9 @@ impl Account {
 /// A code Apple refused, in its own words, so another can be typed; a locked Apple ID ends the sign-in instead.
 fn code_refused(e: Error) -> Error {
     match e {
-        Error::AuthSrpWithMessage(ec, message) if ec != crate::ACCOUNT_LOCKED => Error::TwoFactor(Said::Apple(message)),
+        Error::AuthSrpWithMessage(ec, message) if ec != crate::ACCOUNT_LOCKED => {
+            Error::TwoFactor(Said::Apple(message))
+        }
         e => e,
     }
 }
@@ -256,9 +304,15 @@ mod tests {
 
     #[test]
     fn a_lock_at_the_code_step_is_not_a_refused_code() {
-        let wrong = code_refused(Error::AuthSrpWithMessage(-21669, "Incorrect verification code.".into()));
+        let wrong = code_refused(Error::AuthSrpWithMessage(
+            -21669,
+            "Incorrect verification code.".into(),
+        ));
         assert!(matches!(wrong, Error::TwoFactor(Said::Apple(_))));
-        let locked = code_refused(Error::AuthSrpWithMessage(-20209, "This Apple Account has been locked.".into()));
+        let locked = code_refused(Error::AuthSrpWithMessage(
+            -20209,
+            "This Apple Account has been locked.".into(),
+        ));
         assert!(locked.account_locked());
         // The same lock answered to a texted-code request ends the sign-in too
         let answer = r#"{"serviceErrors":[{"code":"-20209","title":"","message":"This Apple Account has been locked."}]}"#;
@@ -289,13 +343,22 @@ mod tests {
             SmsSent::Yes(sent) => assert_eq!(sent.phone_number.id, 3),
             _ => panic!("an open challenge counts as sent"),
         }
-        let locked = OPEN.replace("\"securityCodeLocked\":false", "\"securityCodeLocked\":true");
+        let locked = OPEN.replace(
+            "\"securityCodeLocked\":false",
+            "\"securityCodeLocked\":true",
+        );
         assert!(matches!(sms_answer(412, &locked, body(3)), SmsSent::No(..)));
         let too_many = r#"{"serviceErrors":[{"code":"-22979","title":"Too many verification codes have been sent.","message":"Enter the last code you received or try again later."}]}"#;
-        assert!(matches!(sms_answer(423, too_many, body(3)), SmsSent::UseLastCode(..)));
+        assert!(matches!(
+            sms_answer(423, too_many, body(3)),
+            SmsSent::UseLastCode(..)
+        ));
         let cant = r#"{"serviceErrors":[{"code":"-28248","message":"Verification codes can't be sent to this phone number at this time."}]}"#;
         assert!(matches!(sms_answer(400, cant, body(3)), SmsSent::No(..)));
-        assert!(matches!(sms_answer(503, "<html>", body(3)), SmsSent::No(..)));
+        assert!(matches!(
+            sms_answer(503, "<html>", body(3)),
+            SmsSent::No(..)
+        ));
     }
 
     #[test]

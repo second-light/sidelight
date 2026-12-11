@@ -19,7 +19,10 @@ pub struct DeviceArgs {
     install: Option<PathBuf>,
     /// Install pairing record from specified path to device
     #[arg(short = 'p', long = "pairing", requires = "pairing_path")]
-    #[cfg_attr(all(target_os = "macos", target_arch = "aarch64"), arg(conflicts_with = "mac"))]
+    #[cfg_attr(
+        all(target_os = "macos", target_arch = "aarch64"),
+        arg(conflicts_with = "mac")
+    )]
     pairing: bool,
     /// Path to pairing record to install (i.e. /Documents/pairingFile.plist)
     #[arg(long = "pairing-path", value_name = "PATH", requires = "pairing")]
@@ -64,15 +67,22 @@ pub async fn execute(args: DeviceArgs) -> Result<()> {
     if let Some(path) = args.install {
         let (_package, app) = unpacked(path)?;
         log::info!("Installing app at {app:?} to device {}", device.name);
-        device.install_app(&app, |progress| async move { log::info!("{progress}") }).await?;
+        device
+            .install_app(&app, |progress| async move { log::info!("{progress}") })
+            .await?;
     }
     if let (true, Some(record)) = (args.pairing, args.pairing_path) {
-        log::info!("Installing pairing record from {record:?} to device {}", device.name);
+        log::info!(
+            "Installing pairing record from {record:?} to device {}",
+            device.name
+        );
         let app = match args.pairing_app_identifier {
             Some(app) => app,
             None => pick_app(&device).await?,
         };
-        let record = record.to_str().ok_or_else(|| anyhow!("The pairing record's path isn't valid text"))?;
+        let record = record
+            .to_str()
+            .ok_or_else(|| anyhow!("The pairing record's path isn't valid text"))?;
         device.install_pairing_record(&app, record).await?;
     }
     Ok(())
@@ -93,10 +103,15 @@ pub async fn pick_device(number: Option<String>) -> Result<Device> {
     if let Some(number) = number {
         return Ok(get_device_for_id(&number).await?);
     }
-    let mut usbmuxd = UsbmuxdAddr::from_env_var().unwrap_or_default().connect(0).await?;
+    let mut usbmuxd = UsbmuxdAddr::from_env_var()
+        .unwrap_or_default()
+        .connect(0)
+        .await?;
     let connected = usbmuxd.get_devices().await?;
     if connected.is_empty() {
-        return Err(anyhow!("No devices connected. Please connect a device or give its number with --udid"));
+        return Err(anyhow!(
+            "No devices connected. Please connect a device or give its number with --udid"
+        ));
     }
     let devices = futures::future::join_all(connected.into_iter().map(Device::new)).await;
     let names: Vec<_> = devices.iter().map(Device::to_string).collect();
@@ -107,14 +122,27 @@ pub async fn pick_device(number: Option<String>) -> Result<Device> {
 
 /// An app the user installed on `device`, picked by its bundle ID.
 async fn pick_app(device: &Device) -> Result<String> {
-    let usbmuxd = device.usbmuxd_device.as_ref().ok_or_else(|| anyhow!("Device is not connected via USB"))?;
-    let provider = usbmuxd.to_provider(UsbmuxdAddr::from_env_var().unwrap_or_default(), "App Installation");
+    let usbmuxd = device
+        .usbmuxd_device
+        .as_ref()
+        .ok_or_else(|| anyhow!("Device is not connected via USB"))?;
+    let provider = usbmuxd.to_provider(
+        UsbmuxdAddr::from_env_var().unwrap_or_default(),
+        "App Installation",
+    );
     let mut installer = InstallationProxyClient::connect(&provider)
         .await
         .map_err(|e| anyhow!("Failed to create installation proxy client: {e}"))?;
     let apps = installer.get_apps(Some("User"), None).await;
-    let mut ids: Vec<_> = apps.map_err(|e| anyhow!("Failed to get installed apps: {e}"))?.into_keys().collect();
+    let mut ids: Vec<_> = apps
+        .map_err(|e| anyhow!("Failed to get installed apps: {e}"))?
+        .into_keys()
+        .collect();
     ids.sort();
-    let picked = Select::new().with_prompt("Select an installed app").items(&ids).default(0).interact()?;
+    let picked = Select::new()
+        .with_prompt("Select an installed app")
+        .items(&ids)
+        .default(0)
+        .interact()?;
     Ok(ids.swap_remove(picked))
 }

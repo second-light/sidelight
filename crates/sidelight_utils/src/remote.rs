@@ -39,7 +39,10 @@ pub fn door_ports(stored: Option<u16>) -> Vec<u16> {
 pub async fn knock(stream: Box<dyn ReadWrite>) -> bool {
     let mut throwaway = RpPairingFile::generate("sidelight-knock");
     let mut rpc = RemotePairingClient::new(RpPairingSocket::new(stream), HOST, &mut throwaway);
-    matches!(timeout(Duration::from_secs(3), rpc.attempt_pair_verify()).await, Ok(Ok(_)))
+    matches!(
+        timeout(Duration::from_secs(3), rpc.attempt_pair_verify()).await,
+        Ok(Ok(_))
+    )
 }
 
 /// Finds the phone's RemotePairing door: 8 ports at a time, 3 s each, 30 s in all.
@@ -71,7 +74,10 @@ where
         }
         None
     };
-    timeout(Duration::from_secs(30), search).await.ok().flatten()
+    timeout(Duration::from_secs(30), search)
+        .await
+        .ok()
+        .flatten()
 }
 
 /// An open tunnel to one phone and its service list. Lives for one refresh pass only: its adapter
@@ -107,15 +113,26 @@ where
             e => e.into(),
         })?;
         let port = rpc.create_tcp_listener().await?;
-        let tunnel = connect_tls_psk_tunnel_native(connect(port).await?, rpc.encryption_key()).await?;
-        let me = tunnel.info.client_address.parse().map_err(|e| Error::Other(format!("tunnel address: {e}")))?;
-        let phone = tunnel.info.server_address.parse().map_err(|e| Error::Other(format!("tunnel address: {e}")))?;
+        let tunnel =
+            connect_tls_psk_tunnel_native(connect(port).await?, rpc.encryption_key()).await?;
+        let me = tunnel
+            .info
+            .client_address
+            .parse()
+            .map_err(|e| Error::Other(format!("tunnel address: {e}")))?;
+        let phone = tunnel
+            .info
+            .server_address
+            .parse()
+            .map_err(|e| Error::Other(format!("tunnel address: {e}")))?;
         let rsd = tunnel.info.server_rsd_port;
         let mut adapter = Adapter::new(Box::new(tunnel.into_inner()), me, phone);
         adapter.set_mss(TUNNEL_MSS);
         let mut handle = adapter.to_async_handle();
         let services = RsdHandshake::new(handle.connect(rsd).await?).await?;
-        Ok(TunnelLink(Arc::new(tokio::sync::Mutex::new((handle, services)))))
+        Ok(TunnelLink(Arc::new(tokio::sync::Mutex::new((
+            handle, services,
+        )))))
     };
     timeout(Duration::from_secs(30), open)
         .await
@@ -133,10 +150,15 @@ mod tests {
 
     /// A fake phone: `answers` plays the recorded hello reply; `silent` accepts the connection and says nothing;
     /// anything else is refused.
-    fn fake(answers: u16, silent: bool) -> impl Fn(u16) -> std::future::Ready<Result<Box<dyn idevice::ReadWrite>, Error>> {
+    fn fake(
+        answers: u16,
+        silent: bool,
+    ) -> impl Fn(u16) -> std::future::Ready<Result<Box<dyn idevice::ReadWrite>, Error>> {
         move |port| {
             if port != answers && !silent {
-                return std::future::ready(Err(Error::Io(std::io::ErrorKind::ConnectionRefused.into())));
+                return std::future::ready(Err(Error::Io(
+                    std::io::ErrorKind::ConnectionRefused.into(),
+                )));
             }
             let (client, mut phone) = tokio::io::duplex(64 * 1024);
             let reply = port == answers;
@@ -185,7 +207,11 @@ mod tests {
         assert!(start.elapsed() <= Duration::from_secs(31 * 2));
         let start = tokio::time::Instant::now();
         assert_eq!(find_door(fake(0, true), None).await, None);
-        assert!(start.elapsed() <= Duration::from_secs(31), "took {:?}", start.elapsed());
+        assert!(
+            start.elapsed() <= Duration::from_secs(31),
+            "took {:?}",
+            start.elapsed()
+        );
     }
 
     #[tokio::test(start_paused = true)]

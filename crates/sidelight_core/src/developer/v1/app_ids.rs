@@ -9,17 +9,32 @@ use crate::developer::session::Method;
 
 impl DeveloperSession {
     /// Up to 1,000 of them, or only those with this identifier.
-    pub async fn v1_list_app_ids(&self, team: &str, identifier: Option<&str>) -> Result<AppIDsResponse, Error> {
+    pub async fn v1_list_app_ids(
+        &self,
+        team: &str,
+        identifier: Option<&str>,
+    ) -> Result<AppIDsResponse, Error> {
         let mut query = String::from("limit=1000");
         if let Some(identifier) = identifier {
             query += &format!("&filter[identifier]={identifier}");
         }
-        self.v1("bundleIds", json!({"teamId": team, "urlEncodedQueryParams": query}), Method::Get).await
+        self.v1(
+            "bundleIds",
+            json!({"teamId": team, "urlEncodedQueryParams": query}),
+            Method::Get,
+        )
+        .await
     }
 
-    pub async fn v1_get_app_id(&self, team: &str, identifier: &str) -> Result<Option<AppID>, Error> {
+    pub async fn v1_get_app_id(
+        &self,
+        team: &str,
+        identifier: &str,
+    ) -> Result<Option<AppID>, Error> {
         let app_ids = self.v1_list_app_ids(team, Some(identifier)).await?.data;
-        Ok(app_ids.into_iter().find(|app_id| app_id.attributes.identifier == identifier))
+        Ok(app_ids
+            .into_iter()
+            .find(|app_id| app_id.attributes.identifier == identifier))
     }
 
     /// Turns on these capabilities (by their IDs, as "PUSH_NOTIFICATIONS") for the App ID, and no others.
@@ -29,7 +44,10 @@ impl DeveloperSession {
         identifier: &str,
         capabilities: Vec<String>,
     ) -> Result<AppIDResponse, Error> {
-        let app_id = self.v1_get_app_id(team, identifier).await?.ok_or(Error::DeveloperSessionRequestFailed)?;
+        let app_id = self
+            .v1_get_app_id(team, identifier)
+            .await?
+            .ok_or(Error::DeveloperSessionRequestFailed)?;
         let capabilities: Vec<_> = capabilities
             .into_iter()
             .map(|id| {
@@ -55,7 +73,8 @@ impl DeveloperSession {
                 "relationships": {"bundleIdCapabilities": {"data": capabilities}}
             }
         });
-        self.v1(&format!("bundleIds/{}", app_id.id), body, Method::Patch).await
+        self.v1(&format!("bundleIds/{}", app_id.id), body, Method::Patch)
+            .await
     }
 }
 

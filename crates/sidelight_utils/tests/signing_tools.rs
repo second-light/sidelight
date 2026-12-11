@@ -11,12 +11,12 @@ use std::sync::Once;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use plist::{Dictionary, Value};
+use sha2::{Digest, Sha256};
 use sidelight_core::{CertificateIdentity, MachO};
 use sidelight_utils::{
     Bundle, BundleType, Package, PlistInfoTrait, Signer, SignerApp, SignerAppReal,
     SignerInstallMode, SignerMode, SignerOptions,
 };
-use sha2::{Digest, Sha256};
 
 // ---- Helpers ----
 
@@ -125,7 +125,9 @@ fn check(name: &str, text: &str) {
         && std::fs::read_to_string(&path).ok().as_deref() != Some(text)
     {
         write(&path, text);
-        panic!("recorded {name}.txt: read its difference, then run again without SIDELIGHT_RECORD_TOOLS");
+        panic!(
+            "recorded {name}.txt: read its difference, then run again without SIDELIGHT_RECORD_TOOLS"
+        );
     }
     let want = std::fs::read_to_string(&path)
         .unwrap()
@@ -136,7 +138,10 @@ fn check(name: &str, text: &str) {
         .enumerate()
         .find(|(_, (w, g))| w != g)
     {
-        panic!("{name} differs, line {}:\n  recorded {w}\n  now      {g}", i + 1);
+        panic!(
+            "{name} differs, line {}:\n  recorded {w}\n  now      {g}",
+            i + 1
+        );
     }
     assert_eq!(
         want.lines().count(),
@@ -213,7 +218,12 @@ fn options() {
         Some("com.example.other"),
     ];
     for id in ids {
-        writeln!(out, "id {id:?}: {:?}", SignerApp::from_bundle_identifier(id)).unwrap();
+        writeln!(
+            out,
+            "id {id:?}: {:?}",
+            SignerApp::from_bundle_identifier(id)
+        )
+        .unwrap();
         let real = SignerAppReal::from_bundle_identifier(id);
         writeln!(out, "  real {:?} {:?}", real.app, real.bundle_id).unwrap();
     }
@@ -240,7 +250,12 @@ fn options() {
     ];
     for (id, name) in names {
         let real = SignerAppReal::from_bundle_identifier_and_name(id, name);
-        writeln!(out, "id {id:?} name {name:?}: {:?} {:?}", real.app, real.bundle_id).unwrap();
+        writeln!(
+            out,
+            "id {id:?} name {name:?}: {:?} {:?}",
+            real.app, real.bundle_id
+        )
+        .unwrap();
     }
     for mode in [SignerMode::Pem, SignerMode::Adhoc, SignerMode::None] {
         writeln!(out, "mode {mode:?} shown {mode}").unwrap();
@@ -309,7 +324,10 @@ fn made_up_app(root: &Path) -> PathBuf {
         &[id("com.example.inner")],
     );
     write(&app.join("Frameworks/libgood.dylib"), MACHO_64);
-    write(&app.join("Frameworks/libfat.dylib"), [0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 1]);
+    write(
+        &app.join("Frameworks/libfat.dylib"),
+        [0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 1],
+    );
     write(&app.join("Frameworks/lib32.so"), [0xfe, 0xed, 0xfa, 0xce]);
     write(&app.join("Frameworks/libbad.dylib"), "not a program");
     write(&app.join("Frameworks/tiny.dylib"), [0xcf, 0xfa]);
@@ -330,7 +348,10 @@ fn made_up_app(root: &Path) -> PathBuf {
         &[id("com.example.wf")],
     );
     info(&app.join("Res.bundle"), &[("CFBundleName", s("Res"))]);
-    info(&app.join("Res.bundle/Deep.framework"), &[id("com.example.deep")]);
+    info(
+        &app.join("Res.bundle/Deep.framework"),
+        &[id("com.example.deep")],
+    );
     std::fs::create_dir_all(app.join("plain.d/X.framework")).unwrap();
     info(&app.join("plain.d/X.framework"), &[id("com.example.x")]);
     info(&app.join("nodot/Y.appex"), &[id("com.example.main.y")]);
@@ -372,10 +393,7 @@ fn bundles() {
         })
         .collect();
     let depths: Vec<usize> = lines.iter().map(|(d, _)| *d).collect();
-    assert!(
-        depths.windows(2).all(|w| w[0] >= w[1]),
-        "deepest first"
-    );
+    assert!(depths.windows(2).all(|w| w[0] >= w[1]), "deepest first");
     if cfg!(target_os = "macos") {
         let order: String = lines.iter().map(|(_, l)| format!("{l}\n")).collect();
         check("bundles-order-macos", &order);
@@ -392,13 +410,28 @@ fn bundles() {
     ] {
         let dir = root.join(format!("kinds/{name}.{ext}"));
         info(&dir, &[]);
-        writeln!(out, "kind .{ext}: {:?}", Bundle::new(&dir).unwrap().bundle_type()).unwrap();
+        writeln!(
+            out,
+            "kind .{ext}: {:?}",
+            Bundle::new(&dir).unwrap().bundle_type()
+        )
+        .unwrap();
     }
     let no_ext = root.join("kinds/noext");
     info(&no_ext, &[]);
-    writeln!(out, "kind none: {:?}", Bundle::new(&no_ext).unwrap().bundle_type()).unwrap();
+    writeln!(
+        out,
+        "kind none: {:?}",
+        Bundle::new(&no_ext).unwrap().bundle_type()
+    )
+    .unwrap();
     for ext in ["app", "appex", "framework", "dylib", "bundle", ""] {
-        writeln!(out, "from_extension {ext:?}: {:?}", BundleType::from_extension(ext)).unwrap();
+        writeln!(
+            out,
+            "from_extension {ext:?}: {:?}",
+            BundleType::from_extension(ext)
+        )
+        .unwrap();
     }
     writeln!(
         out,
@@ -432,9 +465,12 @@ fn bundle_changes() {
                     [(
                         "NSExtensionAttributes".to_string(),
                         Value::Dictionary(
-                            [("WKAppBundleIdentifier".to_string(), s("com.example.main.watch"))]
-                                .into_iter()
-                                .collect(),
+                            [(
+                                "WKAppBundleIdentifier".to_string(),
+                                s("com.example.main.watch"),
+                            )]
+                            .into_iter()
+                            .collect(),
                         ),
                     )]
                     .into_iter()
@@ -451,15 +487,35 @@ fn bundle_changes() {
     std::fs::write(&untouched, "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>org.other</string></dict></plist>").unwrap();
     let before = std::fs::read(&untouched).unwrap();
     let res = Bundle::new(app.join("Res.bundle")).unwrap();
-    writeln!(out, "no match: {}", result(res.set_matching_identifier("com.example.main", "new.id"))).unwrap();
+    writeln!(
+        out,
+        "no match: {}",
+        result(res.set_matching_identifier("com.example.main", "new.id"))
+    )
+    .unwrap();
     assert_eq!(before, std::fs::read(&untouched).unwrap());
 
-    writeln!(out, "matching: {}", result(ext.set_matching_identifier("com.example.main", "new.id.TEAM"))).unwrap();
+    writeln!(
+        out,
+        "matching: {}",
+        result(ext.set_matching_identifier("com.example.main", "new.id.TEAM"))
+    )
+    .unwrap();
     writeln!(out, "{}", plist_text(&ext_dir.join("Info.plist"))).unwrap();
     writeln!(out, "name: {}", result(main.set_name("New Name"))).unwrap();
     writeln!(out, "version: {}", result(main.set_version("2.0"))).unwrap();
-    writeln!(out, "number: {}", result(main.set_info_plist_key("Number", 5))).unwrap();
-    writeln!(out, "flag: {}", result(main.set_info_plist_key("Flag", false))).unwrap();
+    writeln!(
+        out,
+        "number: {}",
+        result(main.set_info_plist_key("Number", 5))
+    )
+    .unwrap();
+    writeln!(
+        out,
+        "flag: {}",
+        result(main.set_info_plist_key("Flag", false))
+    )
+    .unwrap();
     writeln!(
         out,
         "list: {}",
@@ -479,23 +535,46 @@ fn bundle_changes() {
     // A binary Info.plist is written back as XML; one whose top isn't a dictionary is written back unchanged.
     let bin = root.join("Bin.app");
     std::fs::create_dir_all(&bin).unwrap();
-    Value::Dictionary([("CFBundleExecutable".to_string(), s("Bin"))].into_iter().collect())
-        .to_file_binary(bin.join("Info.plist"))
-        .unwrap();
+    Value::Dictionary(
+        [("CFBundleExecutable".to_string(), s("Bin"))]
+            .into_iter()
+            .collect(),
+    )
+    .to_file_binary(bin.join("Info.plist"))
+    .unwrap();
     let bin = Bundle::new(&bin).unwrap();
     writeln!(out, "binary: name {:?}", bin.get_name()).unwrap();
-    writeln!(out, "binary key: {}", result(bin.set_info_plist_key("Key", "value"))).unwrap();
+    writeln!(
+        out,
+        "binary key: {}",
+        result(bin.set_info_plist_key("Key", "value"))
+    )
+    .unwrap();
     writeln!(out, "{}", plist_text(&bin.bundle_dir().join("Info.plist"))).unwrap();
     let list = root.join("List.app");
     std::fs::create_dir_all(&list).unwrap();
-    Value::Array(vec![s("x")]).to_file_xml(list.join("Info.plist")).unwrap();
+    Value::Array(vec![s("x")])
+        .to_file_xml(list.join("Info.plist"))
+        .unwrap();
     let list = Bundle::new(&list).unwrap();
-    writeln!(out, "array: {} {:?}", result(list.set_info_plist_key("Key", "value")), list.get_name()).unwrap();
+    writeln!(
+        out,
+        "array: {} {:?}",
+        result(list.set_info_plist_key("Key", "value")),
+        list.get_name()
+    )
+    .unwrap();
     writeln!(out, "{}", plist_text(&list.bundle_dir().join("Info.plist"))).unwrap();
     let broken = root.join("Broken.app");
     write(&broken.join("Info.plist"), "not a plist");
     let broken = Bundle::new(&broken).unwrap();
-    writeln!(out, "broken: {} {:?}", result(broken.set_info_plist_key("Key", "value")), broken.get_name()).unwrap();
+    writeln!(
+        out,
+        "broken: {} {:?}",
+        result(broken.set_info_plist_key("Key", "value")),
+        broken.get_name()
+    )
+    .unwrap();
     check("bundle-changes", &out);
 }
 
@@ -532,13 +611,18 @@ fn icons(key: &'static str, names: &[&str]) -> (&'static str, Value) {
     if key == "CFBundleIconFiles" {
         return (key, files);
     }
-    let primary: Dictionary = [("CFBundleIconFiles".to_string(), files)].into_iter().collect();
+    let primary: Dictionary = [("CFBundleIconFiles".to_string(), files)]
+        .into_iter()
+        .collect();
     (
         key,
         Value::Dictionary(
-            [("CFBundlePrimaryIcon".to_string(), Value::Dictionary(primary))]
-                .into_iter()
-                .collect(),
+            [(
+                "CFBundlePrimaryIcon".to_string(),
+                Value::Dictionary(primary),
+            )]
+            .into_iter()
+            .collect(),
         ),
     )
 }
@@ -551,7 +635,12 @@ fn scaled(name: &str, scale: &str) -> String {
 /// A small standard PNG.
 fn png(w: u32, h: u32, seed: u8) -> Vec<u8> {
     let img = image::RgbaImage::from_fn(w, h, |x, y| {
-        image::Rgba([(x as u8).wrapping_mul(40).wrapping_add(seed), (y as u8).wrapping_mul(30), seed, 200])
+        image::Rgba([
+            (x as u8).wrapping_mul(40).wrapping_add(seed),
+            (y as u8).wrapping_mul(30),
+            seed,
+            200,
+        ])
     });
     let mut out = std::io::Cursor::new(Vec::new());
     img.write_to(&mut out, image::ImageFormat::Png).unwrap();
@@ -599,7 +688,8 @@ impl CgbiPng {
             raw.push(*filter);
             raw.extend_from_slice(row);
         }
-        let mut enc = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
+        let mut enc =
+            flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
         enc.write_all(&raw).unwrap();
         let idat = enc.finish().unwrap();
         let mut out = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
@@ -645,7 +735,9 @@ fn cgbi_cases() -> Vec<(&'static str, Vec<u8>)> {
     let w = 4;
     let stride = w as usize * 4;
     // Every filter, an unknown one, and pixels whose alpha is 0, 255, a half, and smaller than a colour.
-    let mut special = vec![10, 20, 30, 0, 40, 50, 60, 255, 64, 32, 16, 128, 200, 100, 50, 100];
+    let mut special = vec![
+        10, 20, 30, 0, 40, 50, 60, 255, 64, 32, 16, 128, 200, 100, 50, 100,
+    ];
     special.truncate(stride);
     let rows: Vec<(u8, Vec<u8>)> = vec![
         (0, special.clone()),
@@ -744,19 +836,25 @@ fn packages() {
                 (&icon_3x, Some(Vec::new())),
                 (&icon_2x, Some(plain.clone())),
                 ("Payload/Pkg.app/Old.png", Some(png(3, 3, 2))),
-                ("Payload/Pkg.app/Frameworks/X.framework/Info.plist", Some(plist_xml(&[("CFBundleIdentifier", s("deeper"))]))),
+                (
+                    "Payload/Pkg.app/Frameworks/X.framework/Info.plist",
+                    Some(plist_xml(&[("CFBundleIdentifier", s("deeper"))])),
+                ),
                 ("Payload/Pkg.app/Pkg", Some(MACHO_64.to_vec())),
             ],
         ),
         (
             "ipad and old icons",
             vec![
-                ("Payload/Pkg.app/Info.plist", Some(plist_xml(&[
-                    ("CFBundleIdentifier", s("com.example.pkg")),
-                    ("CFBundleExecutable", s("Pkg")),
-                    icons("CFBundleIcons~ipad", &["Icon76"]),
-                    icons("CFBundleIconFiles", &["Old"]),
-                ]))),
+                (
+                    "Payload/Pkg.app/Info.plist",
+                    Some(plist_xml(&[
+                        ("CFBundleIdentifier", s("com.example.pkg")),
+                        ("CFBundleExecutable", s("Pkg")),
+                        icons("CFBundleIcons~ipad", &["Icon76"]),
+                        icons("CFBundleIconFiles", &["Old"]),
+                    ])),
+                ),
                 (&old_1x, Some(png(3, 3, 3))),
                 ("Payload/Pkg.app/Icon76.png", Some(Vec::new())),
             ],
@@ -764,37 +862,82 @@ fn packages() {
         (
             "side store inside",
             vec![
-                ("Payload/LC.app/Info.plist", Some(plist_xml(&[("CFBundleIdentifier", s("com.kdt.livecontainer"))]))),
-                ("Payload/LC.app/Frameworks/SideStoreApp.framework/Info.plist", Some(Vec::new())),
+                (
+                    "Payload/LC.app/Info.plist",
+                    Some(plist_xml(&[(
+                        "CFBundleIdentifier",
+                        s("com.kdt.livecontainer"),
+                    )])),
+                ),
+                (
+                    "Payload/LC.app/Frameworks/SideStoreApp.framework/Info.plist",
+                    Some(Vec::new()),
+                ),
             ],
         ),
         (
             "binary plist",
-            vec![("Payload/Alt.app/Info.plist", Some({
-                let mut b = Vec::new();
-                Value::Dictionary([
-                    ("CFBundleIdentifier".to_string(), s("com.rileytestut.AltStore.ABC")),
-                    ("CFBundleName".to_string(), s("AltStore")),
-                ].into_iter().collect()).to_writer_binary(&mut b).unwrap();
-                b
-            }))],
+            vec![(
+                "Payload/Alt.app/Info.plist",
+                Some({
+                    let mut b = Vec::new();
+                    Value::Dictionary(
+                        [
+                            (
+                                "CFBundleIdentifier".to_string(),
+                                s("com.rileytestut.AltStore.ABC"),
+                            ),
+                            ("CFBundleName".to_string(), s("AltStore")),
+                        ]
+                        .into_iter()
+                        .collect(),
+                    )
+                    .to_writer_binary(&mut b)
+                    .unwrap();
+                    b
+                }),
+            )],
         ),
-        ("too deep", vec![("Payload/Pkg.app/Sub/Info.plist", Some(main_info.clone()))]),
-        ("outside payload", vec![("Other/Pkg.app/Info.plist", Some(main_info.clone()))]),
-        ("broken plist", vec![("Payload/Pkg.app/Info.plist", Some(b"nope".to_vec()))]),
+        (
+            "too deep",
+            vec![("Payload/Pkg.app/Sub/Info.plist", Some(main_info.clone()))],
+        ),
+        (
+            "outside payload",
+            vec![("Other/Pkg.app/Info.plist", Some(main_info.clone()))],
+        ),
+        (
+            "broken plist",
+            vec![("Payload/Pkg.app/Info.plist", Some(b"nope".to_vec()))],
+        ),
     ];
     for (name, entries) in cases {
         let ipa = dir.join(format!("{name}.ipa"));
-        let entries: Vec<(&str, Option<&[u8]>)> = entries.iter().map(|(n, d)| (*n, d.as_deref())).collect();
+        let entries: Vec<(&str, Option<&[u8]>)> =
+            entries.iter().map(|(n, d)| (*n, d.as_deref())).collect();
         std::fs::write(&ipa, zip_of(&entries)).unwrap();
         writeln!(out, "== {name}").unwrap();
         match Package::new(ipa.clone()) {
             Ok(pkg) => {
                 package_lines(&pkg, &mut out);
-                assert_eq!(std::fs::read(pkg.package_file()).unwrap(), std::fs::read(&ipa).unwrap());
-                writeln!(out, "copy named {:?}", pkg.package_file().file_name().unwrap()).unwrap();
+                assert_eq!(
+                    std::fs::read(pkg.package_file()).unwrap(),
+                    std::fs::read(&ipa).unwrap()
+                );
+                writeln!(
+                    out,
+                    "copy named {:?}",
+                    pkg.package_file().file_name().unwrap()
+                )
+                .unwrap();
                 match pkg.get_package_bundle() {
-                    Ok(b) => writeln!(out, "bundle {:?} {:?}", b.bundle_dir().file_name().unwrap(), b.bundle_type()).unwrap(),
+                    Ok(b) => writeln!(
+                        out,
+                        "bundle {:?} {:?}",
+                        b.bundle_dir().file_name().unwrap(),
+                        b.bundle_type()
+                    )
+                    .unwrap(),
                     Err(e) => writeln!(out, "bundle error: {e}").unwrap(),
                 }
             }
@@ -802,10 +945,17 @@ fn packages() {
         }
     }
     std::fs::write(dir.join("not a zip.ipa"), "words").unwrap();
-    writeln!(out, "== not a zip\n{}", result(Package::new(dir.join("not a zip.ipa")))).unwrap();
+    writeln!(
+        out,
+        "== not a zip\n{}",
+        result(Package::new(dir.join("not a zip.ipa")))
+    )
+    .unwrap();
     // Windows words "os error 2" its own way; the record keeps the Mac's.
-    let missing = result(Package::new(dir.join("missing.ipa")))
-        .replace("The system cannot find the file specified.", "No such file or directory");
+    let missing = result(Package::new(dir.join("missing.ipa"))).replace(
+        "The system cannot find the file specified.",
+        "No such file or directory",
+    );
     writeln!(out, "== missing\n{missing}").unwrap();
     check("packages", &out);
 }
@@ -819,7 +969,9 @@ fn repacked_package() {
     let bundle = pkg.get_package_bundle().unwrap();
     write(&bundle.bundle_dir().join("Sub/deeper/file.txt"), "deep");
     std::fs::create_dir_all(bundle.bundle_dir().join("EmptyDir")).unwrap();
-    let same = pkg.get_archive_based_on_path(&pkg.package_file().clone()).unwrap();
+    let same = pkg
+        .get_archive_based_on_path(&pkg.package_file().clone())
+        .unwrap();
     assert_eq!(&same, pkg.package_file());
     let out_path = pkg.get_archive_based_on_path(bundle.bundle_dir()).unwrap();
     assert_eq!(out_path.file_name().unwrap(), "resigned.ipa");
@@ -858,7 +1010,10 @@ fn icons_in_apple_format() {
     let mut out = String::new();
     for (name, icon) in cgbi_cases() {
         let ipa = dir.join(format!("{name}.ipa"));
-        let info = plist_xml(&[("CFBundleIdentifier", s("com.example.icon")), icons("CFBundleIcons", &["AppIcon"])]);
+        let info = plist_xml(&[
+            ("CFBundleIdentifier", s("com.example.icon")),
+            icons("CFBundleIcons", &["AppIcon"]),
+        ]);
         std::fs::write(
             &ipa,
             zip_of(&[
@@ -871,7 +1026,8 @@ fn icons_in_apple_format() {
         let decoded = match image::load_from_memory(&got) {
             Ok(img) => {
                 let img = img.to_rgba8();
-                let pixels: Vec<String> = img.pixels().take(4).map(|p| format!("{:?}", p.0)).collect();
+                let pixels: Vec<String> =
+                    img.pixels().take(4).map(|p| format!("{:?}", p.0)).collect();
                 format!("{}x{} {}", img.width(), img.height(), pixels.join(" "))
             }
             Err(_) => "doesn't decode".into(),
@@ -922,12 +1078,18 @@ async fn copying_and_private_files() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        assert_eq!(std::fs::metadata(&key).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            std::fs::metadata(&key).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
         let open = dir.join("open.pem");
         std::fs::write(&open, "x").unwrap();
         std::fs::set_permissions(&open, std::fs::Permissions::from_mode(0o644)).unwrap();
         sidelight_utils::write_private(&open, b"y").unwrap();
-        assert_eq!(std::fs::metadata(&open).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            std::fs::metadata(&open).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
     }
 }
 
@@ -935,14 +1097,22 @@ async fn copying_and_private_files() {
 
 /// The test app, unpacked into a folder of its own, with an extension whose IDs follow the app's.
 fn test_app(dir: &Path) -> PathBuf {
-    let mut zip = zip::ZipArchive::new(std::fs::File::open(signing_fixture("UpdateTest.ipa")).unwrap()).unwrap();
+    let mut zip =
+        zip::ZipArchive::new(std::fs::File::open(signing_fixture("UpdateTest.ipa")).unwrap())
+            .unwrap();
     zip.extract(dir).unwrap();
     let app = dir.join("Payload/UpdateTest.app");
     info(
         &app.join("PlugIns/Ext.appex"),
         &[
-            ("CFBundleIdentifier", s("io.github.second-light.UpdateTest.ext")),
-            ("WKCompanionAppBundleIdentifier", s("io.github.second-light.UpdateTest")),
+            (
+                "CFBundleIdentifier",
+                s("io.github.second-light.UpdateTest.ext"),
+            ),
+            (
+                "WKCompanionAppBundleIdentifier",
+                s("io.github.second-light.UpdateTest"),
+            ),
         ],
     );
     app
@@ -961,8 +1131,21 @@ fn substrate_tweak(path: &Path) {
 fn deb(data_name: &str, data: &[u8]) -> Vec<u8> {
     let control = gz(&tar_of(&[("control", Some(b"Package: t\n".as_slice()))]));
     let mut out = b"!<arch>\n".to_vec();
-    for (name, body) in [("debian-binary", b"2.0\n".as_slice()), ("control.tar.gz", &control), (data_name, data)] {
-        write!(out, "{name:<16}{:<12}{:<6}{:<6}{:<8}{:<10}`\n", 0, 0, 0, 100644, body.len()).unwrap();
+    for (name, body) in [
+        ("debian-binary", b"2.0\n".as_slice()),
+        ("control.tar.gz", &control),
+        (data_name, data),
+    ] {
+        write!(
+            out,
+            "{name:<16}{:<12}{:<6}{:<6}{:<8}{:<10}`\n",
+            0,
+            0,
+            0,
+            100644,
+            body.len()
+        )
+        .unwrap();
         out.extend_from_slice(body);
         if body.len() % 2 == 1 {
             out.push(b'\n');
@@ -993,7 +1176,8 @@ fn tar_of(entries: &[(&str, Option<&[u8]>)]) -> Vec<u8> {
                 header.set_entry_type(tar::EntryType::Directory);
                 header.set_mode(0o755);
                 header.set_size(0);
-                tar.append_data(&mut header, name, std::io::empty()).unwrap();
+                tar.append_data(&mut header, name, std::io::empty())
+                    .unwrap();
             }
         }
     }
@@ -1005,30 +1189,55 @@ fn tweak_deb(dir: &Path, compress: bool) -> PathBuf {
     substrate_tweak(&dir.join("deb.dylib"));
     let dylib = std::fs::read(dir.join("deb.dylib")).unwrap();
     let plain = std::fs::read(signing_fixture("Tweak.dylib")).unwrap();
-    let fw_info = plist_xml(&[("CFBundleExecutable", s("DebFW")), ("CFBundleIdentifier", s("deb.fw"))]);
+    let fw_info = plist_xml(&[
+        ("CFBundleExecutable", s("DebFW")),
+        ("CFBundleIdentifier", s("deb.fw")),
+    ]);
     let data = tar_of(&[
         ("./", None),
         ("./Library/", None),
         ("./Library/MobileSubstrate/", None),
         ("./Library/MobileSubstrate/DynamicLibraries/", None),
-        ("./Library/MobileSubstrate/DynamicLibraries/DebTweak.dylib", Some(&dylib)),
-        ("./Library/MobileSubstrate/DynamicLibraries/DebTweak.plist", Some(b"{ Filter = {}; }".as_slice())),
+        (
+            "./Library/MobileSubstrate/DynamicLibraries/DebTweak.dylib",
+            Some(&dylib),
+        ),
+        (
+            "./Library/MobileSubstrate/DynamicLibraries/DebTweak.plist",
+            Some(b"{ Filter = {}; }".as_slice()),
+        ),
         ("./var/jb/usr/lib/", None),
         ("./var/jb/usr/lib/DebFW.framework/", None),
-        ("./var/jb/usr/lib/DebFW.framework/Info.plist", Some(&fw_info)),
+        (
+            "./var/jb/usr/lib/DebFW.framework/Info.plist",
+            Some(&fw_info),
+        ),
         ("./var/jb/usr/lib/DebFW.framework/DebFW", Some(&plain)),
         ("./Library/Application Support/", None),
         ("./Library/Application Support/Deb.bundle/", None),
-        ("./Library/Application Support/Deb.bundle/res.txt", Some(b"resource".as_slice())),
+        (
+            "./Library/Application Support/Deb.bundle/res.txt",
+            Some(b"resource".as_slice()),
+        ),
         ("./Library/Frameworks/", None),
         ("./Library/Frameworks/more/", None),
         ("./Library/Frameworks/more/DebExt.appex/", None),
-        ("./Library/Frameworks/more/DebExt.appex/Info.plist", Some(&plist_xml(&[("CFBundleIdentifier", s("deb.ext"))]))),
-        ("./Library/Frameworks/more/notes.txt", Some(b"skipped".as_slice())),
+        (
+            "./Library/Frameworks/more/DebExt.appex/Info.plist",
+            Some(&plist_xml(&[("CFBundleIdentifier", s("deb.ext"))])),
+        ),
+        (
+            "./Library/Frameworks/more/notes.txt",
+            Some(b"skipped".as_slice()),
+        ),
         ("./usr/bin/", None),
         ("./usr/bin/tool.dylib", Some(&plain)),
     ]);
-    let (name, data) = if compress { ("data.tar.gz", gz(&data)) } else { ("data.tar", data) };
+    let (name, data) = if compress {
+        ("data.tar.gz", gz(&data))
+    } else {
+        ("data.tar", data)
+    };
     let path = dir.join(if compress { "tweak.deb" } else { "plain.deb" });
     std::fs::write(&path, deb(name, &data)).unwrap();
     path
@@ -1036,7 +1245,13 @@ fn tweak_deb(dir: &Path, compress: bool) -> PathBuf {
 
 fn tweak_framework(dir: &Path) -> PathBuf {
     let fw = dir.join("Loose.framework");
-    info(&fw, &[("CFBundleExecutable", s("Loose")), ("CFBundleIdentifier", s("loose.fw"))]);
+    info(
+        &fw,
+        &[
+            ("CFBundleExecutable", s("Loose")),
+            ("CFBundleIdentifier", s("loose.fw")),
+        ],
+    );
     substrate_tweak(&fw.join("Loose"));
     fw
 }
@@ -1044,8 +1259,18 @@ fn tweak_framework(dir: &Path) -> PathBuf {
 /// What a change left: the app's files, both Info.plists and the program's libraries.
 fn app_state(app: &Path) -> String {
     let mut out = tree(app).join("\n");
-    writeln!(out, "\n-- Info.plist\n{}", plist_text(&app.join("Info.plist"))).unwrap();
-    writeln!(out, "-- Ext.appex\n{}", plist_text(&app.join("PlugIns/Ext.appex/Info.plist"))).unwrap();
+    writeln!(
+        out,
+        "\n-- Info.plist\n{}",
+        plist_text(&app.join("Info.plist"))
+    )
+    .unwrap();
+    writeln!(
+        out,
+        "-- Ext.appex\n{}",
+        plist_text(&app.join("PlugIns/Ext.appex/Info.plist"))
+    )
+    .unwrap();
     writeln!(out, "-- libraries {}", libraries(&app.join("UpdateTest"))).unwrap();
     out
 }
@@ -1074,8 +1299,14 @@ async fn changes_before_signing() {
     f.support_liquid_glass = true;
     f.remove_url_schemes = true;
     let mut signer = Signer::new(None, options);
-    let r = signer.modify_bundle(&Bundle::new(&app).unwrap(), &team).await;
-    let mut out = format!("== every option: {} id now {:?}\n", result(r), signer.options.custom_identifier);
+    let r = signer
+        .modify_bundle(&Bundle::new(&app).unwrap(), &team)
+        .await;
+    let mut out = format!(
+        "== every option: {} id now {:?}\n",
+        result(r),
+        signer.options.custom_identifier
+    );
     out += &app_state(&app);
 
     // Nothing changes when the app isn't to be changed.
@@ -1089,42 +1320,84 @@ async fn changes_before_signing() {
     };
     options.features.support_file_sharing = true;
     let mut signer = Signer::new(None, options);
-    let r = signer.modify_bundle(&Bundle::new(&app).unwrap(), &team).await;
+    let r = signer
+        .modify_bundle(&Bundle::new(&app).unwrap(), &team)
+        .await;
     assert_eq!(before, tree(&app));
     writeln!(out, "== no change: {}", result(r)).unwrap();
 
     // Ad hoc: no team in the ID; a chosen ID still applies.
     let app = test_app(&dir.join("adhoc"));
-    let mut signer = Signer::new(None, SignerOptions { mode: SignerMode::Adhoc, ..Default::default() });
-    let r = signer.modify_bundle(&Bundle::new(&app).unwrap(), &team).await;
-    writeln!(out, "== ad hoc: {} id {:?}", result(r), signer.options.custom_identifier).unwrap();
     let mut signer = Signer::new(
         None,
-        SignerOptions { mode: SignerMode::Adhoc, custom_identifier: Some("chosen.id".into()), ..Default::default() },
+        SignerOptions {
+            mode: SignerMode::Adhoc,
+            ..Default::default()
+        },
     );
-    let r = signer.modify_bundle(&Bundle::new(&app).unwrap(), &None).await;
+    let r = signer
+        .modify_bundle(&Bundle::new(&app).unwrap(), &team)
+        .await;
+    writeln!(
+        out,
+        "== ad hoc: {} id {:?}",
+        result(r),
+        signer.options.custom_identifier
+    )
+    .unwrap();
+    let mut signer = Signer::new(
+        None,
+        SignerOptions {
+            mode: SignerMode::Adhoc,
+            custom_identifier: Some("chosen.id".into()),
+            ..Default::default()
+        },
+    );
+    let r = signer
+        .modify_bundle(&Bundle::new(&app).unwrap(), &None)
+        .await;
     writeln!(out, "== ad hoc chosen: {}", result(r)).unwrap();
-    writeln!(out, "{}", plist_text(&app.join("PlugIns/Ext.appex/Info.plist"))).unwrap();
+    writeln!(
+        out,
+        "{}",
+        plist_text(&app.join("PlugIns/Ext.appex/Info.plist"))
+    )
+    .unwrap();
 
     // A certificate without a team: the ID is left alone.
     let app = test_app(&dir.join("noteam"));
     let mut signer = Signer::new(None, SignerOptions::default());
-    let r = signer.modify_bundle(&Bundle::new(&app).unwrap(), &None).await;
-    writeln!(out, "== no team: {} id {:?}", result(r), signer.options.custom_identifier).unwrap();
+    let r = signer
+        .modify_bundle(&Bundle::new(&app).unwrap(), &None)
+        .await;
+    writeln!(
+        out,
+        "== no team: {} id {:?}",
+        result(r),
+        signer.options.custom_identifier
+    )
+    .unwrap();
 
     // Liquid Glass when the program is missing.
     let app = test_app(&dir.join("noexec"));
     std::fs::remove_file(app.join("UpdateTest")).unwrap();
     let mut options = SignerOptions::default();
     options.features.support_liquid_glass = true;
-    let r = Signer::new(None, options).modify_bundle(&Bundle::new(&app).unwrap(), &None).await;
+    let r = Signer::new(None, options)
+        .modify_bundle(&Bundle::new(&app).unwrap(), &None)
+        .await;
     writeln!(out, "== liquid glass, no program: {}", result(r)).unwrap();
 
     // A broken icon file.
     let app = test_app(&dir.join("badicon"));
     std::fs::write(dir.join("bad.png"), "not a picture").unwrap();
-    let options = SignerOptions { custom_icon: Some(dir.join("bad.png")), ..Default::default() };
-    let r = Signer::new(None, options).modify_bundle(&Bundle::new(&app).unwrap(), &None).await;
+    let options = SignerOptions {
+        custom_icon: Some(dir.join("bad.png")),
+        ..Default::default()
+    };
+    let r = Signer::new(None, options)
+        .modify_bundle(&Bundle::new(&app).unwrap(), &None)
+        .await;
     writeln!(out, "== bad icon: {}", result(r)).unwrap();
     check("changes", &out);
 }
@@ -1134,9 +1407,10 @@ async fn certificates_for_apps_that_sign() {
     let dir = scratch();
     let mut out = String::new();
     let cert = || async {
-        let mut cert = CertificateIdentity::new_with_paths(Some(vec![signing_fixture("identity.pem")]))
-            .await
-            .unwrap();
+        let mut cert =
+            CertificateIdentity::new_with_paths(Some(vec![signing_fixture("identity.pem")]))
+                .await
+                .unwrap();
         cert.p12_data = Some(b"made-up p12".to_vec());
         cert.serial_number = Some("SERIAL1".into());
         cert
@@ -1151,16 +1425,37 @@ async fn certificates_for_apps_that_sign() {
         for with_framework in [false, true] {
             let app = test_app(&dir.join(format!("{app_kind:?}-{with_framework}")));
             if with_framework {
-                info(&app.join("Frameworks/SideStoreApp.framework"), &[("CFBundleIdentifier", s("io.github.second-light.UpdateTest.ss"))]);
+                info(
+                    &app.join("Frameworks/SideStoreApp.framework"),
+                    &[(
+                        "CFBundleIdentifier",
+                        s("io.github.second-light.UpdateTest.ss"),
+                    )],
+                );
             }
-            let options = SignerOptions { app: app_kind, ..Default::default() };
+            let options = SignerOptions {
+                app: app_kind,
+                ..Default::default()
+            };
             let mut signer = Signer::new(Some(cert().await), options);
-            let r = signer.modify_bundle(&Bundle::new(&app).unwrap(), &None).await;
-            writeln!(out, "== {app_kind:?}, framework {with_framework}: {}", result(r)).unwrap();
+            let r = signer
+                .modify_bundle(&Bundle::new(&app).unwrap(), &None)
+                .await;
+            writeln!(
+                out,
+                "== {app_kind:?}, framework {with_framework}: {}",
+                result(r)
+            )
+            .unwrap();
             out += &tree(&app).join("\n");
             writeln!(out, "\n{}", plist_text(&app.join("Info.plist"))).unwrap();
             if with_framework {
-                writeln!(out, "{}", plist_text(&app.join("Frameworks/SideStoreApp.framework/Info.plist"))).unwrap();
+                writeln!(
+                    out,
+                    "{}",
+                    plist_text(&app.join("Frameworks/SideStoreApp.framework/Info.plist"))
+                )
+                .unwrap();
             }
         }
     }
@@ -1168,10 +1463,22 @@ async fn certificates_for_apps_that_sign() {
     let app = test_app(&dir.join("nop12"));
     let mut bare = cert().await;
     bare.p12_data = None;
-    let r = Signer::new(Some(bare), SignerOptions { app: SignerApp::SideStore, ..Default::default() })
-        .modify_bundle(&Bundle::new(&app).unwrap(), &None)
-        .await;
-    writeln!(out, "== no p12: {} {}", result(r), app.join("ALTCertificate.p12").exists()).unwrap();
+    let r = Signer::new(
+        Some(bare),
+        SignerOptions {
+            app: SignerApp::SideStore,
+            ..Default::default()
+        },
+    )
+    .modify_bundle(&Bundle::new(&app).unwrap(), &None)
+    .await;
+    writeln!(
+        out,
+        "== no p12: {} {}",
+        result(r),
+        app.join("ALTCertificate.p12").exists()
+    )
+    .unwrap();
     check("certificates-for-apps", &out);
 }
 
@@ -1193,16 +1500,29 @@ async fn tweaks() {
         ("appex", vec![appex.clone()], false),
         ("deb", vec![tweak_deb(&dir, true)], false),
         ("plain deb", vec![tweak_deb(&dir, false)], false),
-        ("several", vec![dylib.clone(), bundle.clone(), tweak_framework(&dir)], false),
+        (
+            "several",
+            vec![dylib.clone(), bundle.clone(), tweak_framework(&dir)],
+            false,
+        ),
     ];
     for (name, list, ellekit) in cases {
         let app = test_app(&dir.join(format!("app-{name}")));
-        let mut options = SignerOptions { tweaks: Some(list), ..Default::default() };
+        let mut options = SignerOptions {
+            tweaks: Some(list),
+            ..Default::default()
+        };
         options.features.support_ellekit = ellekit;
-        let r = Signer::new(None, options).modify_bundle(&Bundle::new(&app).unwrap(), &None).await;
+        let r = Signer::new(None, options)
+            .modify_bundle(&Bundle::new(&app).unwrap(), &None)
+            .await;
         writeln!(out, "== {name}: {}", result(r)).unwrap();
         out += &app_state(&app);
-        for lib in ["Frameworks/Sub.dylib", "Frameworks/Loose.framework/Loose", "Frameworks/DebTweak.dylib"] {
+        for lib in [
+            "Frameworks/Sub.dylib",
+            "Frameworks/Loose.framework/Loose",
+            "Frameworks/DebTweak.dylib",
+        ] {
             if app.join(lib).exists() {
                 writeln!(out, "-- {lib} loads {}", libraries(&app.join(lib))).unwrap();
             }
@@ -1230,8 +1550,13 @@ async fn tweaks() {
     ];
     for (name, path) in errors {
         let app = test_app(&dir.join(format!("err-{name}")));
-        let options = SignerOptions { tweaks: Some(vec![path]), ..Default::default() };
-        let r = Signer::new(None, options).modify_bundle(&Bundle::new(&app).unwrap(), &None).await;
+        let options = SignerOptions {
+            tweaks: Some(vec![path]),
+            ..Default::default()
+        };
+        let r = Signer::new(None, options)
+            .modify_bundle(&Bundle::new(&app).unwrap(), &None)
+            .await;
         writeln!(out, "== {name}: {}", result(r)).unwrap();
         writeln!(out, "-- libraries {}", libraries(&app.join("UpdateTest"))).unwrap();
     }
@@ -1257,13 +1582,22 @@ async fn tweak_links_are_skipped() {
     h.set_mtime(0);
     h.set_entry_type(tar::EntryType::Symlink);
     h.set_size(0);
-    tar.append_link(&mut h, "./usr/lib/Linked.dylib", "Real.dylib").unwrap();
+    tar.append_link(&mut h, "./usr/lib/Linked.dylib", "Real.dylib")
+        .unwrap();
     let data = tar.into_inner().unwrap();
     std::fs::write(dir.join("links.deb"), deb("data.tar", &data)).unwrap();
     let app = test_app(&dir.join("app"));
-    let options = SignerOptions { tweaks: Some(vec![dir.join("links.deb")]), ..Default::default() };
-    let r = Signer::new(None, options).modify_bundle(&Bundle::new(&app).unwrap(), &None).await;
-    check("tweak-links", &format!("{}\n{}", result(r), app_state(&app)));
+    let options = SignerOptions {
+        tweaks: Some(vec![dir.join("links.deb")]),
+        ..Default::default()
+    };
+    let r = Signer::new(None, options)
+        .modify_bundle(&Bundle::new(&app).unwrap(), &None)
+        .await;
+    check(
+        "tweak-links",
+        &format!("{}\n{}", result(r), app_state(&app)),
+    );
 }
 
 /// A .deb whose files are named to land outside its work folder: none may be written there.
@@ -1271,10 +1605,15 @@ async fn tweak_links_are_skipped() {
 async fn tweak_files_stay_in_their_folder() {
     let dir = scratch();
     // The work folder is <temp>/plume_tweak_<id>/deb_contents, so "../../" climbs to the temporary folder.
-    let climbed = std::env::temp_dir().join(format!("sidelight-climbed-{}.txt", std::process::id()));
-    let absolute = std::env::temp_dir().join(format!("sidelight-absolute-{}.txt", std::process::id()));
+    let climbed =
+        std::env::temp_dir().join(format!("sidelight-climbed-{}.txt", std::process::id()));
+    let absolute =
+        std::env::temp_dir().join(format!("sidelight-absolute-{}.txt", std::process::id()));
     let mut tar = tar::Builder::new(Vec::new());
-    for name in ["../../".to_owned() + climbed.file_name().unwrap().to_str().unwrap(), absolute.display().to_string()] {
+    for name in [
+        "../../".to_owned() + climbed.file_name().unwrap().to_str().unwrap(),
+        absolute.display().to_string(),
+    ] {
         let mut h = tar::Header::new_gnu();
         h.as_gnu_mut().unwrap().name[..name.len()].copy_from_slice(name.as_bytes());
         h.set_mtime(0);
@@ -1284,14 +1623,26 @@ async fn tweak_files_stay_in_their_folder() {
         h.set_cksum();
         tar.append(&h, b"oops".as_slice()).unwrap();
     }
-    std::fs::write(dir.join("climb.deb"), deb("data.tar", &tar.into_inner().unwrap())).unwrap();
+    std::fs::write(
+        dir.join("climb.deb"),
+        deb("data.tar", &tar.into_inner().unwrap()),
+    )
+    .unwrap();
     let app = Bundle::new(test_app(&dir.join("app"))).unwrap();
-    let r = sidelight_utils::Tweak::new(dir.join("climb.deb"), &app).await.unwrap().apply().await;
+    let r = sidelight_utils::Tweak::new(dir.join("climb.deb"), &app)
+        .await
+        .unwrap()
+        .apply()
+        .await;
     let escaped = (climbed.exists(), absolute.exists());
     let _ = std::fs::remove_file(&climbed);
     let _ = std::fs::remove_file(&absolute);
     assert_eq!(result(r), "ok");
-    assert_eq!(escaped, (false, false), "written outside the work folder (climbed, absolute)");
+    assert_eq!(
+        escaped,
+        (false, false),
+        "written outside the work folder (climbed, absolute)"
+    );
 }
 
 // ---- Signing ----
@@ -1302,14 +1653,25 @@ fn signed_state(app: &Path) -> String {
     for line in tree(app) {
         let name = line.split(' ').next().unwrap();
         let path = app.join(name);
-        let data = if path.is_file() { std::fs::read(&path).unwrap() } else { Vec::new() };
-        if data.starts_with(&[0xcf, 0xfa, 0xed, 0xfe]) || data.starts_with(&[0xca, 0xfe, 0xba, 0xbe]) {
+        let data = if path.is_file() {
+            std::fs::read(&path).unwrap()
+        } else {
+            Vec::new()
+        };
+        if data.starts_with(&[0xcf, 0xfa, 0xed, 0xfe])
+            || data.starts_with(&[0xca, 0xfe, 0xba, 0xbe])
+        {
             let ents = MachO::new(&path).unwrap().entitlements().clone();
             let mut text = Vec::new();
             if let Some(ents) = ents {
                 Value::Dictionary(ents).to_writer_xml(&mut text).unwrap();
             }
-            writeln!(out, "{name} program, entitlements {}", String::from_utf8_lossy(&text).replace('\n', " ")).unwrap();
+            writeln!(
+                out,
+                "{name} program, entitlements {}",
+                String::from_utf8_lossy(&text).replace('\n', " ")
+            )
+            .unwrap();
         } else if name.ends_with("CodeResources") {
             writeln!(out, "{name} seal").unwrap();
         } else {
@@ -1323,20 +1685,35 @@ fn signed_state(app: &Path) -> String {
 async fn signing() {
     let dir = scratch();
     let mut out = String::new();
-    let profile = sidelight_core::MobileProvision::load_with_path(signing_fixture("profile.mobileprovision")).unwrap();
+    let profile =
+        sidelight_core::MobileProvision::load_with_path(signing_fixture("profile.mobileprovision"))
+            .unwrap();
     writeln!(out, "profile for {:?}", profile.bundle_id()).unwrap();
     let ents = dir.join("chosen.plist");
     std::fs::write(
         &ents,
-        plist_xml(&[("application-identifier", s("CHOSEN.id")), ("get-task-allow", Value::Boolean(true))]),
+        plist_xml(&[
+            ("application-identifier", s("CHOSEN.id")),
+            ("get-task-allow", Value::Boolean(true)),
+        ]),
     )
     .unwrap();
 
     for (name, mode, single, custom) in [
         ("ad hoc", SignerMode::Adhoc, false, false),
         ("certificate", SignerMode::Pem, false, false),
-        ("certificate, one profile, chosen entitlements", SignerMode::Pem, true, true),
-        ("certificate, chosen entitlements ignored", SignerMode::Pem, false, true),
+        (
+            "certificate, one profile, chosen entitlements",
+            SignerMode::Pem,
+            true,
+            true,
+        ),
+        (
+            "certificate, chosen entitlements ignored",
+            SignerMode::Pem,
+            false,
+            true,
+        ),
         ("no change", SignerMode::None, false, false),
     ] {
         let app = test_app(&dir.join(name));
@@ -1344,14 +1721,31 @@ async fn signing() {
         info(
             &ext,
             &[
-                ("CFBundleIdentifier", s("io.github.second-light.UpdateTest.ext")),
+                (
+                    "CFBundleIdentifier",
+                    s("io.github.second-light.UpdateTest.ext"),
+                ),
                 ("CFBundleExecutable", s("Ext")),
             ],
         );
         std::fs::copy(signing_fixture("Tweak.dylib"), ext.join("Ext")).unwrap();
-        info(&app.join("Frameworks/F.framework"), &[("CFBundleIdentifier", s("f.fw")), ("CFBundleExecutable", s("F"))]);
-        std::fs::copy(signing_fixture("Tweak.dylib"), app.join("Frameworks/F.framework/F")).unwrap();
-        std::fs::copy(signing_fixture("Tweak.dylib"), app.join("Frameworks/lib.dylib")).unwrap();
+        info(
+            &app.join("Frameworks/F.framework"),
+            &[
+                ("CFBundleIdentifier", s("f.fw")),
+                ("CFBundleExecutable", s("F")),
+            ],
+        );
+        std::fs::copy(
+            signing_fixture("Tweak.dylib"),
+            app.join("Frameworks/F.framework/F"),
+        )
+        .unwrap();
+        std::fs::copy(
+            signing_fixture("Tweak.dylib"),
+            app.join("Frameworks/lib.dylib"),
+        )
+        .unwrap();
         info(&app.join("Res.bundle"), &[("CFBundleName", s("Res"))]);
         write(&app.join("Res.bundle/r.txt"), "r");
 
@@ -1363,7 +1757,10 @@ async fn signing() {
             ),
             _ => None,
         };
-        let mut options = SignerOptions { mode, ..Default::default() };
+        let mut options = SignerOptions {
+            mode,
+            ..Default::default()
+        };
         options.embedding.single_profile = single;
         if custom {
             options.custom_entitlements = Some(ents.clone());
@@ -1384,7 +1781,11 @@ async fn signing() {
     // A profile for another app is used when none matches; one that matches is used for its own app.
     let app = test_app(&dir.join("other profile"));
     let mut signer = Signer::new(
-        Some(CertificateIdentity::new_with_paths(Some(vec![signing_fixture("identity.pem")])).await.unwrap()),
+        Some(
+            CertificateIdentity::new_with_paths(Some(vec![signing_fixture("identity.pem")]))
+                .await
+                .unwrap(),
+        ),
         SignerOptions::default(),
     );
     signer.provisioning_files.push(profile.clone());

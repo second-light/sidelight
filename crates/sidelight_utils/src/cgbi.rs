@@ -24,7 +24,9 @@ fn convert(png: &[u8]) -> Option<Vec<u8>> {
     let mut rest = &png[8..];
     while rest.len() >= 12 {
         let length = u32::from_be_bytes(rest[..4].try_into().ok()?) as usize;
-        let (kind, Some(body)) = (&rest[4..8], rest.get(8..8 + length)) else { break };
+        let (kind, Some(body)) = (&rest[4..8], rest.get(8..8 + length)) else {
+            break;
+        };
         match kind {
             b"CgBI" => {}
             b"IDAT" => deflated.extend_from_slice(body),
@@ -50,7 +52,9 @@ fn convert(png: &[u8]) -> Option<Vec<u8>> {
     let line = width.checked_mul(4)? + 1;
 
     let mut filtered = Vec::new();
-    DeflateDecoder::new(deflated.as_slice()).read_to_end(&mut filtered).ok()?;
+    DeflateDecoder::new(deflated.as_slice())
+        .read_to_end(&mut filtered)
+        .ok()?;
     if filtered.len() < height.checked_mul(line)? {
         return None;
     }
@@ -61,7 +65,8 @@ fn convert(png: &[u8]) -> Option<Vec<u8>> {
     for stored in filtered.chunks_exact(line).take(height) {
         let row = unfilter(stored[0], &stored[1..], &above);
         rows.push(0);
-        row.chunks_exact(4).for_each(|pixel| rows.extend(straight(pixel)));
+        row.chunks_exact(4)
+            .for_each(|pixel| rows.extend(straight(pixel)));
         above = row;
     }
     let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());

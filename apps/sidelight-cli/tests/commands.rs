@@ -18,8 +18,9 @@ fn fixtures() -> PathBuf {
 }
 
 fn accounts(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join(format!("../../crates/sidelight_store/tests/fixtures/{name}"))
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!(
+        "../../crates/sidelight_store/tests/fixtures/{name}"
+    ))
 }
 
 /// One folder per case, standing in for the user's data folder and temporary files.

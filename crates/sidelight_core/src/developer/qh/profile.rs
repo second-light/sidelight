@@ -8,9 +8,14 @@ use crate::Error;
 use crate::developer::DeveloperSession;
 
 impl DeveloperSession {
-    pub async fn qh_get_profile(&self, team_id: &str, app_id_id: &str) -> Result<ProfilesResponse, Error> {
+    pub async fn qh_get_profile(
+        &self,
+        team_id: &str,
+        app_id_id: &str,
+    ) -> Result<ProfilesResponse, Error> {
         let fields = [("teamId", team_id.into()), ("appIdId", app_id_id.into())];
-        self.qh("ios/downloadTeamProvisioningProfile", &fields).await
+        self.qh("ios/downloadTeamProvisioningProfile", &fields)
+            .await
     }
 }
 

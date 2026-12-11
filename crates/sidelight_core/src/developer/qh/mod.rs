@@ -17,9 +17,18 @@ use crate::Error;
 
 impl DeveloperSession {
     /// `action` (such as "ios/listDevices") with `fields`, in this order; the reply read as `T`.
-    async fn qh<T: DeserializeOwned>(&self, action: &str, fields: &[(&str, Value)]) -> Result<T, Error> {
-        let body = fields.iter().map(|(name, value)| (name.to_string(), value.clone())).collect::<Dictionary>();
-        let reply = self.qh_send_request(&format!("{SERVICES}/QH65B2/{action}.action"), body).await?;
+    async fn qh<T: DeserializeOwned>(
+        &self,
+        action: &str,
+        fields: &[(&str, Value)],
+    ) -> Result<T, Error> {
+        let body = fields
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.clone()))
+            .collect::<Dictionary>();
+        let reply = self
+            .qh_send_request(&format!("{SERVICES}/QH65B2/{action}.action"), body)
+            .await?;
         Ok(plist::from_value(&Value::Dictionary(reply))?)
     }
 }
@@ -49,8 +58,14 @@ impl QHResponseMeta {
         Error::DeveloperApi {
             url,
             result_code: self.result_code.as_signed().unwrap_or(0),
-            http_code: self.http_code.and_then(|code| code.as_signed()).map(|code| code as u16),
-            message: self.user_string.or(self.result_string).unwrap_or_else(|| "Unknown API error".into()),
+            http_code: self
+                .http_code
+                .and_then(|code| code.as_signed())
+                .map(|code| code as u16),
+            message: self
+                .user_string
+                .or(self.result_string)
+                .unwrap_or_else(|| "Unknown API error".into()),
         }
     }
 }

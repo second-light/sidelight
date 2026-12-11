@@ -8,7 +8,8 @@ use crate::developer::DeveloperSession;
 
 impl DeveloperSession {
     pub async fn qh_get_account_info(&self, team_id: &str) -> Result<ViewDeveloperResponse, Error> {
-        self.qh("viewDeveloper", &[("teamId", team_id.into())]).await
+        self.qh("viewDeveloper", &[("teamId", team_id.into())])
+            .await
     }
 }
 

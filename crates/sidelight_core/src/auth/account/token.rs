@@ -27,7 +27,12 @@ impl Account {
         let (sk, c) = (data("sk")?, data("c")?);
 
         let mac = <Hmac<Sha256> as KeyInit>::new_from_slice(sk).unwrap();
-        let checksum = mac.chain_update("apptokens").chain_update(dsid).chain_update(app).finalize().into_bytes();
+        let checksum = mac
+            .chain_update("apptokens")
+            .chain_update(dsid)
+            .chain_update(app)
+            .finalize()
+            .into_bytes();
         let headers = Self::gsa_headers(&anisette)?;
         let request = Dictionary::from_iter([
             ("app".to_string(), Value::Array(vec![app.into()])),
@@ -41,13 +46,19 @@ impl Account {
         let reply = self.send_gsa(headers, Self::gsa_body(request)?).await?;
         check_error(&reply)?;
 
-        let sealed = reply.get("et").and_then(Value::as_data).ok_or(Error::Parse)?;
+        let sealed = reply
+            .get("et")
+            .and_then(Value::as_data)
+            .ok_or(Error::Parse)?;
         if sealed.len() < SEALED.len() + 16 + 16 {
             return Err(Error::Parse);
         }
         let (header, rest) = sealed.split_at(SEALED.len());
         if header != SEALED {
-            return Err(Error::AuthSrpWithMessage(0, "Encrypted token is in an unknown format.".into()));
+            return Err(Error::AuthSrpWithMessage(
+                0,
+                "Encrypted token is in an unknown format.".into(),
+            ));
         }
         if sk.len() != 32 {
             return Err(Error::Parse);
@@ -61,7 +72,13 @@ impl Account {
         )?;
 
         let tokens: Dictionary = plist::from_bytes(&token).map_err(|_| Error::Parse)?;
-        let token = tokens.get("t").and_then(Value::as_dictionary).and_then(|t| t.get(app)?.as_dictionary());
-        token.and_then(|t| t.get("token")?.as_string()).map(str::to_string).ok_or(Error::Parse)
+        let token = tokens
+            .get("t")
+            .and_then(Value::as_dictionary)
+            .and_then(|t| t.get(app)?.as_dictionary());
+        token
+            .and_then(|t| t.get("token")?.as_string())
+            .map(str::to_string)
+            .ok_or(Error::Parse)
     }
 }

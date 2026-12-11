@@ -19,7 +19,10 @@ pub async fn parse_response(res: Result<Response, reqwest::Error>) -> Result<Dic
     let res = res?;
     let status = res.status();
     if !status.is_success() {
-        return Err(Error::GeneralHttpError { url: res.url().to_string(), status: status.as_u16() });
+        return Err(Error::GeneralHttpError {
+            url: res.url().to_string(),
+            status: status.as_u16(),
+        });
     }
     let mut reply: Dictionary = plist::from_bytes(res.text().await?.as_bytes())?;
     match reply.remove("Response") {
@@ -30,11 +33,21 @@ pub async fn parse_response(res: Result<Response, reqwest::Error>) -> Result<Dic
 
 /// Apple's error code in a reply (in its `Status`, or at the top): any but 0 is an error, with Apple's words.
 pub fn check_error(res: &Dictionary) -> Result<(), Error> {
-    let status = res.get("Status").and_then(Value::as_dictionary).unwrap_or(res);
-    match status.get("ec").and_then(Value::as_signed_integer).unwrap_or(0) {
+    let status = res
+        .get("Status")
+        .and_then(Value::as_dictionary)
+        .unwrap_or(res);
+    match status
+        .get("ec")
+        .and_then(Value::as_signed_integer)
+        .unwrap_or(0)
+    {
         0 => Ok(()),
         ec => {
-            let em = status.get("em").and_then(Value::as_string).unwrap_or("Apple gave no reason");
+            let em = status
+                .get("em")
+                .and_then(Value::as_string)
+                .unwrap_or("Apple gave no reason");
             Err(Error::AuthSrpWithMessage(ec, em.into()))
         }
     }
@@ -52,7 +65,10 @@ impl Account {
         headers.insert(CONTENT_TYPE, HeaderValue::from_static("text/x-xml-plist"));
         headers.insert(ACCEPT, HeaderValue::from_static("*/*"));
         headers.insert(USER_AGENT, value(&anisette.user_agent)?);
-        headers.insert("X-MMe-Client-Info", value(&anisette.get_header("x-mme-client-info")?)?);
+        headers.insert(
+            "X-MMe-Client-Info",
+            value(&anisette.get_header("x-mme-client-info")?)?,
+        );
         Ok(headers)
     }
 
@@ -60,7 +76,8 @@ impl Account {
     fn gsa_body(request: Dictionary) -> Result<Vec<u8>, Error> {
         let header = Dictionary::from_iter([("Version".to_string(), Value::from("1.0.1"))]);
         let body = Dictionary::from_iter(
-            [("Header", header), ("Request", request)].map(|(k, v)| (k.to_string(), Value::from(v))),
+            [("Header", header), ("Request", request)]
+                .map(|(k, v)| (k.to_string(), Value::from(v))),
         );
         let mut bytes = Vec::new();
         plist::to_writer_xml(&mut bytes, &body)?;
@@ -68,6 +85,14 @@ impl Account {
     }
 
     async fn send_gsa(&self, headers: HeaderMap, body: Vec<u8>) -> Result<Dictionary, Error> {
-        parse_response(self.client.post(GSA).headers(headers).body(body).send().await).await
+        parse_response(
+            self.client
+                .post(GSA)
+                .headers(headers)
+                .body(body)
+                .send()
+                .await,
+        )
+        .await
     }
 }

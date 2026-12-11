@@ -41,11 +41,14 @@ impl DeveloperSession {
         let wanted: HashSet<&str> = entitlements.keys().map(String::as_str).collect();
         let gives_one = |capability: &Capability| {
             let keys = capability.attributes.entitlements.iter().flatten();
-            keys.into_iter().any(|entitlement| wanted.contains(entitlement.profile_key.as_str()))
+            keys.into_iter()
+                .any(|entitlement| wanted.contains(entitlement.profile_key.as_str()))
         };
         let capabilities = self.v1_list_capabilities(team).await?.data.into_iter();
-        let capabilities = capabilities.filter(|c| !NOT_FOR_FREE_ACCOUNTS.contains(&c.id.as_str()) && gives_one(c));
-        self.v1_update_app_id(team, identifier, capabilities.map(|c| c.id).collect()).await?;
+        let capabilities = capabilities
+            .filter(|c| !NOT_FOR_FREE_ACCOUNTS.contains(&c.id.as_str()) && gives_one(c));
+        self.v1_update_app_id(team, identifier, capabilities.map(|c| c.id).collect())
+            .await?;
         Ok(())
     }
 }

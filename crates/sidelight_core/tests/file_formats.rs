@@ -9,8 +9,8 @@ use std::sync::Once;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use apple_codesign::{MachOSigner, SettingsScope, SigningSettings, UniversalBinaryBuilder};
-use sidelight_core::{CertificateIdentity, MachO, MachOExt, MobileProvision};
 use sha2::{Digest, Sha256};
+use sidelight_core::{CertificateIdentity, MachO, MachOExt, MobileProvision};
 
 fn signing_fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

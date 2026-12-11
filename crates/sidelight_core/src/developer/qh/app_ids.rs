@@ -9,22 +9,45 @@ use crate::developer::{DeveloperSession, letters_only};
 
 impl DeveloperSession {
     pub async fn qh_list_app_ids(&self, team_id: &str) -> Result<AppIDsResponse, Error> {
-        self.qh("ios/listAppIds", &[("teamId", team_id.into())]).await
+        self.qh("ios/listAppIds", &[("teamId", team_id.into())])
+            .await
     }
 
-    pub async fn qh_add_app_id(&self, team_id: &str, name: &str, identifier: &str) -> Result<AppIDResponse, Error> {
-        let fields =
-            [("teamId", team_id.into()), ("name", letters_only(name).into()), ("identifier", identifier.into())];
+    pub async fn qh_add_app_id(
+        &self,
+        team_id: &str,
+        name: &str,
+        identifier: &str,
+    ) -> Result<AppIDResponse, Error> {
+        let fields = [
+            ("teamId", team_id.into()),
+            ("name", letters_only(name).into()),
+            ("identifier", identifier.into()),
+        ];
         self.qh("ios/addAppId", &fields).await
     }
 
     /// The App ID for this bundle identifier.
-    pub async fn qh_get_app_id(&self, team_id: &str, identifier: &str) -> Result<Option<AppID>, Error> {
-        Ok(self.qh_list_app_ids(team_id).await?.app_ids.into_iter().find(|app_id| app_id.identifier == identifier))
+    pub async fn qh_get_app_id(
+        &self,
+        team_id: &str,
+        identifier: &str,
+    ) -> Result<Option<AppID>, Error> {
+        Ok(self
+            .qh_list_app_ids(team_id)
+            .await?
+            .app_ids
+            .into_iter()
+            .find(|app_id| app_id.identifier == identifier))
     }
 
     /// The App ID, registered first if the team hasn't one.
-    pub async fn qh_ensure_app_id(&self, team_id: &str, name: &str, identifier: &str) -> Result<AppID, Error> {
+    pub async fn qh_ensure_app_id(
+        &self,
+        team_id: &str,
+        name: &str,
+        identifier: &str,
+    ) -> Result<AppID, Error> {
         match self.qh_get_app_id(team_id, identifier).await? {
             Some(app_id) => Ok(app_id),
             None => Ok(self.qh_add_app_id(team_id, name, identifier).await?.app_id),

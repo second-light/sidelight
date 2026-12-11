@@ -23,8 +23,15 @@ pub struct SignerOptions {
 impl SignerOptions {
     /// The starting choices for a known app: LiveContainer carries one profile for everything inside it.
     pub fn new_for_app(app: SignerApp) -> Self {
-        let single_profile = matches!(app, SignerApp::LiveContainer | SignerApp::LiveContainerAndSideStore);
-        Self { app, embedding: SignerEmbedding { single_profile }, ..Self::default() }
+        let single_profile = matches!(
+            app,
+            SignerApp::LiveContainer | SignerApp::LiveContainerAndSideStore
+        );
+        Self {
+            app,
+            embedding: SignerEmbedding { single_profile },
+            ..Self::default()
+        }
     }
 }
 
@@ -165,7 +172,9 @@ const BY_NAME: [(&str, SignerApp); 14] = [
 
 impl SignerApp {
     pub fn from_bundle_identifier(identifier: Option<impl AsRef<str>>) -> Self {
-        let Some(identifier) = identifier else { return Self::Default };
+        let Some(identifier) = identifier else {
+            return Self::Default;
+        };
         let identifier = identifier.as_ref();
         BY_IDENTIFIER
             .iter()
@@ -179,7 +188,9 @@ impl SignerApp {
         name: Option<impl AsRef<str>>,
     ) -> Self {
         let by_identifier = Self::from_bundle_identifier(identifier);
-        let Some(name) = name.filter(|_| by_identifier == Self::Default) else { return by_identifier };
+        let Some(name) = name.filter(|_| by_identifier == Self::Default) else {
+            return by_identifier;
+        };
         let plain: String = name
             .as_ref()
             .chars()

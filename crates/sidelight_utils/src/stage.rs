@@ -8,7 +8,13 @@ use uuid::Uuid;
 
 use crate::Error;
 
-const KINDS: [&str; 5] = ["stage_", "tweak_", "ellekit_", "mac_stage_", "device_service_"];
+const KINDS: [&str; 5] = [
+    "stage_",
+    "tweak_",
+    "ellekit_",
+    "mac_stage_",
+    "device_service_",
+];
 const LOCK: &str = ".in-use";
 const TRASH: &str = "trash_";
 
@@ -30,7 +36,10 @@ impl Stage {
         // Locked under another name, then renamed: a `.in-use` is never seen unlocked while in use.
         let pending = stage.dir.join(".in-use.new");
         let lock = fs::File::create(&pending)?;
-        if let Err(e) = lock.lock().and_then(|()| fs::rename(&pending, stage.dir.join(LOCK))) {
+        if let Err(e) = lock
+            .lock()
+            .and_then(|()| fs::rename(&pending, stage.dir.join(LOCK)))
+        {
             // Left as `.in-use.new`, it counts as a folder without a lock: removed a day on.
             log::warn!("No lock for the work folder {}: {e}", stage.dir.display());
         }
@@ -123,7 +132,10 @@ mod tests {
         fs::File::create(crashed.join(LOCK)).unwrap();
         let two_days_ago = SystemTime::now() - Duration::from_secs(2 * 24 * 60 * 60);
         for dir in [&old, &other, &victim] {
-            fs::File::open(dir).unwrap().set_modified(two_days_ago).unwrap();
+            fs::File::open(dir)
+                .unwrap()
+                .set_modified(two_days_ago)
+                .unwrap();
         }
 
         remove_left_stages();

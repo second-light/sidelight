@@ -28,14 +28,21 @@ impl Package {
         fs::copy(&package_file, &copy)?;
 
         let mut zip = ZipArchive::new(fs::File::open(&copy)?)?;
-        let entries: Vec<String> =
-            (0..zip.len()).filter_map(|i| Some(zip.by_index(i).ok()?.name().to_owned())).collect();
+        let entries: Vec<String> = (0..zip.len())
+            .filter_map(|i| Some(zip.by_index(i).ok()?.name().to_owned()))
+            .collect();
         let info_path = app_info_plist(&entries).ok_or(Error::PackageInfoPlistMissing)?;
         let info: Dictionary = plist::from_bytes(&read_entry(&mut zip, info_path)?)?;
         let app_folder = info_path.trim_end_matches("/Info.plist").to_owned();
         let app_icon_data = icon(&mut zip, &app_folder, &info);
 
-        Ok(Self { package_file: copy, stage: Arc::new(stage), info, entries, app_icon_data })
+        Ok(Self {
+            package_file: copy,
+            stage: Arc::new(stage),
+            info,
+            entries,
+            app_icon_data,
+        })
     }
 
     /// The copy in the work folder.
@@ -71,7 +78,11 @@ impl Package {
     /// Starts the choices afresh for the kind of app this is: LiveContainer with SideStore inside is told by
     /// SideStore's framework, every other kind by its bundle ID.
     pub fn load_into_signer_options(&self, settings: &mut SignerOptions) {
-        let app = if self.entries.iter().any(|e| e.contains("SideStoreApp.framework")) {
+        let app = if self
+            .entries
+            .iter()
+            .any(|e| e.contains("SideStoreApp.framework"))
+        {
             SignerApp::LiveContainerAndSideStore
         } else {
             SignerApp::from_bundle_identifier(self.get_bundle_identifier())
@@ -92,10 +103,9 @@ impl PlistInfoTrait for Package {
 
 /// The app's own Info.plist: `Payload/<app>/Info.plist`, the first listed if there are several.
 fn app_info_plist(entries: &[String]) -> Option<&str> {
-    entries
-        .iter()
-        .map(String::as_str)
-        .find(|e| e.starts_with("Payload/") && e.ends_with("/Info.plist") && e.matches('/').count() == 2)
+    entries.iter().map(String::as_str).find(|e| {
+        e.starts_with("Payload/") && e.ends_with("/Info.plist") && e.matches('/').count() == 2
+    })
 }
 
 fn read_entry(zip: &mut ZipArchive<fs::File>, name: &str) -> Result<Vec<u8>, Error> {
@@ -108,17 +118,29 @@ fn read_entry(zip: &mut ZipArchive<fs::File>, name: &str) -> Result<Vec<u8>, Err
 /// top-level list; each is tried at 3x, 2x, 1x and plain, and the first file with anything in it is used.
 fn icon(zip: &mut ZipArchive<fs::File>, app_folder: &str, info: &Dictionary) -> Option<Vec<u8>> {
     let strings = |list: Option<&Value>| {
-        let list = list.and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
-        list.iter().filter_map(Value::as_string).map(str::to_owned).collect::<Vec<_>>()
+        let list = list
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        list.iter()
+            .filter_map(Value::as_string)
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
     };
     let primary = |key: &str| {
         let icons = info.get(key).and_then(Value::as_dictionary);
-        let primary = icons.and_then(|d| d.get("CFBundlePrimaryIcon")).and_then(Value::as_dictionary);
+        let primary = icons
+            .and_then(|d| d.get("CFBundlePrimaryIcon"))
+            .and_then(Value::as_dictionary);
         strings(primary.and_then(|d| d.get("CFBundleIconFiles")))
     };
     let mut names: Vec<String> = Vec::new();
-    for name in [primary("CFBundleIcons"), primary("CFBundleIcons~ipad"), strings(info.get("CFBundleIconFiles"))]
-        .concat()
+    for name in [
+        primary("CFBundleIcons"),
+        primary("CFBundleIcons~ipad"),
+        strings(info.get("CFBundleIconFiles")),
+    ]
+    .concat()
     {
         if !names.contains(&name) {
             names.push(name);
@@ -144,7 +166,9 @@ fn add_folder(
 ) -> Result<(), Error> {
     for entry in fs::read_dir(folder)? {
         let path = entry?.path();
-        let relative = path.strip_prefix(root).map_err(|_| Error::PackageInfoPlistMissing)?;
+        let relative = path
+            .strip_prefix(root)
+            .map_err(|_| Error::PackageInfoPlistMissing)?;
         let name = relative.to_string_lossy().replace('\\', "/");
         if path.is_file() {
             zip.start_file(name, options)?;

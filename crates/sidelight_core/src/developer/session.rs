@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use omnisette::AnisetteConfiguration;
 use plist::{Dictionary, Value};
-use reqwest::header::{ACCEPT, ACCEPT_LANGUAGE, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue, USER_AGENT};
+use reqwest::header::{
+    ACCEPT, ACCEPT_LANGUAGE, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue, USER_AGENT,
+};
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
@@ -34,15 +36,34 @@ pub(super) enum Method {
 impl DeveloperSession {
     /// For a new sign-in: the account's ID, and the app token for Xcode, asked for now.
     pub async fn using_account(account: Account) -> Result<Self, Error> {
-        let adsid = account.spd.as_ref().and_then(|spd| spd.get("adsid")?.as_string()).ok_or(Error::Parse)?.to_string();
+        let adsid = account
+            .spd
+            .as_ref()
+            .and_then(|spd| spd.get("adsid")?.as_string())
+            .ok_or(Error::Parse)?
+            .to_string();
         let xcode_gs_token = account.get_app_token("com.apple.gs.xcode.auth").await?;
-        Ok(DeveloperSession { anisette: account.anisette, client: account.client, adsid, xcode_gs_token })
+        Ok(DeveloperSession {
+            anisette: account.anisette,
+            client: account.client,
+            adsid,
+            xcode_gs_token,
+        })
     }
 
     /// For a saved sign-in, through the active route, and checked by listing the account's teams.
-    pub async fn new(adsid: String, xcode_gs_token: String, config: AnisetteConfiguration) -> Result<Self, Error> {
+    pub async fn new(
+        adsid: String,
+        xcode_gs_token: String,
+        config: AnisetteConfiguration,
+    ) -> Result<Self, Error> {
         let anisette = Arc::new(Mutex::new(AnisetteData::new(config).await?));
-        let session = DeveloperSession { anisette, client: crate::client()?, adsid, xcode_gs_token };
+        let session = DeveloperSession {
+            anisette,
+            client: crate::client()?,
+            adsid,
+            xcode_gs_token,
+        };
         session.qh_list_teams().await?;
         Ok(session)
     }
@@ -66,18 +87,32 @@ impl DeveloperSession {
     }
 
     /// A plist request, `body` with a request ID added. A reply whose result code isn't 0 is Apple's error.
-    pub(super) async fn qh_send_request(&self, url: &str, mut body: Dictionary) -> Result<Dictionary, Error> {
+    pub(super) async fn qh_send_request(
+        &self,
+        url: &str,
+        mut body: Dictionary,
+    ) -> Result<Dictionary, Error> {
         let result = async {
             let plist = HeaderValue::from_static("text/x-xml-plist");
-            let mut headers = HeaderMap::from_iter([(CONTENT_TYPE, plist.clone()), (ACCEPT, plist)]);
+            let mut headers =
+                HeaderMap::from_iter([(CONTENT_TYPE, plist.clone()), (ACCEPT, plist)]);
             self.add_identity(&mut headers)?;
             self.add_anisette(&mut headers).await?;
 
-            body.insert("requestId".into(), Uuid::new_v4().to_string().to_uppercase().into());
+            body.insert(
+                "requestId".into(),
+                Uuid::new_v4().to_string().to_uppercase().into(),
+            );
             let mut bytes = Vec::new();
             plist::to_writer_xml(&mut bytes, &body)?;
             log::debug!("QH Request to {url}: {body:?}");
-            let reply = self.client.post(url).headers(headers).body(bytes).send().await?;
+            let reply = self
+                .client
+                .post(url)
+                .headers(headers)
+                .body(bytes)
+                .send()
+                .await?;
             let reply: Dictionary = plist::from_bytes(&reply.bytes().await?)?;
             log::debug!("QH Response from {url}: {reply:?}");
 
@@ -101,9 +136,18 @@ impl DeveloperSession {
     ) -> Result<serde_json::Value, Error> {
         let result = async {
             let mut headers = HeaderMap::from_iter([
-                (CONTENT_TYPE, HeaderValue::from_static("application/vnd.api+json")),
-                (ACCEPT, HeaderValue::from_static("application/json, text/plain, */*")),
-                (HeaderName::from_static("x-requested-with"), HeaderValue::from_static("XMLHttpRequest")),
+                (
+                    CONTENT_TYPE,
+                    HeaderValue::from_static("application/vnd.api+json"),
+                ),
+                (
+                    ACCEPT,
+                    HeaderValue::from_static("application/json, text/plain, */*"),
+                ),
+                (
+                    HeaderName::from_static("x-requested-with"),
+                    HeaderValue::from_static("XMLHttpRequest"),
+                ),
             ]);
             self.add_identity(&mut headers)?;
             if method == Method::Get {
@@ -116,11 +160,18 @@ impl DeveloperSession {
                 Method::Patch => self.client.patch(url),
             };
             log::debug!("V1 Request to {url}: {body:?}");
-            let reply = request.headers(headers).json(&body).send().await?.text().await?;
+            let reply = request
+                .headers(headers)
+                .json(&body)
+                .send()
+                .await?
+                .text()
+                .await?;
             log::debug!("V1 Response from {url}: {reply}");
 
             let reply: serde_json::Value = serde_json::from_str(&reply)?;
-            let errors = serde_json::from_value::<V1ErrorResponse>(reply.clone()).map(|answer| answer.errors);
+            let errors = serde_json::from_value::<V1ErrorResponse>(reply.clone())
+                .map(|answer| answer.errors);
             match errors.as_deref() {
                 Ok([first, ..]) => Err(first.to_error(url.into())),
                 _ => Ok(reply),
@@ -145,15 +196,26 @@ impl DeveloperSession {
         let anisette = AnisetteData::current(&self.anisette).await?;
         headers.extend(anisette.header_map()?);
         if let Ok(locale) = anisette.get_header("x-apple-locale") {
-            headers.insert("X-Apple-Locale", HeaderValue::from_str(&locale).map_err(|_| Error::Parse)?);
+            headers.insert(
+                "X-Apple-Locale",
+                HeaderValue::from_str(&locale).map_err(|_| Error::Parse)?,
+            );
         }
         Ok(())
     }
 
     /// Adds the outcome to the result log, by service.
     async fn record<T>(&self, url: &str, result: &Result<T, Error>) {
-        let outcome = result.as_ref().map_or_else(results::outcome, |_| "ok".into());
-        let dir = self.anisette.lock().await.config.configuration_path().clone();
+        let outcome = result
+            .as_ref()
+            .map_or_else(results::outcome, |_| "ok".into());
+        let dir = self
+            .anisette
+            .lock()
+            .await
+            .config
+            .configuration_path()
+            .clone();
         results::record(&dir, &results::endpoint(url), None, &outcome);
     }
 }

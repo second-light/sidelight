@@ -112,14 +112,23 @@ pub async fn execute(args: AccountArgs) -> Result<()> {
         AccountCommand::Devices(args) => {
             let (session, team) = with_team(args.team_id).await?;
             let mut devices = session.qh_list_devices(&team).await?.devices;
-            devices.retain(|d| args.platform.as_deref().is_none_or(|p| platform(d).eq_ignore_ascii_case(p)));
-            devices.iter().for_each(|d| sidelight_utils::log_mask::hide(&d.name));
+            devices.retain(|d| {
+                args.platform
+                    .as_deref()
+                    .is_none_or(|p| platform(d).eq_ignore_ascii_case(p))
+            });
+            devices
+                .iter()
+                .for_each(|d| sidelight_utils::log_mask::hide(&d.name));
             log::info!("{devices:#?}");
             Ok(())
         }
         AccountCommand::RegisterDevice(args) => {
             let (session, team) = with_team(args.team_id).await?;
-            let device = session.qh_add_device(&team, &args.name, &args.udid).await?.device;
+            let device = session
+                .qh_add_device(&team, &args.name, &args.udid)
+                .await?
+                .device;
             log::info!("{device:#?}");
             Ok(())
         }
@@ -144,12 +153,16 @@ async fn with_team(team: Option<String>) -> Result<(DeveloperSession, String)> {
 /// Whether `word` (none: any) is one of `text`'s words, case ignored.
 fn has_word(text: &str, word: Option<&str>) -> bool {
     let Some(word) = word else { return true };
-    text.split(|c: char| !c.is_alphanumeric()).any(|w| w.eq_ignore_ascii_case(word))
+    text.split(|c: char| !c.is_alphanumeric())
+        .any(|w| w.eq_ignore_ascii_case(word))
 }
 
 /// A certificate's type by its name, else by the certificate's own ("Apple Development: <name>").
 fn kind(certificate: &Cert) -> &str {
-    certificate.cert_type.as_ref().map_or(&certificate.name, |t| &t.name)
+    certificate
+        .cert_type
+        .as_ref()
+        .map_or(&certificate.name, |t| &t.name)
 }
 
 /// Apple lists Apple TVs and watches under the `ios` platform; their class tells them apart.
@@ -187,8 +200,12 @@ async fn login(args: LoginArgs) -> Result<()> {
     };
 
     println!("Logging in...");
-    let account = Account::login(|| Ok((email.clone(), password.clone())), ask_code, anisette).await?;
-    saved_accounts().await?.accounts_add_from_session(email, account).await?;
+    let account =
+        Account::login(|| Ok((email.clone(), password.clone())), ask_code, anisette).await?;
+    saved_accounts()
+        .await?
+        .accounts_add_from_session(email, account)
+        .await?;
     log::info!("Successfully logged in and account saved.");
     Ok(())
 }
@@ -216,8 +233,14 @@ fn ask_code(request: TwoFactorRequest) -> Result<TwoFactorAction, String> {
     let picked = match phones.len() {
         1 => 0,
         _ => {
-            let labels: Vec<_> = phones.iter().map(|p| format!("Phone ending in {}", p.last_two_digits)).collect();
-            let select = Select::new().with_prompt("Send SMS to which number?").items(&labels).default(0);
+            let labels: Vec<_> = phones
+                .iter()
+                .map(|p| format!("Phone ending in {}", p.last_two_digits))
+                .collect();
+            let select = Select::new()
+                .with_prompt("Send SMS to which number?")
+                .items(&labels)
+                .default(0);
             select.interact().map_err(|e| e.to_string())?
         }
     };
@@ -226,7 +249,9 @@ fn ask_code(request: TwoFactorRequest) -> Result<TwoFactorAction, String> {
 
 async fn logout() -> Result<()> {
     let mut accounts = saved_accounts().await?;
-    let current = accounts.selected_account().ok_or_else(|| anyhow!("No account currently logged in"));
+    let current = accounts
+        .selected_account()
+        .ok_or_else(|| anyhow!("No account currently logged in"));
     let email = current?.email().clone();
     accounts.accounts_remove(&email).await?;
     log::info!("Successfully logged out and removed account.");
@@ -242,7 +267,11 @@ async fn list() -> Result<()> {
     let selected = accounts.selected_account().map(|a| a.email());
     log::info!("Saved accounts:");
     for (email, account) in accounts.accounts() {
-        let mark = if selected == Some(email) { "(selected)" } else { "" };
+        let mark = if selected == Some(email) {
+            "(selected)"
+        } else {
+            ""
+        };
         log::info!(" [{}] {email} {mark}", account.first_name());
     }
     Ok(())
@@ -251,7 +280,9 @@ async fn list() -> Result<()> {
 async fn switch(email: &str) -> Result<()> {
     let mut accounts = saved_accounts().await?;
     if accounts.get_account(email).is_none() {
-        return Err(anyhow!("Account '{email}' not found. Use 'account list' to see available accounts."));
+        return Err(anyhow!(
+            "Account '{email}' not found. Use 'account list' to see available accounts."
+        ));
     }
     accounts.account_select(email).await?;
     log::info!("Switched to account: {email}");
@@ -263,24 +294,44 @@ mod tests {
     use super::*;
     use sidelight_core::developer::qh::{certs::CertsResponse, devices::DevicesResponse};
 
-    const APPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/sidelight_core/tests/fixtures/apple/");
+    const APPLE: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../crates/sidelight_core/tests/fixtures/apple/"
+    );
 
     #[test]
     fn certificates_by_type_with_or_without_one() {
-        let reply: CertsResponse = plist::from_file(format!("{APPLE}qh-listAllDevelopmentCerts.plist")).unwrap();
+        let reply: CertsResponse =
+            plist::from_file(format!("{APPLE}qh-listAllDevelopmentCerts.plist")).unwrap();
         let certificates = reply.certificates;
         assert!(certificates.iter().any(|c| c.cert_type.is_none()));
-        let count = |word| certificates.iter().filter(|c| has_word(kind(c), word)).count();
-        assert_eq!((count(None), count(Some("DEVELOPMENT")), count(Some("distribution"))), (2, 2, 0));
+        let count = |word| {
+            certificates
+                .iter()
+                .filter(|c| has_word(kind(c), word))
+                .count()
+        };
+        assert_eq!(
+            (
+                count(None),
+                count(Some("DEVELOPMENT")),
+                count(Some("distribution"))
+            ),
+            (2, 2, 0)
+        );
     }
 
     #[test]
     fn devices_by_platform_apple_tvs_and_watches_by_class() {
-        let reply: DevicesResponse = plist::from_file(format!("{APPLE}qh-listDevices.plist")).unwrap();
+        let reply: DevicesResponse =
+            plist::from_file(format!("{APPLE}qh-listDevices.plist")).unwrap();
         let mut devices = reply.devices;
         assert!(devices.iter().all(|d| platform(d) == "ios"));
         devices[0].device_class = "tvOS".into();
         devices[1].device_class = "watch".into();
-        assert_eq!((platform(&devices[0]), platform(&devices[1])), ("tvos", "watchos"));
+        assert_eq!(
+            (platform(&devices[0]), platform(&devices[1])),
+            ("tvos", "watchos")
+        );
     }
 }

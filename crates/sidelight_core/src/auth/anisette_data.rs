@@ -42,23 +42,42 @@ impl AnisetteData {
     }
 
     pub async fn with_route(config: AnisetteConfiguration, route: Route) -> Result<Self, Error> {
-        let mut server = AnisetteHeaders::get_anisette_headers_provider(routes::apply(&config, &route))?;
+        let mut server =
+            AnisetteHeaders::get_anisette_headers_provider(routes::apply(&config, &route))?;
         let mut base_headers = server.provider.get_authentication_headers().await?;
-        let user_agent = base_headers.remove("User-Agent").unwrap_or_else(|| DEFAULT_USER_AGENT.into());
-        Ok(AnisetteData { base_headers, user_agent, generated_at: SystemTime::now(), config, route })
+        let user_agent = base_headers
+            .remove("User-Agent")
+            .unwrap_or_else(|| DEFAULT_USER_AGENT.into());
+        Ok(AnisetteData {
+            base_headers,
+            user_agent,
+            generated_at: SystemTime::now(),
+            config,
+            route,
+        })
     }
 
     /// For a sign-in: the first route after `after` (from the start if none) whose anisette server answers.
-    pub async fn first_answering(config: &AnisetteConfiguration, after: Option<&Route>) -> Result<Self, Error> {
+    pub async fn first_answering(
+        config: &AnisetteConfiguration,
+        after: Option<&Route>,
+    ) -> Result<Self, Error> {
         let candidates = Routes::load(config.configuration_path()).candidates();
-        let start = after.and_then(|a| candidates.iter().position(|c| c == a)).map_or(0, |i| i + 1);
+        let start = after
+            .and_then(|a| candidates.iter().position(|c| c == a))
+            .map_or(0, |i| i + 1);
         let mut failed = Error::SignInRefused("no other route to try".into());
         for route in candidates.into_iter().skip(start) {
             match Self::with_route(config.clone(), route.clone()).await {
                 Ok(data) => return Ok(data),
                 Err(e) => {
                     let outcome = results::outcome(&e);
-                    results::record(config.configuration_path(), "anisette", Some(&route), &outcome);
+                    results::record(
+                        config.configuration_path(),
+                        "anisette",
+                        Some(&route),
+                        &outcome,
+                    );
                     failed = e;
                 }
             }
@@ -68,7 +87,9 @@ impl AnisetteData {
 
     /// Over a minute old (or the clock has gone back since).
     pub fn needs_refresh(&self) -> bool {
-        self.generated_at.elapsed().map_or(true, |age| age.as_secs() > 60)
+        self.generated_at
+            .elapsed()
+            .map_or(true, |age| age.as_secs() > 60)
     }
 
     pub async fn refresh(&self) -> Result<Self, Error> {
@@ -86,17 +107,26 @@ impl AnisetteData {
 
     /// The server's headers, with the Mac's client info as Apple's sign-in daemon gives it (`client_info`: without it,
     /// nothing else is added either), Xcode's (`app_info`) and GrandSlam's client data (`cpd`).
-    pub fn generate_headers(&self, cpd: bool, client_info: bool, app_info: bool) -> HashMap<String, String> {
+    pub fn generate_headers(
+        &self,
+        cpd: bool,
+        client_info: bool,
+        app_info: bool,
+    ) -> HashMap<String, String> {
         let mut headers = self.base_headers.clone();
         let mac = headers.remove("X-Mme-Client-Info");
         if client_info {
             let Some(mac) = mac else { return headers };
             headers.insert("X-Mme-Client-Info".into(), as_akd(mac));
         }
-        let mut add =
-            |pairs: &[(&str, &str)]| headers.extend(pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())));
+        let mut add = |pairs: &[(&str, &str)]| {
+            headers.extend(pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())))
+        };
         if app_info {
-            add(&[("X-Apple-App-Info", "com.apple.gs.xcode.auth"), ("X-Xcode-Version", "11.2 (11B41)")]);
+            add(&[
+                ("X-Apple-App-Info", "com.apple.gs.xcode.auth"),
+                ("X-Xcode-Version", "11.2 (11B41)"),
+            ]);
         }
         if cpd {
             add(&CPD);
@@ -106,7 +136,10 @@ impl AnisetteData {
 
     pub fn to_plist(&self, cpd: bool, client_info: bool, app_info: bool) -> plist::Dictionary {
         let headers = self.generate_headers(cpd, client_info, app_info);
-        headers.into_iter().map(|(name, value)| (name, plist::Value::String(value))).collect()
+        headers
+            .into_iter()
+            .map(|(name, value)| (name, plist::Value::String(value)))
+            .collect()
     }
 
     /// One of all the headers, by name in any case.
@@ -123,7 +156,10 @@ impl AnisetteData {
         let mut map = HeaderMap::new();
         for (name, value) in self.generate_headers(false, true, true) {
             let name = HeaderName::from_bytes(name.as_bytes()).map_err(|_| Error::Parse)?;
-            map.insert(name, HeaderValue::from_str(&value).map_err(|_| Error::Parse)?);
+            map.insert(
+                name,
+                HeaderValue::from_str(&value).map_err(|_| Error::Parse)?,
+            );
         }
         Ok(map)
     }
@@ -131,7 +167,11 @@ impl AnisetteData {
 
 /// The client info with its app part (the third `<…>`) given as Apple's sign-in daemon, wherever it appears.
 fn as_akd(mac: String) -> String {
-    let app = mac.split('<').nth(3).and_then(|app| app.split('>').next()).filter(|app| !app.is_empty());
+    let app = mac
+        .split('<')
+        .nth(3)
+        .and_then(|app| app.split('>').next())
+        .filter(|app| !app.is_empty());
     match app {
         Some(app) => mac.replace(app, AKD),
         None => mac,

@@ -368,7 +368,10 @@ mod tests {
         run(async {
             let at = free_address().await;
             let (mut events, _task) = follow(at);
-            assert!(!next_service_report(&mut events).await, "nothing there: missing");
+            assert!(
+                !next_service_report(&mut events).await,
+                "nothing there: missing"
+            );
 
             let service = start_service(at, &[(1, "PHONE-A")], How::Answering).await;
             assert!(next_service_report(&mut events).await, "started: answering");

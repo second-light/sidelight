@@ -8,7 +8,8 @@ use std::time::SystemTime;
 use reqwest::Url;
 
 /// Apple's catalogue of its Windows software (what Apple Software Update reads).
-pub const CATALOGUE_URL: &str = "https://swscan.apple.com/content/catalogs/others/index-windows-1.sucatalog";
+pub const CATALOGUE_URL: &str =
+    "https://swscan.apple.com/content/catalogs/others/index-windows-1.sucatalog";
 
 /// Only the 64-bit installer, only from Apple's download host, only of a believable size.
 const FILE_NAME: &str = "AppleMobileDeviceSupport64.msi";
@@ -47,7 +48,10 @@ pub enum SetupError {
 /// How Set up is going, for the main page's line.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Step {
-    Downloading { done: u64, total: u64 },
+    Downloading {
+        done: u64,
+        total: u64,
+    },
     /// Windows is asking the user to allow the change.
     Allow,
     Installing,
@@ -69,8 +73,12 @@ pub fn package_runs_on(native: &str) -> bool {
 #[cfg(windows)]
 pub fn set_up(mut step: impl FnMut(Step)) -> Result<(), SetupError> {
     // A work folder: removed when Set up ends, or by the sweep at the next start if Sidelight is quit meanwhile.
-    let folder = crate::stage::Stage::new("device_service").map_err(|error| SetupError::Saving(error.to_string()))?;
-    let (msi, log) = (folder.path().join(FILE_NAME), folder.path().join("install.log"));
+    let folder = crate::stage::Stage::new("device_service")
+        .map_err(|error| SetupError::Saving(error.to_string()))?;
+    let (msi, log) = (
+        folder.path().join(FILE_NAME),
+        folder.path().join("install.log"),
+    );
     let result = fetch(&msi, &mut step).and_then(|()| {
         let held = on_windows::hold(&msi).map_err(|error| SetupError::Saving(error.to_string()))?;
         on_windows::signed_by_apple(&held, &msi)?;
@@ -81,7 +89,10 @@ pub fn set_up(mut step: impl FnMut(Step)) -> Result<(), SetupError> {
     if result.is_err() && log.exists() {
         let kept = std::env::temp_dir().join("Sidelight device service install.log");
         match std::fs::copy(&log, &kept) {
-            Ok(_) => log::warn!("Windows Installer's log of setting up Apple's device service: {}", kept.display()),
+            Ok(_) => log::warn!(
+                "Windows Installer's log of setting up Apple's device service: {}",
+                kept.display()
+            ),
             Err(error) => log::warn!("Windows Installer's log couldn't be kept: {error}"),
         }
     }
@@ -97,7 +108,10 @@ fn fetch(to: &Path, step: &mut impl FnMut(Step)) -> Result<(), SetupError> {
     runtime.block_on(async {
         let client = web_client().map_err(failed)?;
         let installer = find_installer(&client, CATALOGUE_URL).await?;
-        step(Step::Downloading { done: 0, total: installer.size });
+        step(Step::Downloading {
+            done: 0,
+            total: installer.size,
+        });
         download(&client, &installer, to, by_megabyte(installer.size, step)).await
     })
 }
@@ -116,21 +130,38 @@ fn by_megabyte(total: u64, mut step: impl FnMut(Step)) -> impl FnMut(u64) {
 
 /// The newest 64-bit Apple Mobile Device Support in Apple's catalogue.
 pub fn newest_installer(catalogue: &[u8]) -> Result<Installer, SetupError> {
-    let root = plist::Value::from_reader(std::io::Cursor::new(catalogue)).map_err(|_| SetupError::CatalogueUnreadable)?;
+    let root = plist::Value::from_reader(std::io::Cursor::new(catalogue))
+        .map_err(|_| SetupError::CatalogueUnreadable)?;
     let products = root
         .as_dictionary()
         .and_then(|root| root.get("Products"))
         .and_then(|products| products.as_dictionary())
         .ok_or(SetupError::CatalogueUnreadable)?;
     let mut newest: Option<(SystemTime, Installer)> = None;
-    for product in products.values().filter_map(|product| product.as_dictionary()) {
-        let Some(posted) = product.get("PostDate").and_then(|date| date.as_date()).map(SystemTime::from) else {
+    for product in products
+        .values()
+        .filter_map(|product| product.as_dictionary())
+    {
+        let Some(posted) = product
+            .get("PostDate")
+            .and_then(|date| date.as_date())
+            .map(SystemTime::from)
+        else {
             continue;
         };
-        let packages = product.get("Packages").and_then(|packages| packages.as_array()).into_iter().flatten();
+        let packages = product
+            .get("Packages")
+            .and_then(|packages| packages.as_array())
+            .into_iter()
+            .flatten();
         for package in packages.filter_map(|package| package.as_dictionary()) {
-            let size = package.get("Size").and_then(|size| size.as_unsigned_integer());
-            let url = package.get("URL").and_then(|url| url.as_string()).and_then(from_apple);
+            let size = package
+                .get("Size")
+                .and_then(|size| size.as_unsigned_integer());
+            let url = package
+                .get("URL")
+                .and_then(|url| url.as_string())
+                .and_then(from_apple);
             if let (Some(size), Some(url)) = (size, url)
                 && SIZES.contains(&size)
                 && newest.as_ref().is_none_or(|(date, _)| posted > *date)
@@ -139,7 +170,9 @@ pub fn newest_installer(catalogue: &[u8]) -> Result<Installer, SetupError> {
             }
         }
     }
-    newest.map(|(_, installer)| installer).ok_or(SetupError::NotListed)
+    newest
+        .map(|(_, installer)| installer)
+        .ok_or(SetupError::NotListed)
 }
 
 /// The web client for setting up: https only, even after a redirect, and a download that stalls gives up.
@@ -153,8 +186,16 @@ pub fn web_client() -> reqwest::Result<reqwest::Client> {
 }
 
 /// Reads Apple's catalogue at `catalogue` (the app gives `CATALOGUE_URL`) and picks the installer from it.
-pub async fn find_installer(client: &reqwest::Client, catalogue: &str) -> Result<Installer, SetupError> {
-    let mut response = client.get(catalogue).send().await.and_then(|r| r.error_for_status()).map_err(failed)?;
+pub async fn find_installer(
+    client: &reqwest::Client,
+    catalogue: &str,
+) -> Result<Installer, SetupError> {
+    let mut response = client
+        .get(catalogue)
+        .send()
+        .await
+        .and_then(|r| r.error_for_status())
+        .map_err(failed)?;
     let mut bytes = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(failed)? {
         if bytes.len() + chunk.len() > LARGEST_CATALOGUE {
@@ -195,7 +236,12 @@ async fn download_to(
     progress: &mut impl FnMut(u64),
 ) -> Result<(), SetupError> {
     let expected = installer.size;
-    let mut response = client.get(&installer.url).send().await.and_then(|r| r.error_for_status()).map_err(failed)?;
+    let mut response = client
+        .get(&installer.url)
+        .send()
+        .await
+        .and_then(|r| r.error_for_status())
+        .map_err(failed)?;
     if let Some(got) = response.content_length()
         && got != expected
     {
@@ -207,13 +253,19 @@ async fn download_to(
     while let Some(chunk) = response.chunk().await.map_err(failed)? {
         done += chunk.len() as u64;
         if done > expected {
-            return Err(SetupError::WrongSize { expected, got: done });
+            return Err(SetupError::WrongSize {
+                expected,
+                got: done,
+            });
         }
         std::io::Write::write_all(&mut file, &chunk).map_err(saving)?;
         progress(done);
     }
     if done != expected {
-        return Err(SetupError::WrongSize { expected, got: done });
+        return Err(SetupError::WrongSize {
+            expected,
+            got: done,
+        });
     }
     Ok(())
 }
@@ -243,8 +295,14 @@ mod tests {
             package.insert("URL".into(), plist::Value::String(url.to_string()));
             package.insert("Size".into(), plist::Value::Integer((*size).into()));
             let mut product = plist::Dictionary::new();
-            product.insert("PostDate".into(), plist::Value::Date(plist::Date::from_xml_format(posted).unwrap()));
-            product.insert("Packages".into(), plist::Value::Array(vec![plist::Value::Dictionary(package)]));
+            product.insert(
+                "PostDate".into(),
+                plist::Value::Date(plist::Date::from_xml_format(posted).unwrap()),
+            );
+            product.insert(
+                "Packages".into(),
+                plist::Value::Array(vec![plist::Value::Dictionary(package)]),
+            );
             list.insert(name.to_string(), plist::Value::Dictionary(product));
         }
         let mut root = plist::Dictionary::new();
@@ -266,48 +324,119 @@ mod tests {
     fn the_newest_64_bit_installer_is_chosen_from_apples_catalogue_over_https() {
         // The real catalogue (trimmed) also lists a 32-bit installer posted a second later, and older 64-bit ones.
         let got = newest_installer(include_bytes!("testdata/windows-catalogue.plist")).unwrap();
-        assert_eq!(got, Installer { url: NEWEST.into(), size: 40_308_736 });
+        assert_eq!(
+            got,
+            Installer {
+                url: NEWEST.into(),
+                size: 40_308_736
+            }
+        );
     }
 
     #[test]
     fn an_installer_anywhere_but_apples_download_host_is_ignored() {
         let newer = "2026-03-04T18:01:11Z";
         let got = newest_installer(&catalogue(&[
-            ("a", newer, "http://swcdn.apple.com.example.net/AppleMobileDeviceSupport64.msi", 40_000_000),
-            ("b", newer, "http://example.net/swcdn.apple.com/AppleMobileDeviceSupport64.msi", 40_000_000),
-            ("c", newer, "http://swcdn.apple.com@example.net/AppleMobileDeviceSupport64.msi", 40_000_000),
-            ("d", newer, "http://swcdn.apple.com:8080/AppleMobileDeviceSupport64.msi", 40_000_000),
-            ("e", newer, "ftp://swcdn.apple.com/AppleMobileDeviceSupport64.msi", 40_000_000),
-            ("f", newer, "http://swcdn.apple.com/AppleMobileDeviceSupport64.msi.exe", 40_000_000),
+            (
+                "a",
+                newer,
+                "http://swcdn.apple.com.example.net/AppleMobileDeviceSupport64.msi",
+                40_000_000,
+            ),
+            (
+                "b",
+                newer,
+                "http://example.net/swcdn.apple.com/AppleMobileDeviceSupport64.msi",
+                40_000_000,
+            ),
+            (
+                "c",
+                newer,
+                "http://swcdn.apple.com@example.net/AppleMobileDeviceSupport64.msi",
+                40_000_000,
+            ),
+            (
+                "d",
+                newer,
+                "http://swcdn.apple.com:8080/AppleMobileDeviceSupport64.msi",
+                40_000_000,
+            ),
+            (
+                "e",
+                newer,
+                "ftp://swcdn.apple.com/AppleMobileDeviceSupport64.msi",
+                40_000_000,
+            ),
+            (
+                "f",
+                newer,
+                "http://swcdn.apple.com/AppleMobileDeviceSupport64.msi.exe",
+                40_000_000,
+            ),
             OLDER,
         ]))
         .unwrap();
-        assert_eq!(got, Installer { url: OLDER_HTTPS.into(), size: OLDER.3 });
+        assert_eq!(
+            got,
+            Installer {
+                url: OLDER_HTTPS.into(),
+                size: OLDER.3
+            }
+        );
     }
 
     #[test]
     fn an_installer_of_an_unlikely_size_is_ignored() {
         let newer = "2026-03-04T18:01:11Z";
         let url = "http://swcdn.apple.com/new/AppleMobileDeviceSupport64.msi";
-        let got =
-            newest_installer(&catalogue(&[("tiny", newer, url, 500), ("huge", newer, url, 300_000_000), OLDER])).unwrap();
+        let got = newest_installer(&catalogue(&[
+            ("tiny", newer, url, 500),
+            ("huge", newer, url, 300_000_000),
+            OLDER,
+        ]))
+        .unwrap();
         assert_eq!(got.url, OLDER_HTTPS);
     }
 
     #[test]
     fn a_catalogue_without_the_installer_says_so() {
-        let bonjour = ("b", "2026-03-04T18:01:11Z", "http://swcdn.apple.com/x/Bonjour64.msi", 2_732_032);
-        assert!(matches!(newest_installer(&catalogue(&[bonjour])), Err(SetupError::NotListed)));
+        let bonjour = (
+            "b",
+            "2026-03-04T18:01:11Z",
+            "http://swcdn.apple.com/x/Bonjour64.msi",
+            2_732_032,
+        );
+        assert!(matches!(
+            newest_installer(&catalogue(&[bonjour])),
+            Err(SetupError::NotListed)
+        ));
     }
 
     #[test]
     fn something_that_isnt_a_catalogue_says_so() {
-        for bytes in [&b"<html>Service unavailable</html>"[..], b"", &catalogue(&[])[..20]] {
-            assert!(matches!(newest_installer(bytes), Err(SetupError::CatalogueUnreadable)), "{bytes:?}");
+        for bytes in [
+            &b"<html>Service unavailable</html>"[..],
+            b"",
+            &catalogue(&[])[..20],
+        ] {
+            assert!(
+                matches!(
+                    newest_installer(bytes),
+                    Err(SetupError::CatalogueUnreadable)
+                ),
+                "{bytes:?}"
+            );
         }
         let mut no_products = Vec::new();
-        plist::to_writer_xml(&mut no_products, &plist::Value::Dictionary(plist::Dictionary::new())).unwrap();
-        assert!(matches!(newest_installer(&no_products), Err(SetupError::CatalogueUnreadable)));
+        plist::to_writer_xml(
+            &mut no_products,
+            &plist::Value::Dictionary(plist::Dictionary::new()),
+        )
+        .unwrap();
+        assert!(matches!(
+            newest_installer(&no_products),
+            Err(SetupError::CatalogueUnreadable)
+        ));
     }
 
     #[test]
@@ -330,13 +459,19 @@ mod tests {
         let done: Vec<u64> = told
             .iter()
             .map(|step| match step {
-                Step::Downloading { done, total: 40_308_736 } => *done,
+                Step::Downloading {
+                    done,
+                    total: 40_308_736,
+                } => *done,
                 other => panic!("{other:?}"),
             })
             .collect();
         assert_eq!(done.len(), 41, "{done:?}");
         assert_eq!(done.last(), Some(&total));
-        assert!(done.windows(2).all(|pair| pair[1] / 1_000_000 > pair[0] / 1_000_000 || pair[1] == total));
+        assert!(
+            done.windows(2)
+                .all(|pair| pair[1] / 1_000_000 > pair[0] / 1_000_000 || pair[1] == total)
+        );
     }
 
     // ---- Downloads, from a pretend web server that answers one request with the given bytes and hangs up.
@@ -363,8 +498,11 @@ mod tests {
 
     /// An HTTP answer; without a length, the end of the body is the server hanging up.
     fn answer(status: &str, length: Option<usize>, body: &[u8]) -> Vec<u8> {
-        let length = length.map(|n| format!("Content-Length: {n}\r\n")).unwrap_or_default();
-        let mut out = format!("HTTP/1.1 {status}\r\nConnection: close\r\n{length}\r\n").into_bytes();
+        let length = length
+            .map(|n| format!("Content-Length: {n}\r\n"))
+            .unwrap_or_default();
+        let mut out =
+            format!("HTTP/1.1 {status}\r\nConnection: close\r\n{length}\r\n").into_bytes();
         out.extend_from_slice(body);
         out
     }
@@ -377,7 +515,8 @@ mod tests {
     struct Scratch(std::path::PathBuf);
     impl Scratch {
         fn new() -> Self {
-            let folder = std::env::temp_dir().join(format!("sidelight-setup-test-{}", uuid::Uuid::new_v4()));
+            let folder =
+                std::env::temp_dir().join(format!("sidelight-setup-test-{}", uuid::Uuid::new_v4()));
             std::fs::create_dir(&folder).unwrap();
             Scratch(folder)
         }
@@ -401,7 +540,17 @@ mod tests {
         let size = 300_000;
         let url = serve_once(answer("200 OK", Some(size), &body(size))).await;
         let mut told = Vec::new();
-        download(&client(), &Installer { url, size: size as u64 }, &scratch.file(), |done| told.push(done)).await.unwrap();
+        download(
+            &client(),
+            &Installer {
+                url,
+                size: size as u64,
+            },
+            &scratch.file(),
+            |done| told.push(done),
+        )
+        .await
+        .unwrap();
         assert_eq!(std::fs::read(scratch.file()).unwrap(), body(size));
         assert_eq!(told.last(), Some(&(size as u64)));
         assert!(told.windows(2).all(|pair| pair[0] < pair[1]), "{told:?}");
@@ -411,16 +560,43 @@ mod tests {
     async fn a_download_of_the_wrong_size_is_refused_and_leaves_no_file() {
         let listed = 100_000;
         let answers = [
-            ("a shorter length", answer("200 OK", Some(50_000), &body(50_000))),
-            ("a longer length", answer("200 OK", Some(150_000), &body(150_000))),
-            ("shorter, with no length", answer("200 OK", None, &body(50_000))),
-            ("longer, with no length", answer("200 OK", None, &body(150_000))),
+            (
+                "a shorter length",
+                answer("200 OK", Some(50_000), &body(50_000)),
+            ),
+            (
+                "a longer length",
+                answer("200 OK", Some(150_000), &body(150_000)),
+            ),
+            (
+                "shorter, with no length",
+                answer("200 OK", None, &body(50_000)),
+            ),
+            (
+                "longer, with no length",
+                answer("200 OK", None, &body(150_000)),
+            ),
         ];
         for (what, response) in answers {
             let scratch = Scratch::new();
             let url = serve_once(response).await;
-            let got = download(&client(), &Installer { url, size: listed }, &scratch.file(), |_| {}).await;
-            assert!(matches!(got, Err(SetupError::WrongSize { expected: 100_000, .. })), "{what}: {got:?}");
+            let got = download(
+                &client(),
+                &Installer { url, size: listed },
+                &scratch.file(),
+                |_| {},
+            )
+            .await;
+            assert!(
+                matches!(
+                    got,
+                    Err(SetupError::WrongSize {
+                        expected: 100_000,
+                        ..
+                    })
+                ),
+                "{what}: {got:?}"
+            );
             assert!(!scratch.file().exists(), "{what}: a file was left");
         }
     }
@@ -434,8 +610,17 @@ mod tests {
         for (what, response) in answers {
             let scratch = Scratch::new();
             let url = serve_once(response).await;
-            let got = download(&client(), &Installer { url, size: 100_000 }, &scratch.file(), |_| {}).await;
-            assert!(matches!(got, Err(SetupError::Download(_))), "{what}: {got:?}");
+            let got = download(
+                &client(),
+                &Installer { url, size: 100_000 },
+                &scratch.file(),
+                |_| {},
+            )
+            .await;
+            assert!(
+                matches!(got, Err(SetupError::Download(_))),
+                "{what}: {got:?}"
+            );
             assert!(!scratch.file().exists(), "{what}: a file was left");
         }
     }
@@ -454,7 +639,13 @@ mod tests {
         let catalogue = include_bytes!("testdata/windows-catalogue.plist");
         let url = serve_once(answer("200 OK", Some(catalogue.len()), catalogue)).await;
         let got = find_installer(&client(), &url).await.unwrap();
-        assert_eq!(got, Installer { url: NEWEST.into(), size: 40_308_736 });
+        assert_eq!(
+            got,
+            Installer {
+                url: NEWEST.into(),
+                size: 40_308_736
+            }
+        );
     }
 
     #[tokio::test]
@@ -468,8 +659,14 @@ mod tests {
     #[tokio::test]
     async fn a_catalogue_that_cant_be_fetched_or_is_far_too_big_says_so() {
         let url = serve_once(answer("503 Service Unavailable", Some(0), b"")).await;
-        assert!(matches!(find_installer(&client(), &url).await, Err(SetupError::Download(_))));
+        assert!(matches!(
+            find_installer(&client(), &url).await,
+            Err(SetupError::Download(_))
+        ));
         let url = serve_once(answer("200 OK", None, &vec![b' '; 20_000_000])).await;
-        assert!(matches!(find_installer(&client(), &url).await, Err(SetupError::CatalogueUnreadable)));
+        assert!(matches!(
+            find_installer(&client(), &url).await,
+            Err(SetupError::CatalogueUnreadable)
+        ));
     }
 }

@@ -10,11 +10,19 @@ use crate::developer::DeveloperSession;
 
 impl DeveloperSession {
     pub async fn qh_list_certs(&self, team_id: &str) -> Result<CertsResponse, Error> {
-        self.qh("ios/listAllDevelopmentCerts", &[("teamId", team_id.into())]).await
+        self.qh("ios/listAllDevelopmentCerts", &[("teamId", team_id.into())])
+            .await
     }
 
-    pub async fn qh_revoke_cert(&self, team_id: &str, serial_number: &str) -> Result<QHResponseMeta, Error> {
-        let fields = [("teamId", team_id.into()), ("serialNumber", serial_number.into())];
+    pub async fn qh_revoke_cert(
+        &self,
+        team_id: &str,
+        serial_number: &str,
+    ) -> Result<QHResponseMeta, Error> {
+        let fields = [
+            ("teamId", team_id.into()),
+            ("serialNumber", serial_number.into()),
+        ];
         self.qh("ios/revokeDevelopmentCert", &fields).await
     }
 

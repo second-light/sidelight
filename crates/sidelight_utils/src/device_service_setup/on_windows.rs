@@ -11,32 +11,42 @@ use std::ptr::{null, null_mut};
 
 use windows_sys::Win32::Foundation::{CloseHandle, ERROR_CANCELLED, GetLastError, HANDLE};
 use windows_sys::Win32::Security::Cryptography::{
-    CERT_CONTEXT, CERT_NAME_ATTR_TYPE, CERT_NAME_SIMPLE_DISPLAY_TYPE, CertGetNameStringW, szOID_ORGANIZATION_NAME,
+    CERT_CONTEXT, CERT_NAME_ATTR_TYPE, CERT_NAME_SIMPLE_DISPLAY_TYPE, CertGetNameStringW,
+    szOID_ORGANIZATION_NAME,
 };
 use windows_sys::Win32::Security::WinTrust::{
-    WINTRUST_ACTION_GENERIC_VERIFY_V2, WINTRUST_DATA, WINTRUST_DATA_0, WINTRUST_FILE_INFO, WTD_CHOICE_FILE,
-    WTD_REVOKE_NONE, WTD_STATEACTION_CLOSE, WTD_STATEACTION_VERIFY, WTD_UI_NONE, WTHelperGetProvSignerFromChain,
-    WTHelperProvDataFromStateData, WinVerifyTrust,
+    WINTRUST_ACTION_GENERIC_VERIFY_V2, WINTRUST_DATA, WINTRUST_DATA_0, WINTRUST_FILE_INFO,
+    WTD_CHOICE_FILE, WTD_REVOKE_NONE, WTD_STATEACTION_CLOSE, WTD_STATEACTION_VERIFY, WTD_UI_NONE,
+    WTHelperGetProvSignerFromChain, WTHelperProvDataFromStateData, WinVerifyTrust,
 };
 use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
-use windows_sys::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize};
+use windows_sys::Win32::System::Com::{
+    COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
+};
 use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
 use windows_sys::Win32::System::Threading::{GetExitCodeProcess, INFINITE, WaitForSingleObject};
-use windows_sys::Win32::UI::Shell::{SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW};
+use windows_sys::Win32::UI::Shell::{
+    SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE;
 
 use super::SetupError;
 
 /// Apple Mobile Device Support registers this service. The Microsoft Store iTunes' device process doesn't.
 pub fn installed() -> bool {
-    windows_registry::LOCAL_MACHINE.open(r"SYSTEM\CurrentControlSet\Services\Apple Mobile Device Service").is_ok()
+    windows_registry::LOCAL_MACHINE
+        .open(r"SYSTEM\CurrentControlSet\Services\Apple Mobile Device Service")
+        .is_ok()
 }
 
 /// Whether this PC can take Apple's package. Windows keeps the PC's own processor here, even for a program it emulates;
 /// if it can't be read, the PC is taken to be the usual kind.
 pub fn supported() -> bool {
     let key = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment";
-    match windows_registry::LOCAL_MACHINE.open(key).and_then(|key| key.get_string("PROCESSOR_ARCHITECTURE")) {
+    match windows_registry::LOCAL_MACHINE
+        .open(key)
+        .and_then(|key| key.get_string("PROCESSOR_ARCHITECTURE"))
+    {
         Ok(native) => super::package_runs_on(&native),
         Err(_) => true,
     }
@@ -44,7 +54,10 @@ pub fn supported() -> bool {
 
 /// Opens the download so nothing else can change or replace it until it is installed; others may only read it.
 pub fn hold(path: &Path) -> std::io::Result<File> {
-    std::fs::OpenOptions::new().read(true).share_mode(FILE_SHARE_READ).open(path)
+    std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(path)
 }
 
 /// Whether Windows trusts the file's signature and the signer is Apple Inc. (`held` is the file `hold` opened).
@@ -70,7 +83,11 @@ pub fn signed_by_apple(held: &File, path: &Path) -> Result<(), SetupError> {
     let apple = trusted && signer_is_apple(data.hWVTStateData);
     data.dwStateAction = WTD_STATEACTION_CLOSE;
     unsafe { WinVerifyTrust(null_mut(), &mut action, (&raw mut data).cast()) };
-    if apple { Ok(()) } else { Err(SetupError::NotApple) }
+    if apple {
+        Ok(())
+    } else {
+        Err(SetupError::NotApple)
+    }
 }
 
 /// The signing certificate's name and organisation are both "Apple Inc.".
@@ -88,14 +105,27 @@ fn signer_is_apple(state: HANDLE) -> bool {
         let certificate = (*(*signer).pasCertChain).pCert;
         !certificate.is_null()
             && name(certificate, CERT_NAME_SIMPLE_DISPLAY_TYPE, null()) == "Apple Inc."
-            && name(certificate, CERT_NAME_ATTR_TYPE, szOID_ORGANIZATION_NAME as *const c_void) == "Apple Inc."
+            && name(
+                certificate,
+                CERT_NAME_ATTR_TYPE,
+                szOID_ORGANIZATION_NAME as *const c_void,
+            ) == "Apple Inc."
     }
 }
 
 /// SAFETY: `certificate` must point to a live certificate.
 unsafe fn name(certificate: *const CERT_CONTEXT, kind: u32, which: *const c_void) -> String {
     let mut buffer = [0u16; 256];
-    let length = unsafe { CertGetNameStringW(certificate, kind, 0, which, buffer.as_mut_ptr(), buffer.len() as u32) };
+    let length = unsafe {
+        CertGetNameStringW(
+            certificate,
+            kind,
+            0,
+            which,
+            buffer.as_mut_ptr(),
+            buffer.len() as u32,
+        )
+    };
     // The length counts the closing zero.
     String::from_utf16_lossy(&buffer[..(length as usize).saturating_sub(1)])
 }
@@ -108,10 +138,19 @@ pub fn install(msi: &Path, log: &Path, allowed: impl FnOnce()) -> Result<(), Set
     parameters.push("\" /qn /norestart /l*v \"");
     parameters.push(log);
     parameters.push("\"");
-    let (verb, program, parameters) = (wide(OsStr::new("runas")), wide(msiexec().as_os_str()), wide(&parameters));
+    let (verb, program, parameters) = (
+        wide(OsStr::new("runas")),
+        wide(msiexec().as_os_str()),
+        wide(&parameters),
+    );
 
     // SAFETY: COM is set up for this thread only and undone below if this call did it.
-    let com = unsafe { CoInitializeEx(null(), (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32) } >= 0;
+    let com = unsafe {
+        CoInitializeEx(
+            null(),
+            (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32,
+        )
+    } >= 0;
     // SAFETY: every field of SHELLEXECUTEINFOW is a number or a pointer, for which zero is "not given".
     let mut run: SHELLEXECUTEINFOW = unsafe { zeroed() };
     run.cbSize = size_of::<SHELLEXECUTEINFOW>() as u32;
@@ -127,7 +166,11 @@ pub fn install(msi: &Path, log: &Path, allowed: impl FnOnce()) -> Result<(), Set
         unsafe { CoUninitialize() };
     }
     if !started {
-        return Err(if error == ERROR_CANCELLED { SetupError::NotAllowed } else { SetupError::InstallFailed(error) });
+        return Err(if error == ERROR_CANCELLED {
+            SetupError::NotAllowed
+        } else {
+            SetupError::InstallFailed(error)
+        });
     }
     allowed();
     if run.hProcess.is_null() {
@@ -174,7 +217,8 @@ mod tests {
     struct Scratch(PathBuf);
     impl Scratch {
         fn new() -> Self {
-            let folder = std::env::temp_dir().join(format!("sidelight-setup-test-{}", uuid::Uuid::new_v4()));
+            let folder =
+                std::env::temp_dir().join(format!("sidelight-setup-test-{}", uuid::Uuid::new_v4()));
             std::fs::create_dir(&folder).unwrap();
             Scratch(folder)
         }
@@ -191,7 +235,10 @@ mod tests {
         let file = scratch.0.join(FILE_NAME);
         std::fs::write(&file, vec![7u8; 100_000]).unwrap();
         let held = hold(&file).unwrap();
-        assert!(matches!(signed_by_apple(&held, &file), Err(SetupError::NotApple)));
+        assert!(matches!(
+            signed_by_apple(&held, &file),
+            Err(SetupError::NotApple)
+        ));
     }
 
     #[test]
@@ -199,7 +246,10 @@ mod tests {
         // Edge, on every Windows 10 and 11, carries Microsoft's own signature, which Windows trusts.
         let edge = Path::new(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe");
         let held = File::open(edge).expect("Edge's program");
-        assert!(matches!(signed_by_apple(&held, edge), Err(SetupError::NotApple)));
+        assert!(matches!(
+            signed_by_apple(&held, edge),
+            Err(SetupError::NotApple)
+        ));
     }
 
     #[test]
@@ -225,7 +275,11 @@ mod tests {
         let msiexec = msiexec();
         // Windows names its own folder `system32` or `System32`; its file names ignore case.
         let name = msiexec.to_string_lossy().to_lowercase();
-        assert!(name.ends_with(r"\system32\msiexec.exe"), "{}", msiexec.display());
+        assert!(
+            name.ends_with(r"\system32\msiexec.exe"),
+            "{}",
+            msiexec.display()
+        );
         assert!(msiexec.is_file());
     }
 
@@ -234,7 +288,10 @@ mod tests {
     fn apples_own_installer_passes_and_a_copy_changed_by_one_byte_does_not() {
         let scratch = Scratch::new();
         let file = scratch.0.join(FILE_NAME);
-        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
         runtime.block_on(async {
             let client = web_client().unwrap();
             let installer = find_installer(&client, CATALOGUE_URL).await.unwrap();
@@ -249,6 +306,9 @@ mod tests {
         bytes[middle] ^= 1;
         std::fs::write(&changed, bytes).unwrap();
         let held = hold(&changed).unwrap();
-        assert!(matches!(signed_by_apple(&held, &changed), Err(SetupError::NotApple)));
+        assert!(matches!(
+            signed_by_apple(&held, &changed),
+            Err(SetupError::NotApple)
+        ));
     }
 }

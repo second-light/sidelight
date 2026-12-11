@@ -57,14 +57,18 @@ pub struct SignArgs {
 pub async fn execute(args: SignArgs) -> Result<()> {
     let in_place = args.package.is_dir();
     if !in_place && !args.apple_id && args.output.is_none() {
-        return Err(anyhow!("-o/--output is required when signing an .ipa without --apple-id (ad-hoc mode)."));
+        return Err(anyhow!(
+            "-o/--output is required when signing an .ipa without --apple-id (ad-hoc mode)."
+        ));
     }
 
     // An .ipa is unpacked into a work folder that lasts as long as `package`.
     let (bundle, package) = if in_place {
         log::warn!("⚠️  Signing bundle in place: {}", args.package.display());
         if args.output.is_some() {
-            log::warn!("Note: -o/--output flag is ignored for .app bundles (in-place signing only)");
+            log::warn!(
+                "Note: -o/--output flag is ignored for .app bundles (in-place signing only)"
+            );
         }
         (Bundle::new(&args.package)?, None)
     } else {
@@ -83,9 +87,10 @@ pub async fn execute(args: SignArgs) -> Result<()> {
     };
     let identity = match (&args.pem_files, &apple) {
         (Some(files), _) => Some(CertificateIdentity::new_with_paths(Some(files.clone())).await?),
-        (None, Some((session, team))) => {
-            Some(CertificateIdentity::new_with_session(session, data_folder(), None, team, false, None).await?)
-        }
+        (None, Some((session, team))) => Some(
+            CertificateIdentity::new_with_session(session, data_folder(), None, team, false, None)
+                .await?,
+        ),
         (None, None) => None,
     };
     let options = SignerOptions {
@@ -93,12 +98,18 @@ pub async fn execute(args: SignArgs) -> Result<()> {
         custom_name: args.name,
         custom_version: args.version,
         tweaks: args.tweaks,
-        mode: if identity.is_some() { SignerMode::Pem } else { SignerMode::Adhoc },
+        mode: if identity.is_some() {
+            SignerMode::Pem
+        } else {
+            SignerMode::Adhoc
+        },
         ..Default::default()
     };
     let mut signer = Signer::new(identity, options);
     if let Some(path) = &args.provisioning_files {
-        signer.provisioning_files.push(MobileProvision::load_with_path(path)?);
+        signer
+            .provisioning_files
+            .push(MobileProvision::load_with_path(path)?);
     }
 
     let on_mac = args.mac.chosen();
@@ -113,14 +124,18 @@ pub async fn execute(args: SignArgs) -> Result<()> {
             signer.modify_bundle(&bundle, &Some(team.clone())).await?;
             if let Some(device) = &device {
                 log::info!("Registering device: {} ({})", device.name, device.udid);
-                session.qh_ensure_device(team, &device.name, &device.udid).await?;
+                session
+                    .qh_ensure_device(team, &device.name, &device.udid)
+                    .await?;
                 if let Some(other) = signer.keep_installed_keychain(&bundle, device, team).await {
                     log::warn!(
                         "This app is on the device from another Apple ID (team {other}): it won't read what it kept in the keychain (some games then start a new game)"
                     );
                 }
             }
-            signer.register_bundle(&bundle, session, team, false).await?;
+            signer
+                .register_bundle(&bundle, session, team, false)
+                .await?;
         }
         None => signer.modify_bundle(&bundle, &None).await?,
     }
@@ -162,7 +177,9 @@ async fn install(device: &Device, app: &PathBuf, on_mac: bool, update: bool) -> 
     if on_mac {
         sidelight_utils::install_app_mac(app).await?;
     } else if update {
-        device.install_app_update(app, &data_folder().join("updates"), true, None, progress).await?;
+        device
+            .install_app_update(app, &data_folder().join("updates"), true, None, progress)
+            .await?;
     } else {
         device.install_app(app, progress).await?;
     }

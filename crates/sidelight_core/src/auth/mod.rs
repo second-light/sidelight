@@ -24,7 +24,11 @@ pub struct Account {
 
 impl Account {
     pub fn new_with_anisette(anisette: AnisetteData) -> Result<Self, Error> {
-        Ok(Account { anisette: Arc::new(Mutex::new(anisette)), spd: None, client: crate::client()? })
+        Ok(Account {
+            anisette: Arc::new(Mutex::new(anisette)),
+            spd: None,
+            client: crate::client()?,
+        })
     }
 }
 
@@ -51,7 +55,11 @@ pub struct VerifyBody {
 
 impl VerifyBody {
     fn sms(id: u32) -> Self {
-        VerifyBody { phone_number: PhoneNumber { id }, mode: "sms".into(), security_code: None }
+        VerifyBody {
+            phone_number: PhoneNumber { id },
+            mode: "sms".into(),
+            security_code: None,
+        }
     }
 }
 

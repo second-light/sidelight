@@ -25,7 +25,12 @@ pub fn init_logging(default: &str) {
         .format(|buf, record| {
             let time = buf.timestamp();
             let line = mask(&record.args().to_string());
-            writeln!(buf, "[{time} {:<5} {}] {line}", record.level(), record.target())
+            writeln!(
+                buf,
+                "[{time} {:<5} {}] {line}",
+                record.level(),
+                record.target()
+            )
         })
         .init();
 }
@@ -35,7 +40,10 @@ fn hide_computer_name() {
     let host = gethostname::gethostname().to_string_lossy().into_owned();
     hide(host.split('.').next().unwrap_or_default());
     #[cfg(target_os = "macos")]
-    if let Ok(out) = std::process::Command::new("/usr/sbin/scutil").args(["--get", "ComputerName"]).output() {
+    if let Ok(out) = std::process::Command::new("/usr/sbin/scutil")
+        .args(["--get", "ComputerName"])
+        .output()
+    {
         hide(&String::from_utf8_lossy(&out.stdout));
     }
 }
@@ -75,25 +83,45 @@ mod tests {
 
     #[test]
     fn mask_hides_email() {
-        assert_eq!(mask("Restoring session for name@example.com (team 1)"), "Restoring session for <email> (team 1)");
+        assert_eq!(
+            mask("Restoring session for name@example.com (team 1)"),
+            "Restoring session for <email> (team 1)"
+        );
     }
 
     #[test]
     fn mask_hides_home_folder() {
         let line = r"Signing bundle: C:\Users\Jo\AppData\Local\Temp\plume_stage_1\Payload";
-        assert_eq!(mask_with(line, Some(r"C:\Users\Jo")), r"Signing bundle: ~\AppData\Local\Temp\plume_stage_1\Payload");
-        assert_eq!(mask_with("at /Users/jo/Library/x", Some("/Users/jo")), "at ~/Library/x");
+        assert_eq!(
+            mask_with(line, Some(r"C:\Users\Jo")),
+            r"Signing bundle: ~\AppData\Local\Temp\plume_stage_1\Payload"
+        );
+        assert_eq!(
+            mask_with("at /Users/jo/Library/x", Some("/Users/jo")),
+            "at ~/Library/x"
+        );
     }
 
     #[test]
     fn mask_hides_certificate_name() {
         assert_eq!(
-            mask("creating cryptographic signature with certificate iPhone Developer: Jo Bloggs (AB12CD34EF)"),
+            mask(
+                "creating cryptographic signature with certificate iPhone Developer: Jo Bloggs (AB12CD34EF)"
+            ),
             "creating cryptographic signature with certificate iPhone Developer: <name> (AB12CD34EF)"
         );
-        assert_eq!(mask("Apple Development: Jo Bloggs (AB12CD34EF)"), "Apple Development: <name> (AB12CD34EF)");
-        assert_eq!(mask("        name: \"iOS Development: Jo Bloggs\","), "        name: \"iOS Development: <name>\",");
-        assert_eq!(mask("Apple Distribution: Jo Bloggs\nnext"), "Apple Distribution: <name>\nnext");
+        assert_eq!(
+            mask("Apple Development: Jo Bloggs (AB12CD34EF)"),
+            "Apple Development: <name> (AB12CD34EF)"
+        );
+        assert_eq!(
+            mask("        name: \"iOS Development: Jo Bloggs\","),
+            "        name: \"iOS Development: <name>\","
+        );
+        assert_eq!(
+            mask("Apple Distribution: Jo Bloggs\nnext"),
+            "Apple Distribution: <name>\nnext"
+        );
     }
 
     #[test]
@@ -104,13 +132,20 @@ mod tests {
             mask("Registering device: Jo\u{2019}s Test Phone Mini (00008150-001A)"),
             "Registering device: <device> (00008150-001A)"
         );
-        assert_eq!(mask("Installing to device: Jo\u{2019}s Test Phone"), "Installing to device: <device>");
+        assert_eq!(
+            mask("Installing to device: Jo\u{2019}s Test Phone"),
+            "Installing to device: <device>"
+        );
     }
 
     #[test]
     fn mask_keeps_plain_lines() {
         hide("");
-        for line in ["Installation progress: 57%", "Sending 6 of 6 files, 1155194 of 1155194 bytes", "sealing regular file note.txt"] {
+        for line in [
+            "Installation progress: 57%",
+            "Sending 6 of 6 files, 1155194 of 1155194 bytes",
+            "sealing regular file note.txt",
+        ] {
             assert_eq!(mask(line), line);
         }
     }

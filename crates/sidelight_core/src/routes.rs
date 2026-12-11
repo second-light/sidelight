@@ -37,7 +37,10 @@ impl Route {
     /// The Mac in a few words, as `MacBookPro17,1 Mac OS X;27.2.1;26B131`.
     pub fn mac(&self) -> String {
         let parts = self.identity.client_info.split('>').take(2);
-        parts.map(|p| p.trim().trim_start_matches('<')).collect::<Vec<_>>().join(" ")
+        parts
+            .map(|p| p.trim().trim_start_matches('<'))
+            .collect::<Vec<_>>()
+            .join(" ")
     }
 }
 
@@ -66,7 +69,9 @@ impl Routes {
     pub fn load(dir: &Path) -> Routes {
         let routes = fs::read(dir.join(FILE)).ok();
         let routes = routes.and_then(|bytes| serde_json::from_slice::<Routes>(&bytes).ok());
-        routes.filter(|r| !r.servers.is_empty() && !r.identities.is_empty()).unwrap_or_default()
+        routes
+            .filter(|r| !r.servers.is_empty() && !r.identities.is_empty())
+            .unwrap_or_default()
     }
 
     pub fn active(&self) -> Route {
@@ -81,7 +86,10 @@ impl Routes {
         let mut all = vec![self.active()];
         for server in &self.servers {
             for identity in &self.identities {
-                let route = Route { server: server.clone(), identity: identity.clone() };
+                let route = Route {
+                    server: server.clone(),
+                    identity: identity.clone(),
+                };
                 if !all.contains(&route) {
                     all.push(route);
                 }
@@ -135,7 +143,9 @@ pub fn apply(config: &AnisetteConfiguration, route: &Route) -> AnisetteConfigura
     let state = match original || dir.as_os_str().is_empty() {
         true => dir.clone(),
         false => {
-            let mac = route.mac().replace(|c: char| !c.is_ascii_alphanumeric(), "-");
+            let mac = route
+                .mac()
+                .replace(|c: char| !c.is_ascii_alphanumeric(), "-");
             dir.join("anisette").join(host(&route.server)).join(mac)
         }
     };
@@ -156,7 +166,8 @@ mod tests {
     use std::path::PathBuf;
 
     fn folder(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("sidelight-routes-{name}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("sidelight-routes-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
@@ -168,21 +179,39 @@ mod tests {
         let config = AnisetteConfiguration::default().set_configuration_path(dir.clone());
         let original = Routes::default().active();
         assert_eq!(apply(&config, &original).configuration_path(), &dir);
-        let server = Route { server: SERVERS[1].into(), ..original.clone() };
+        let server = Route {
+            server: SERVERS[1].into(),
+            ..original.clone()
+        };
         let state = dir.join("anisette/ani.sidestore.zip/MacBookPro17-1-Mac-OS-X-27-2-1-26B131");
         assert_eq!(apply(&config, &server).configuration_path(), &state);
-        let client_info = "<Mac17,5> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>".into();
-        let mac = Route { identity: Identity { client_info, ..original.identity.clone() }, ..original.clone() };
+        let client_info =
+            "<Mac17,5> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>".into();
+        let mac = Route {
+            identity: Identity {
+                client_info,
+                ..original.identity.clone()
+            },
+            ..original.clone()
+        };
         assert_ne!(apply(&config, &mac).configuration_path(), &dir);
         let empty = AnisetteConfiguration::default();
-        assert!(apply(&empty, &server).configuration_path().as_os_str().is_empty());
+        assert!(
+            apply(&empty, &server)
+                .configuration_path()
+                .as_os_str()
+                .is_empty()
+        );
         let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn reset_starts_again_from_the_original_route() {
         let dir = folder("reset");
-        let other = Route { server: SERVERS[2].into(), ..Routes::default().active() };
+        let other = Route {
+            server: SERVERS[2].into(),
+            ..Routes::default().active()
+        };
         Routes::remember(&dir, &other).unwrap();
         // A maintainer moved the original server down the list
         let mut routes = Routes::load(&dir);
@@ -201,8 +230,13 @@ mod tests {
         let dir = folder("forget");
         let config = AnisetteConfiguration::default().set_configuration_path(dir.clone());
         let original = Routes::default().active();
-        let other = Route { server: SERVERS[1].into(), ..original.clone() };
-        let other_state = apply(&config, &other).configuration_path().join("state.plist");
+        let other = Route {
+            server: SERVERS[1].into(),
+            ..original.clone()
+        };
+        let other_state = apply(&config, &other)
+            .configuration_path()
+            .join("state.plist");
         fs::create_dir_all(other_state.parent().unwrap()).unwrap();
         fs::write(&other_state, "x").unwrap();
         fs::write(dir.join("state.plist"), "x").unwrap();
@@ -218,7 +252,10 @@ mod tests {
     #[test]
     fn candidates_start_with_the_active_route() {
         let mut routes = Routes::default();
-        routes.active = Some(Route { server: SERVERS[3].into(), ..routes.active() });
+        routes.active = Some(Route {
+            server: SERVERS[3].into(),
+            ..routes.active()
+        });
         let all = routes.candidates();
         assert_eq!(all[0].server, SERVERS[3]);
         assert_eq!(all.len(), SERVERS.len().min(MOST));

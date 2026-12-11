@@ -19,7 +19,9 @@ pub fn record(dir: &Path, step: &str, route: Option<&Route>, outcome: &str) {
     if dir.as_os_str().is_empty() {
         return;
     }
-    let t = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let t = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
     let mut line = serde_json::json!({ "t": t, "step": step, "outcome": outcome });
     // A health check marks its own calls, so it doesn't count them as Sidelight's
     if let Ok(by) = std::env::var("SIDELIGHT_RESULTS_BY") {
@@ -42,7 +44,10 @@ fn trim(path: &Path) {
     }
     if let Ok(text) = fs::read_to_string(path) {
         let lines: Vec<&str> = text.lines().collect();
-        let _ = fs::write(path, lines[lines.len().saturating_sub(KEEP)..].join("\n") + "\n");
+        let _ = fs::write(
+            path,
+            lines[lines.len().saturating_sub(KEEP)..].join("\n") + "\n",
+        );
     }
 }
 
@@ -50,8 +55,14 @@ fn trim(path: &Path) {
 pub fn outcome(e: &Error) -> String {
     match e {
         Error::AuthSrpWithMessage(0, _) => "stopped in Sidelight".into(),
-        Error::AuthSrpWithMessage(code, _) | Error::StillRefused(code, _) => format!("apple {code}"),
-        Error::DeveloperApi { result_code, http_code, .. } => {
+        Error::AuthSrpWithMessage(code, _) | Error::StillRefused(code, _) => {
+            format!("apple {code}")
+        }
+        Error::DeveloperApi {
+            result_code,
+            http_code,
+            ..
+        } => {
             format!("apple {result_code} (http {})", http_code.unwrap_or(0))
         }
         Error::GeneralHttpError { status, .. } => format!("http {status}"),

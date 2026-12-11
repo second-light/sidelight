@@ -4,9 +4,9 @@
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 
+use serde::{Deserialize, Serialize};
 use sidelight_core::Error;
 use sidelight_core::auth::Account;
-use serde::{Deserialize, Serialize};
 
 use crate::{GsaAccount, RefreshDevice, RemoteLink};
 
@@ -381,17 +381,36 @@ mod tests {
         store.path = Some(path.clone());
         store.save_sync().unwrap();
         let untouched = std::fs::read_to_string(&path).unwrap();
-        assert!(!untouched.contains("signing_blocked"), "written only when there are some");
-        assert!(!store.set_signing_blocked_sync("name@example.com", false).unwrap());
+        assert!(
+            !untouched.contains("signing_blocked"),
+            "written only when there are some"
+        );
+        assert!(
+            !store
+                .set_signing_blocked_sync("name@example.com", false)
+                .unwrap()
+        );
 
-        assert!(store.set_signing_blocked_sync("name@example.com", true).unwrap());
-        assert!(!store.set_signing_blocked_sync("name@example.com", true).unwrap());
+        assert!(
+            store
+                .set_signing_blocked_sync("name@example.com", true)
+                .unwrap()
+        );
+        assert!(
+            !store
+                .set_signing_blocked_sync("name@example.com", true)
+                .unwrap()
+        );
         let loaded = AccountStore::load_sync(&Some(path.clone())).unwrap();
         assert!(loaded.signing_blocked("name@example.com"));
         assert!(!loaded.signing_blocked("someone else"));
 
         let mut cleared = loaded.clone();
-        assert!(cleared.set_signing_blocked_sync("name@example.com", false).unwrap());
+        assert!(
+            cleared
+                .set_signing_blocked_sync("name@example.com", false)
+                .unwrap()
+        );
         assert_eq!(std::fs::read_to_string(&path).unwrap(), untouched);
 
         let mut removed = loaded;

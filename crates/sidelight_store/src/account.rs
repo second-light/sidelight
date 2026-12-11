@@ -1,9 +1,9 @@
 //! One saved Apple account: what a sign-in leaves to reach Apple's developer services without the password.
 
+use serde::{Deserialize, Serialize};
 use sidelight_core::Error;
 use sidelight_core::auth::Account;
 use sidelight_core::developer::DeveloperSession;
-use serde::{Deserialize, Serialize};
 
 /// Fields are written in this order.
 #[derive(Debug, Clone, Serialize, Deserialize)]

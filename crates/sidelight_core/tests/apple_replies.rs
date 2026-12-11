@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 use aes_gcm::aes::Aes256;
 use aes_gcm::{AeadInOut, AesGcm, KeyInit, Nonce, aes::cipher::consts::U16};
 use plist::{Dictionary, Value};
+use serde::de::DeserializeOwned;
+use sha2::{Digest, Sha256};
 use sidelight_core::Error;
 use sidelight_core::auth::account::{check_error, parse_response};
 use sidelight_core::developer::qh::{
@@ -15,8 +17,6 @@ use sidelight_core::developer::qh::{
     profile::ProfilesResponse, teams::TeamsResponse,
 };
 use sidelight_core::developer::v1::{self, V1ErrorResponse, capabilities::CapabilitiesResponse};
-use serde::de::DeserializeOwned;
-use sha2::{Digest, Sha256};
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -263,7 +263,8 @@ fn profile() {
     assert_eq!(p.date_expire.to_xml_format(), "2026-12-17T09:00:00Z");
     // The app writes it into the app and reads its entitlements.
     let prov =
-        sidelight_core::MobileProvision::load_with_bytes(p.encoded_profile.as_ref().to_vec()).unwrap();
+        sidelight_core::MobileProvision::load_with_bytes(p.encoded_profile.as_ref().to_vec())
+            .unwrap();
     assert_eq!(prov.bundle_id().as_deref(), Some("*"));
     assert_eq!(
         prov.expiration_date().to_xml_format(),

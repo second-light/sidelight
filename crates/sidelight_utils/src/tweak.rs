@@ -73,7 +73,11 @@ impl Tweak {
             return Err(Error::UnsupportedFileType(name.to_owned()));
         }
         let app = app_bundle.bundle_dir().clone();
-        Ok(Self { path: path.to_owned(), app, stage: Stage::new("tweak")? })
+        Ok(Self {
+            path: path.to_owned(),
+            app,
+            stage: Stage::new("tweak")?,
+        })
     }
 
     pub async fn apply(&self) -> Result<(), Error> {
@@ -94,14 +98,28 @@ impl Tweak {
             .await
             .map_err(|_| Error::TweakExtractionFailed("Failed to extract .ar archive".into()))?;
 
-        let compressions = ["data.tar.lzma", "data.tar.gz", "data.tar.xz", "data.tar.bz2", "data.tar"];
-        if let Some(data) = compressions.iter().map(|name| outer.join(name)).find(|path| path.exists()) {
-            unpack(data, files.clone())
-                .await
-                .map_err(|e| Error::TweakExtractionFailed(format!("Failed to extract data.tar: {e}")))?;
+        let compressions = [
+            "data.tar.lzma",
+            "data.tar.gz",
+            "data.tar.xz",
+            "data.tar.bz2",
+            "data.tar",
+        ];
+        if let Some(data) = compressions
+            .iter()
+            .map(|name| outer.join(name))
+            .find(|path| path.exists())
+        {
+            unpack(data, files.clone()).await.map_err(|e| {
+                Error::TweakExtractionFailed(format!("Failed to extract data.tar: {e}"))
+            })?;
         }
 
-        for folder in DEB_FOLDERS.map(|f| files.join(f)).iter().filter(|f| f.exists()) {
+        for folder in DEB_FOLDERS
+            .map(|f| files.join(f))
+            .iter()
+            .filter(|f| f.exists())
+        {
             self.install_everything_in(folder).await?;
         }
         Ok(())
@@ -120,7 +138,9 @@ impl Tweak {
             if tokio::fs::symlink_metadata(&path).await?.is_symlink() {
                 continue;
             }
-            let Some(name) = path.file_name().and_then(|n| n.to_str()) else { continue };
+            let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
             let kind = Kind::of(name);
             if path.is_file() {
                 if let Some(Kind::Library) = kind {
@@ -181,7 +201,9 @@ impl Tweak {
             );
         }
 
-        let program = Bundle::new(&self.app)?.get_executable().ok_or(Error::BundleInfoPlistMissing)?;
+        let program = Bundle::new(&self.app)?
+            .get_executable()
+            .ok_or(Error::BundleInfoPlistMissing)?;
         let program = self.app.join(program);
         if !program.exists() {
             return Err(Error::BundleInfoPlistMissing);
@@ -197,7 +219,9 @@ impl Tweak {
 }
 
 fn file_name(path: &Path) -> Result<&str, Error> {
-    path.file_name().and_then(|n| n.to_str()).ok_or(Error::TweakInvalidPath)
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .ok_or(Error::TweakInvalidPath)
 }
 
 /// Unpacks an archive of any kind the decompress crate knows, by its name, off the async threads. A file named
@@ -209,7 +233,8 @@ async fn unpack(archive: PathBuf, into: PathBuf) -> Result<(), String> {
             strip: 0,
             detect_content: false,
             filter: Box::new(move |p: &Path| {
-                p.starts_with(&inside) && !p.components().any(|c| c == std::path::Component::ParentDir)
+                p.starts_with(&inside)
+                    && !p.components().any(|c| c == std::path::Component::ParentDir)
             }),
             map: Box::new(|p: &Path| Cow::Borrowed(p)),
         };

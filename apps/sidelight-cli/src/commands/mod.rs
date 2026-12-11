@@ -78,10 +78,15 @@ pub fn data_folder() -> PathBuf {
     let base = if cfg!(windows) {
         parent("APPDATA").expect("APPDATA is not set")
     } else {
-        parent("XDG_CONFIG_HOME").unwrap_or_else(|_| parent("HOME").expect("HOME is not set").join(".config"))
+        parent("XDG_CONFIG_HOME")
+            .unwrap_or_else(|_| parent("HOME").expect("HOME is not set").join(".config"))
     };
     let (sidelight, impactor) = (base.join("Sidelight"), base.join("PlumeImpactor"));
-    let folder = if !sidelight.exists() && impactor.is_dir() { impactor } else { sidelight };
+    let folder = if !sidelight.exists() && impactor.is_dir() {
+        impactor
+    } else {
+        sidelight
+    };
     let _ = fs::create_dir_all(&folder);
     folder
 }
@@ -97,9 +102,9 @@ pub async fn saved_accounts() -> Result<AccountStore> {
 /// The developer services of the account in use, through its saved token (no password asked).
 pub async fn signed_in() -> Result<DeveloperSession> {
     let accounts = saved_accounts().await?;
-    let account = accounts
-        .selected_account()
-        .ok_or_else(|| anyhow!("No account selected. Please login first using 'sidelight-cli account login'"))?;
+    let account = accounts.selected_account().ok_or_else(|| {
+        anyhow!("No account selected. Please login first using 'sidelight-cli account login'")
+    })?;
     log::info!("Restoring session for {}...", account.email());
     let token = account.xcode_gs_token().clone();
     Ok(DeveloperSession::new(account.adsid().clone(), token, anisette()).await?)
@@ -111,7 +116,10 @@ pub async fn pick_team(session: &DeveloperSession) -> Result<String> {
     if let [team] = teams.as_slice() {
         return Ok(team.team_id.clone());
     }
-    let names: Vec<_> = teams.iter().map(|t| format!("{} ({})", t.name, t.team_id)).collect();
+    let names: Vec<_> = teams
+        .iter()
+        .map(|t| format!("{} ({})", t.name, t.team_id))
+        .collect();
     let picked = Select::new().items(&names).default(0).interact()?;
     Ok(teams[picked].team_id.clone())
 }
@@ -128,13 +136,31 @@ mod tests {
 
     #[test]
     fn apples_block_and_lock_are_said_plainly() {
-        let refused = || anyhow::anyhow!("Failed to install app: 0xe8008024 (The provisioning profile is banned.)");
+        let refused = || {
+            anyhow::anyhow!(
+                "Failed to install app: 0xe8008024 (The provisioning profile is banned.)"
+            )
+        };
         let blocked = super::plain(refused(), true);
-        assert!(blocked.to_string().starts_with("Apple has stopped this Apple ID"));
-        assert!(format!("{blocked:#}").contains("0xe8008024"), "Apple's own words are kept");
+        assert!(
+            blocked
+                .to_string()
+                .starts_with("Apple has stopped this Apple ID")
+        );
+        assert!(
+            format!("{blocked:#}").contains("0xe8008024"),
+            "Apple's own words are kept"
+        );
         // An app installed as it came (its own signature) isn't about an Apple ID
-        assert!(super::plain(refused(), false).to_string().starts_with("Failed to install app"));
-        let locked = super::plain(sidelight_core::Error::AuthSrpWithMessage(-20209, "Locked.".into()).into(), false);
+        assert!(
+            super::plain(refused(), false)
+                .to_string()
+                .starts_with("Failed to install app")
+        );
+        let locked = super::plain(
+            sidelight_core::Error::AuthSrpWithMessage(-20209, "Locked.".into()).into(),
+            false,
+        );
         assert!(locked.to_string().contains("iforgot.apple.com"));
         let other = super::plain(anyhow::anyhow!("Developer API error 1100"), true);
         assert_eq!(other.to_string(), "Developer API error 1100");

@@ -13,7 +13,8 @@ use super::check_error;
 use super::two_factor_auth::SmsSent;
 use crate::auth::anisette_data::AnisetteData;
 use crate::auth::{
-    Account, LoginState, Said, TrustedPhoneNumber, TwoFactorAction, TwoFactorMethod, TwoFactorRequest, VerifyBody,
+    Account, LoginState, Said, TrustedPhoneNumber, TwoFactorAction, TwoFactorMethod,
+    TwoFactorRequest, VerifyBody,
 };
 use crate::{AnisetteConfiguration, Error, results, routes};
 
@@ -29,7 +30,9 @@ impl Account {
     ) -> Result<Account, Error> {
         let anisette = AnisetteData::first_answering(&config, None).await?;
         let account = Self::login_with_anisette(appleid, code, anisette).await;
-        let outcome = account.as_ref().map_or_else(results::outcome, |_| "ok".into());
+        let outcome = account
+            .as_ref()
+            .map_or_else(results::outcome, |_| "ok".into());
         results::record(config.configuration_path(), "sign-in", None, &outcome);
         account
     }
@@ -41,8 +44,9 @@ impl Account {
         anisette: AnisetteData,
     ) -> Result<Account, Error> {
         let mut account = Account::new_with_anisette(anisette)?;
-        let (email, password) =
-            appleid().map_err(|e| Error::AuthSrpWithMessage(0, format!("Failed to get Apple ID credentials: {e}")))?;
+        let (email, password) = appleid().map_err(|e| {
+            Error::AuthSrpWithMessage(0, format!("Failed to get Apple ID credentials: {e}"))
+        })?;
         let mut reset = false;
         // A refused first step moves on to the next route (kept once the teams load: DeveloperSession::keep_route)
         let mut state = loop {
@@ -72,7 +76,10 @@ impl Account {
         let mut notice: Option<Said> = None;
         let (mut accepted, mut refused) = (0, 0);
         loop {
-            let waiting = matches!(state, LoginState::Needs2FAVerification | LoginState::NeedsSMS2FAVerification(_));
+            let waiting = matches!(
+                state,
+                LoginState::Needs2FAVerification | LoginState::NeedsSMS2FAVerification(_)
+            );
             if waiting
                 && phones.is_empty()
                 && let Ok(found) = account.trusted_numbers().await
@@ -80,8 +87,12 @@ impl Account {
                 phones = found;
             }
             let ask = |method, notice: &mut Option<Said>| {
-                code(TwoFactorRequest { method, trusted_phone_numbers: phones.clone(), error: notice.take() })
-                    .map_err(|e| Error::AuthSrpWithMessage(0, format!("Failed to get 2FA code: {e}")))
+                code(TwoFactorRequest {
+                    method,
+                    trusted_phone_numbers: phones.clone(),
+                    error: notice.take(),
+                })
+                .map_err(|e| Error::AuthSrpWithMessage(0, format!("Failed to get 2FA code: {e}")))
             };
             state = match state {
                 LoginState::NeedsDevice2FA => match account.send_2fa_to_devices().await {
@@ -98,21 +109,31 @@ impl Account {
                         LoginState::Needs2FAVerification
                     }
                 },
-                LoginState::Needs2FAVerification => match ask(TwoFactorMethod::Device, &mut notice)? {
-                    TwoFactorAction::SubmitCode(typed) => match account.verify_2fa(typed).await {
-                        Ok(state) => {
-                            accepted += 1;
-                            state
+                LoginState::Needs2FAVerification => {
+                    match ask(TwoFactorMethod::Device, &mut notice)? {
+                        TwoFactorAction::SubmitCode(typed) => match account.verify_2fa(typed).await
+                        {
+                            Ok(state) => {
+                                accepted += 1;
+                                state
+                            }
+                            Err(e) => {
+                                again(e, &mut refused, &mut notice)?;
+                                LoginState::Needs2FAVerification
+                            }
+                        },
+                        TwoFactorAction::SendSms(id) => {
+                            account
+                                .text_code(
+                                    id,
+                                    &mut phones,
+                                    &mut notice,
+                                    LoginState::Needs2FAVerification,
+                                )
+                                .await?
                         }
-                        Err(e) => {
-                            again(e, &mut refused, &mut notice)?;
-                            LoginState::Needs2FAVerification
-                        }
-                    },
-                    TwoFactorAction::SendSms(id) => {
-                        account.text_code(id, &mut phones, &mut notice, LoginState::Needs2FAVerification).await?
                     }
-                },
+                }
                 LoginState::NeedsSMS2FA => {
                     if phones.is_empty()
                         && let Ok(found) = account.trusted_numbers().await
@@ -121,27 +142,36 @@ impl Account {
                     }
                     let id = phones.first().map_or(1, |p| p.id);
                     let retry = LoginState::NeedsSMS2FAVerification(VerifyBody::sms(id));
-                    account.text_code(id, &mut phones, &mut notice, retry).await?
+                    account
+                        .text_code(id, &mut phones, &mut notice, retry)
+                        .await?
                 }
-                LoginState::NeedsSMS2FAVerification(body) => match ask(TwoFactorMethod::Sms, &mut notice)? {
-                    TwoFactorAction::SubmitCode(typed) => match account.verify_sms_2fa(typed, body.clone()).await {
-                        Ok(state) => {
-                            accepted += 1;
-                            state
+                LoginState::NeedsSMS2FAVerification(body) => {
+                    match ask(TwoFactorMethod::Sms, &mut notice)? {
+                        TwoFactorAction::SubmitCode(typed) => {
+                            match account.verify_sms_2fa(typed, body.clone()).await {
+                                Ok(state) => {
+                                    accepted += 1;
+                                    state
+                                }
+                                Err(e) => {
+                                    again(e, &mut refused, &mut notice)?;
+                                    LoginState::NeedsSMS2FAVerification(body)
+                                }
+                            }
                         }
-                        Err(e) => {
-                            again(e, &mut refused, &mut notice)?;
-                            LoginState::NeedsSMS2FAVerification(body)
+                        TwoFactorAction::SendSms(id) => {
+                            let retry = LoginState::NeedsSMS2FAVerification(body);
+                            account
+                                .text_code(id, &mut phones, &mut notice, retry)
+                                .await?
                         }
-                    },
-                    TwoFactorAction::SendSms(id) => {
-                        let retry = LoginState::NeedsSMS2FAVerification(body);
-                        account.text_code(id, &mut phones, &mut notice, retry).await?
                     }
-                },
+                }
                 LoginState::NeedsLogin => {
                     let state = account.login_email_pass(&email, &password).await?;
-                    let asks_again = !matches!(state, LoginState::LoggedIn | LoginState::NeedsExtraStep(_));
+                    let asks_again =
+                        !matches!(state, LoginState::LoggedIn | LoginState::NeedsExtraStep(_));
                     // Apple asking again after accepting codes means it doesn't recognise this computer: more codes
                     // won't change that, new anisette data may
                     if accepted >= 2 && asks_again {
@@ -162,7 +192,11 @@ impl Account {
                 }
                 LoginState::LoggedIn => return Ok(account),
                 LoginState::NeedsExtraStep(step) => {
-                    return if account.get_pet().is_some() { Ok(account) } else { Err(Error::ExtraStep(step)) };
+                    return if account.get_pet().is_some() {
+                        Ok(account)
+                    } else {
+                        Err(Error::ExtraStep(step))
+                    };
                 }
             };
         }
@@ -172,7 +206,12 @@ impl Account {
     async fn fresh_anisette(&self, why: &str) -> Result<Account, Error> {
         let tried = self.anisette.lock().await.clone();
         routes::forget(&tried.config, &tried.route);
-        results::record(tried.config.configuration_path(), "anisette reset", Some(&tried.route), why);
+        results::record(
+            tried.config.configuration_path(),
+            "anisette reset",
+            Some(&tried.route),
+            why,
+        );
         Account::new_with_anisette(AnisetteData::with_route(tried.config, tried.route).await?)
     }
 
@@ -202,7 +241,11 @@ impl Account {
     }
 
     /// The password step, its outcome added to the result log.
-    pub async fn login_email_pass(&mut self, username: &str, password: &str) -> Result<LoginState, Error> {
+    pub async fn login_email_pass(
+        &mut self,
+        username: &str,
+        password: &str,
+    ) -> Result<LoginState, Error> {
         let result = self.password_step(username, password).await;
         let outcome = match &result {
             Ok(LoginState::LoggedIn) => "signed in".into(),
@@ -210,7 +253,12 @@ impl Account {
             Err(e) => results::outcome(e),
         };
         let anisette = self.anisette.lock().await;
-        results::record(anisette.config.configuration_path(), "password step", Some(&anisette.route), &outcome);
+        results::record(
+            anisette.config.configuration_path(),
+            "password step",
+            Some(&anisette.route),
+            &outcome,
+        );
         result
     }
 
@@ -224,16 +272,24 @@ impl Account {
 
         let headers = Self::gsa_headers(&anisette)?;
         let init = Dictionary::from_iter([
-            ("A2k".to_string(), Value::Data(srp.compute_public_ephemeral(&a))),
+            (
+                "A2k".to_string(),
+                Value::Data(srp.compute_public_ephemeral(&a)),
+            ),
             ("cpd".into(), anisette.to_plist(true, false, false).into()),
             ("o".into(), "init".into()),
-            ("ps".into(), Value::Array(vec!["s2k".into(), "s2k_fo".into()])),
+            (
+                "ps".into(),
+                Value::Array(vec!["s2k".into(), "s2k_fo".into()]),
+            ),
             ("u".into(), username.as_str().into()),
         ]);
         let reply = self.send_gsa(headers.clone(), Self::gsa_body(init)?).await;
         // Turned away here, it's this computer Apple refuses, not the account: another route may get through
         let reply = reply.map_err(|e| match e {
-            Error::GeneralHttpError { status, .. } => Error::SignInRefused(format!("HTTP {status}")),
+            Error::GeneralHttpError { status, .. } => {
+                Error::SignInRefused(format!("HTTP {status}"))
+            }
             Error::Parse | Error::Plist(_) => Error::SignInRefused("a web page".into()),
             e => e,
         })?;
@@ -241,9 +297,17 @@ impl Account {
 
         let data = |key| reply.get(key).and_then(Value::as_data).ok_or(Error::Parse);
         let (salt, b_pub) = (data("s")?, data("B")?);
-        let rounds = reply.get("i").and_then(Value::as_signed_integer).and_then(|i| u32::try_from(i).ok());
-        let rounds = rounds.filter(|i| (1..=1_000_000).contains(i)).ok_or(Error::Parse)?;
-        let c = reply.get("c").and_then(Value::as_string).ok_or(Error::Parse)?;
+        let rounds = reply
+            .get("i")
+            .and_then(Value::as_signed_integer)
+            .and_then(|i| u32::try_from(i).ok());
+        let rounds = rounds
+            .filter(|i| (1..=1_000_000).contains(i))
+            .ok_or(Error::Parse)?;
+        let c = reply
+            .get("c")
+            .and_then(Value::as_string)
+            .ok_or(Error::Parse)?;
         // Apple picks the scheme; "s2k_fo" takes the password's hash written in hex
         let hashed = Sha256::digest(password.as_bytes());
         let hashed = match reply.get("sp").and_then(Value::as_string) {
@@ -252,7 +316,9 @@ impl Account {
         };
         let mut key = [0u8; 32];
         pbkdf2::pbkdf2::<Hmac<Sha256>>(&hashed, salt, rounds, &mut key)?;
-        let exchange = srp.process_reply(&a, username.as_bytes(), &key, salt, b_pub).map_err(|_| Error::Parse)?;
+        let exchange = srp
+            .process_reply(&a, username.as_bytes(), &key, salt, b_pub)
+            .map_err(|_| Error::Parse)?;
 
         let mut headers = headers;
         headers.insert(CONNECTION, HeaderValue::from_static("close"));
@@ -267,14 +333,19 @@ impl Account {
         check_error(&reply)?;
 
         let data = |key| reply.get(key).and_then(Value::as_data).ok_or(Error::Parse);
-        exchange.verify_server(data("M2")?).map_err(|_| Error::Parse)?;
+        exchange
+            .verify_server(data("M2")?)
+            .map_err(|_| Error::Parse)?;
         let mut spd: Dictionary = plist::from_bytes(&decrypt_spd(exchange.key(), data("spd")?)?)?;
         if !spd.contains_key("appleId") {
             spd.insert("appleId".into(), username.into());
         }
         self.spd = Some(spd);
 
-        let status = reply.get("Status").and_then(Value::as_dictionary).ok_or(Error::Parse)?;
+        let status = reply
+            .get("Status")
+            .and_then(Value::as_dictionary)
+            .ok_or(Error::Parse)?;
         Ok(match status.get("au").and_then(Value::as_string) {
             Some("trustedDeviceSecondaryAuth") => LoginState::NeedsDevice2FA,
             Some("secondaryAuth") => LoginState::NeedsSMS2FA,
@@ -295,7 +366,13 @@ impl Account {
 
     /// The account holder's first and last names, empty where Apple gave none.
     pub fn get_name(&self) -> (String, String) {
-        let text = |key| self.spd.as_ref().and_then(|spd| spd.get(key)).and_then(Value::as_string).unwrap_or_default();
+        let text = |key| {
+            self.spd
+                .as_ref()
+                .and_then(|spd| spd.get(key))
+                .and_then(Value::as_string)
+                .unwrap_or_default()
+        };
         (text("fn").into(), text("ln").into())
     }
 }
@@ -315,8 +392,17 @@ fn again(e: Error, refused: &mut u32, notice: &mut Option<Said>) -> Result<(), E
 
 /// The account data in Apple's last reply, sealed with AES-256-CBC under keys made from the exchange's shared secret.
 fn decrypt_spd(secret: &[u8], sealed: &[u8]) -> Result<Vec<u8>, Error> {
-    let key = |name: &str| Hmac::<Sha256>::new_from_slice(secret).unwrap().chain_update(name).finalize().into_bytes();
+    let key = |name: &str| {
+        Hmac::<Sha256>::new_from_slice(secret)
+            .unwrap()
+            .chain_update(name)
+            .finalize()
+            .into_bytes()
+    };
     let (key, iv) = (key("extra data key:"), key("extra data iv:"));
-    let cipher = cbc::Decryptor::<aes::Aes256>::new_from_slices(&key, &iv[..16]).map_err(|_| Error::Parse)?;
-    cipher.decrypt_padded_vec::<Pkcs7>(sealed).map_err(|_| Error::Parse)
+    let cipher = cbc::Decryptor::<aes::Aes256>::new_from_slices(&key, &iv[..16])
+        .map_err(|_| Error::Parse)?;
+    cipher
+        .decrypt_padded_vec::<Pkcs7>(sealed)
+        .map_err(|_| Error::Parse)
 }
