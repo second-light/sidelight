@@ -120,9 +120,11 @@ impl ProgressScreen {
         self.end();
         let ask = self.device.clone().filter(|_| !failure.apps.is_empty());
         self.failure = Some(failure);
+        // In a runtime of its own: the phone's connection needs Tokio's, which the window's executor isn't.
         match ask {
-            Some(device) => Task::perform(
-                async move { device.app_names().await.unwrap_or_default() },
+            Some(device) => crate::background::task(
+                crate::background::Threads::Many,
+                move || async move { device.app_names().await.unwrap_or_default() },
                 Message::AppNames,
             ),
             None => Task::none(),
