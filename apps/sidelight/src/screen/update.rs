@@ -207,3 +207,85 @@ pub(crate) fn preview() -> Option<UpdateBox> {
         stage,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::appearance::{TEXT_TITLE, text_width};
+
+    /// Every language keeps the box one size from offer to install (titles, the question and each step's two lines
+    /// on one line each, every label inside its button) and says why it stopped in at most two lines a sentence:
+    /// measured in Inter, with 4 points spare for Windows' rendering.
+    #[test]
+    fn every_translation_keeps_the_box_its_size() {
+        use appearance::TEXT;
+        iced::advanced::graphics::text::font_system()
+            .write()
+            .unwrap()
+            .load_font(
+                include_bytes!("../appearance/InterVariable.ttf")
+                    .as_slice()
+                    .into(),
+            );
+        const SPARE: f32 = 4.0;
+        let (beside_mark, across) = (WIDTH - 2.0 * PAD - 16.0 - 9.0, WIDTH - 2.0 * PAD);
+        let button = (across - 10.0) / 2.0 - 2.0 * 10.0;
+        let failures = [
+            "update_failed_download",
+            "update_failed_saving",
+            "update_failed_check",
+            "update_failed_allow",
+            "update_failed_replace",
+            "update_failed_move",
+            "update_failed_installer",
+            "update_failed_gone",
+        ];
+        let mut wrong = Vec::new();
+        for locale in rust_i18n::available_locales!() {
+            let said = |key: &str| {
+                t!(
+                    key,
+                    locale = locale,
+                    version = "1.10.0",
+                    done = 100,
+                    total = 100
+                )
+                .to_string()
+            };
+            let lines = [
+                ("update_title", 14.0, INTER_SEMIBOLD, beside_mark),
+                ("update_failed_title", 14.0, INTER_SEMIBOLD, beside_mark),
+                ("update_message", TEXT, INTER, WORDS_W),
+                ("update_downloading", TEXT_TITLE, INTER_SEMIBOLD, across),
+                ("update_allow", TEXT_TITLE, INTER_SEMIBOLD, across),
+                ("update_installing", TEXT_TITLE, INTER_SEMIBOLD, across),
+                ("devsvc_downloading_help", 12.5, INTER, across),
+                ("update_allow_help", 12.5, INTER, across),
+                ("update_reopens", 12.5, INTER, across),
+                ("update_later", TEXT, INTER_SEMIBOLD, button),
+                ("update_now", TEXT, INTER_SEMIBOLD, button),
+                ("update_close", TEXT, INTER_SEMIBOLD, button),
+                ("devsvc_try_again", TEXT, INTER_SEMIBOLD, button),
+                ("cancel", TEXT, INTER_SEMIBOLD, button),
+                ("update_updating", TEXT, INTER_SEMIBOLD, button),
+            ];
+            for (key, size, font, room) in lines {
+                let words = said(key);
+                let width = text_width(&words, size, font);
+                if width > room - SPARE || words.contains(key) {
+                    wrong.push(format!("{locale} {key}: {width:.0} > {room:.0}: {words}"));
+                }
+            }
+            for key in failures.into_iter().chain(["update_tray", "update_notice"]) {
+                let words = said(key);
+                let long = words
+                    .lines()
+                    .any(|line| balance(line, WORDS_W - SPARE, TEXT, INTER).lines().count() > 2);
+                if long || words.contains(key) {
+                    wrong.push(format!("{locale} {key}: {words}"));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+}
