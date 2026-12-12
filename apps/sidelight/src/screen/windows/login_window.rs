@@ -246,7 +246,7 @@ impl LoginWindow {
         on_go: Option<Message>,
         on_cancel: Message,
     ) -> Element<'a, Message> {
-        crate::screen::parts::choices(look, (t!("cancel").into(), on_cancel), (go, on_go))
+        crate::screen::parts::choices(look, (t!("cancel").into(), Some(on_cancel)), (go, on_go))
     }
 
     fn error<'a>(look: Look, error: &Option<String>) -> Option<Element<'a, Message>> {

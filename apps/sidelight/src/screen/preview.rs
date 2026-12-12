@@ -269,6 +269,10 @@ impl Sidelight {
                         teams,
                     )))
                     .chain(match board {
+                        // `none`: Settings' top with no menu open.
+                        14 if std::env::var("SIDELIGHT_PREVIEW_MENU").as_deref() == Ok("none") => {
+                            Task::none()
+                        }
                         14 => settings(settings::Message::Menu(Some(
                             match std::env::var("SIDELIGHT_PREVIEW_MENU").as_deref() {
                                 Ok("language") => settings::Menu::Language,

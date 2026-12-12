@@ -35,6 +35,7 @@ pub(crate) mod settings;
 mod settings_actions;
 mod top_bar;
 mod trust;
+mod update;
 mod utilities;
 mod wifi;
 mod windows;
@@ -157,6 +158,8 @@ pub enum Message {
     Settings(settings::Message),
     Install(package::Message),
     Progress(progress::Message),
+    /// The update box's buttons.
+    Update(update::Message),
 
     // Devices
     /// The device menu opened (true) or closed.
@@ -236,6 +239,8 @@ pub struct Sidelight {
     install_after_sign_in: bool,
     /// Questions waiting for an answer, the first shown over the window.
     questions: VecDeque<ConfirmationRequest>,
+    /// A newer Sidelight offered, or being installed, over the window.
+    update: Option<update::UpdateBox>,
     /// The language chosen in Settings; None follows the computer's.
     locale: Option<String>,
     /// The computer's light or dark setting, which picks the look.
@@ -293,6 +298,7 @@ impl Sidelight {
             login_windows: HashMap::new(),
             install_after_sign_in: false,
             questions: VecDeque::new(),
+            update: update::preview(),
             locale,
             mode: preview::mode().unwrap_or(iced::theme::Mode::None),
         };
@@ -518,6 +524,7 @@ impl Sidelight {
             Message::Settings(message) => self.on_settings(message),
             Message::Install(message) => self.on_install(message),
             Message::Progress(message) => self.on_progress(message),
+            Message::Update(message) => self.on_update(message),
             Message::TrayIcon => Task::done(Message::ShowWindow),
             Message::TrayMenu(id) => {
                 let action = self.tray.as_ref().and_then(|tray| tray.action(&id));
@@ -858,9 +865,12 @@ impl Sidelight {
         let base: Element<'_, Message> = container(column(page).spacing(appearance::GAP))
             .padding(margins)
             .into();
-        match self.questions.front() {
-            Some(question) => stack![base, self.view_question(question)].into(),
-            None => base,
+        match (self.questions.front(), &self.update) {
+            (Some(question), _) => stack![base, self.view_question(question)].into(),
+            (None, Some(offer)) => {
+                stack![base, offer.view(self.look()).map(Message::Update)].into()
+            }
+            (None, None) => base,
         }
     }
 
@@ -901,7 +911,7 @@ impl Sidelight {
             .color(look.dim);
         let answers = parts::choices(
             look,
-            (t!("cancel").into(), Message::Answered(false)),
+            (t!("cancel").into(), Some(Message::Answered(false))),
             (t!("continue").into(), Some(Message::Answered(true))),
         );
         let dialog = container(
@@ -921,6 +931,20 @@ impl Sidelight {
                 .center(Fill)
                 .style(move |_| style::scrim(look)),
         )
+    }
+
+    fn on_update(&mut self, message: update::Message) -> Task<Message> {
+        match message {
+            update::Message::Later => self.update = None,
+            update::Message::WhatsNew => {
+                if let Some(offer) = &self.update {
+                    let page = format!("{}/releases/tag/v{}", general::GITHUB_URL, offer.version);
+                    let _ = open::that(page);
+                }
+            }
+            update::Message::Update | update::Message::Cancel => {}
+        }
+        Task::none()
     }
 
     /// Back to the start unless an install is running or waiting for a sign-in, so the chosen

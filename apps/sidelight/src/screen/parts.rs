@@ -14,10 +14,11 @@ use crate::appearance::{
     popover, ringed, style, symbol,
 };
 
-/// Cancel and the main button below a question or sign-in: two halves of the full width, at the main buttons' height.
+/// Cancel and the main button below a question, sign-in or update: two halves of the full width, at the main buttons'
+/// height; either can be switched off.
 pub(super) fn choices<'a, M: Clone + 'a>(
     look: Look,
-    cancel: (String, M),
+    cancel: (String, Option<M>),
     go: (String, Option<M>),
 ) -> Element<'a, M> {
     let choice = |label: String, primary: bool| {
@@ -34,7 +35,7 @@ pub(super) fn choices<'a, M: Clone + 'a>(
             })
     };
     row![
-        choice(cancel.0, false).on_press(cancel.1),
+        choice(cancel.0, false).on_press_maybe(cancel.1),
         choice(go.0, true).on_press_maybe(go.1)
     ]
     .spacing(10)

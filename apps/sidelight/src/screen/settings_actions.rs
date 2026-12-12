@@ -199,6 +199,13 @@ impl Sidelight {
                 }
                 page(screen.update(message))
             }
+            Asked::ToggleUpdates(on) => {
+                match Self::change_settings(|s| s.set_check_updates_sync(on)) {
+                    Ok(store) => self.store = Some(store),
+                    Err(e) => log::error!("Couldn't save the update switch: {e}"),
+                }
+                Task::none()
+            }
             Asked::ToggleRemindOnPhone(on) => {
                 match Self::change_settings(|s| s.set_remind_on_phone_sync(on)) {
                     Ok(store) => {
