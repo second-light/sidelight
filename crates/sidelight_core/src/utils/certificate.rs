@@ -32,7 +32,7 @@ pub struct CertificateIdentity {
     pub new: bool,
 }
 
-/// The developer services the identity uses, so tests can stand in for Apple.
+/// The developer services the identity uses, so tests can use a mock in Apple's place.
 trait CertificateService {
     async fn list(&self, team_id: &String) -> Result<Vec<Cert>, Error>;
     async fn submit(&self, team_id: &String, csr: String, machine: &String) -> Result<Csr, Error>;

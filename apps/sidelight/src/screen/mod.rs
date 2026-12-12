@@ -128,7 +128,7 @@ pub enum Message {
     ModeChanged(iced::theme::Mode),
     /// A window opened: on Windows its title bar takes the window's colour.
     WindowOpened(window::Id),
-    /// Test builds: put the app in a board's state (`preview.rs`).
+    /// Test builds: put the app in one of the preview states (`preview.rs`).
     PreviewBoard(u8),
     /// The main page's "Set up" (or "Try again") for Apple's device service.
     SetUpDeviceService,
@@ -755,7 +755,7 @@ impl Sidelight {
     }
 
     pub fn subscription(&self) -> Subscription<Message> {
-        // A board's preview shows its made-up devices only.
+        // A preview shows only its fake devices.
         let devices = match preview::board() {
             Some(_) => Subscription::none(),
             None => subscriptions::devices(),
@@ -915,7 +915,7 @@ impl Sidelight {
         .width(400)
         .padding(iced::Padding::new(18.0).bottom(16.0))
         .style(move |_| style::menu_box(look, 14.0));
-        // Over the whole window, title bar too, as board 10; opaque, so nothing behind it can be pressed meanwhile.
+        // Over the whole window, title bar too; opaque, so nothing behind it can be pressed meanwhile.
         iced::widget::opaque(
             container(dialog)
                 .center(Fill)
@@ -957,7 +957,7 @@ impl Sidelight {
     }
 }
 
-/// Windows' title bar in the window's own colour, its words in the text's, dark or light with the computer (board 5).
+/// Windows' title bar in the window's own colour, its words in the text's, dark or light with the computer.
 fn colour_title_bar(id: window::Id, look: appearance::Look) -> Task<Message> {
     #[cfg(windows)]
     return window::run(id, move |w| {

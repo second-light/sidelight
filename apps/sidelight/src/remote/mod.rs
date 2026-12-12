@@ -96,7 +96,7 @@ pub fn store_path() -> PathBuf {
 
 fn start_helper() -> Option<TailnetProcess> {
     if made_up().is_some() {
-        return None; // a test build's preview: made-up states, no Tailscale node
+        return None; // a test build's preview: fake states, no Tailscale node
     }
     let state = state_dir();
     if let Err(e) = std::fs::create_dir_all(&state) {
@@ -483,7 +483,7 @@ pub fn to_bin(path: &Path) -> Result<(), String> {
 
 /// A test build's preview of Settings (`SIDELIGHT_PREVIEW_REMOTE` = `qr`, `signed-in`, `name-box`,
 /// `not-signed-in`, `away` or `broken`):
-/// made-up Tailscale states for the phones `preview-ipad` and `preview-iphone`, no helper started.
+/// fake Tailscale states for the phones `preview-ipad` and `preview-iphone`, no helper started.
 /// `live` photographs the real helper's state and the settings file's phones instead.
 pub fn preview() -> Option<String> {
     option_env!("SIDELIGHT_TEST_SWITCHES")?;

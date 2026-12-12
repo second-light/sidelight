@@ -86,8 +86,8 @@ impl RemoteSection {
         self.drafts.remove(udid);
     }
 
-    /// Boards 15 and 16: the switch in the heading, a line of help, then two columns, Tailscale on the left and the
-    /// devices on the right, and the reminders tick box.
+    /// Refresh from anywhere in Settings: the switch in the heading, a line of help, then two columns, Tailscale on
+    /// the left and the devices on the right, and the reminders tick box.
     pub fn view<'a>(&'a self, look: Look, store: &'a AccountStore) -> Element<'a, Message> {
         let on = store.remote_refresh();
         let help = container(parts::note(look, t!("remote_help"))).padding([10, 12]);
@@ -360,7 +360,7 @@ impl RemoteSection {
     }
 }
 
-/// A status as boards 15 and 16 show one: its dot, a line, and dim lines under it (amber where the user is needed).
+/// A status: its dot, a line, and dim lines under it (amber where the user is needed).
 fn state<'a>(
     look: Look,
     tone: Tone,

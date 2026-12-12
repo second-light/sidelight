@@ -19,8 +19,8 @@ pub enum DeviceEvent {
 }
 
 /// Reports the phones on the device service, then each one that comes or goes, until `report` returns false.
-/// When the service stops, restarts, is replaced or hangs, every phone it listed is reported gone (a new one numbers
-/// them afresh) and it's tried again every `retry`; connecting and each first answer get `setup_limit`.
+/// When the service stops, restarts, is replaced or hangs, every phone it listed is reported gone (a new one
+/// renumbers them) and it's tried again every `retry`; connecting and each first answer get `setup_limit`.
 pub async fn follow_devices<F, Fut>(
     addr: UsbmuxdAddr,
     retry: Duration,
@@ -170,7 +170,7 @@ mod tests {
 
     const WAIT: Duration = Duration::from_secs(5);
 
-    /// A stand-in for Apple's device service listing the given phones (usbmuxd number, UDID).
+    /// A fake of Apple's device service, listing the given phones (usbmuxd number, UDID).
     /// Dropping it closes every connection, as stopping the service does.
     struct FakeService(JoinHandle<()>);
 
@@ -344,7 +344,7 @@ mod tests {
             drop(service);
             wait_for(&mut events, &mut phones, &[]).await;
 
-            // Back, numbering its phones afresh.
+            // Back, renumbering its phones.
             let _service =
                 start_service(at, &[(7, "PHONE-A"), (8, "PHONE-B")], How::Answering).await;
             wait_for(&mut events, &mut phones, &[(7, "PHONE-A"), (8, "PHONE-B")]).await;
@@ -472,7 +472,7 @@ mod tests {
                 ),
             )
             .await
-            .expect("waited for ever for the name");
+            .expect("timed out waiting for the name");
             assert_eq!(name, "");
         });
     }

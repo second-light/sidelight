@@ -1,4 +1,4 @@
-//! Installing, finished and failed (boards 11, 12 and 13).
+//! The installing, finished and failed pages.
 use std::collections::HashMap;
 
 use iced::Alignment::Center;
@@ -28,7 +28,7 @@ const ERROR_W: f32 = 420.0 - 2.0 * ERROR_MARGIN - 2.0;
 pub enum Message {
     /// A step's words and how far the install has got: -1 failed (the words say why), 100 finished.
     Step(String, i32),
-    /// Failed with these words (a board's preview).
+    /// Failed with these words (a preview).
     Failed(String),
     Finished,
     /// The device's own names for the apps a failure lists.

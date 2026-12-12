@@ -474,7 +474,7 @@ mod tests {
         );
     }
 
-    // ---- Downloads, from a pretend web server that answers one request with the given bytes and hangs up.
+    // ---- Downloads, from a mock web server that answers one request with the given bytes and hangs up.
 
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 

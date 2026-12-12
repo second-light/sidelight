@@ -1,4 +1,4 @@
-//! The install screen (boards 7, 8, 9): the app's own view first, then More options with every option in groups; the
+//! The install screen: the app's own view first, then More options with every option in groups; the
 //! label between them swaps the two (`motion.rs`).
 use std::path::PathBuf;
 use std::time::Instant;
@@ -363,7 +363,7 @@ impl PackageScreen {
             .into()
     }
 
-    /// Board 7: the icon, the name, Auto Refresh and the Apple ID, in the middle of the page.
+    /// The basic view: the icon, the name, Auto Refresh and the Apple ID, in the middle of the page.
     fn basic(
         &self,
         look: Look,
@@ -429,7 +429,7 @@ impl PackageScreen {
             .into()
     }
 
-    /// Boards 8 and 9: every option, in two columns of groups that rise into place a row at a time.
+    /// More options: every option, in two columns of groups that rise into place a row at a time.
     fn options(&self, look: Look, parts: Parts, pkg: &Package) -> Element<'_, Message> {
         let place = |k: usize, group: Element<'static, Message>| shift(parts.groups[k].1, group);
         let fade = |k: usize| look.fade(parts.groups[k].0);
@@ -992,7 +992,7 @@ mod tests {
             (o.custom_name, o.custom_identifier, o.custom_version),
             (None, None, None)
         );
-        // The field itself keeps what was typed, so it can be cleared and typed afresh.
+        // The field itself keeps what was typed, so it can be cleared and typed again.
         assert_eq!(s.options.custom_name.as_deref(), Some(""));
         s.options.custom_name = Some("Mine".into());
         assert_eq!(s.install_options().custom_name.as_deref(), Some("Mine"));
@@ -1029,7 +1029,7 @@ mod tests {
         assert!(s.transition.is_none());
         assert_eq!(s.update(Message::MoreOptions).units(), 0);
         settle(&mut s);
-        // Closed and still: the list isn't drawn, so the next one starts afresh, and is snapped to its top as well.
+        // Closed and still: the list isn't drawn, so the next one starts over, snapped to its top as well.
         assert!(s.parts().groups.iter().all(|g| g.0 == 0.0));
         assert_eq!(s.update(Message::MoreOptions).units(), 1);
     }

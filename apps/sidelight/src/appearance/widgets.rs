@@ -1,5 +1,5 @@
-//! The few controls iced 0.14 has no exact match for: the 30 x 18 switch, the tick box and radio drawn as the boards,
-//! the status dot, a menu anchored under its button, and a shift that stays inside its parent's clip.
+//! The few controls iced 0.14 has no exact match for: the 30 x 18 switch, the tick box and radio as in the design, the
+//! status dot, a menu anchored under its button, and a shift that stays inside its parent's clip.
 use iced::advanced::layout::{self, Layout};
 use iced::advanced::widget::{self, Tree, Widget};
 use iced::advanced::{Clipboard, Shell, mouse, overlay, renderer};

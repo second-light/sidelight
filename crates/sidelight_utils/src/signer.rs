@@ -394,7 +394,7 @@ fn replace_icon(bundle: &Bundle, icon: &std::path::Path) -> Result<(), Error> {
     bundle.set_info_plist_key("CFBundleIcons~ipad", icons(&["FRIcon60x60", "FRIcon76x76"]))
 }
 
-/// Apple's developer services as the signer uses them, so the tests can stand in for Apple.
+/// Apple's developer services as the signer uses them, so the tests can use a mock in Apple's place.
 trait DeveloperServices {
     async fn ensure_app_id(&self, team: &String, name: &String, id: &String) -> Result<(), Error>;
     async fn app_id_id(&self, team: &String, id: &String) -> Result<Option<String>, Error>;

@@ -56,7 +56,7 @@ pub fn view<'a>(look: Look, phone: &str, seen: Seen) -> Element<'a, Message> {
     )
 }
 
-/// A test build's line on the boards with a phone: `SIDELIGHT_PREVIEW_TRUST` = `waiting` or `refused`.
+/// A test build's Trust line on the previews that list a phone: `SIDELIGHT_PREVIEW_TRUST` = `waiting` or `refused`.
 pub fn preview() -> Option<Seen> {
     option_env!("SIDELIGHT_TEST_SWITCHES")?;
     match std::env::var("SIDELIGHT_PREVIEW_TRUST").ok()?.as_str() {

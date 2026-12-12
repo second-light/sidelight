@@ -12,7 +12,7 @@ fn edge(color: Color, radius: f32) -> Border {
     }
 }
 
-/// A disabled control: the whole of it at 40%, as the boards' `opacity: .4`.
+/// A disabled control: the whole of it at 40%, as in the design (`opacity: .4`).
 fn disabled(style: button::Style) -> button::Style {
     button::Style {
         background: style.background.map(|b| b.scale_alpha(0.4)),

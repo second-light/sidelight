@@ -1,4 +1,4 @@
-//! The main page (boards 2 and 3): the drop area for an app file, and the links under it.
+//! The main page: the drop area for an app file, and the links under it.
 use std::path::PathBuf;
 
 use iced::widget::{button, column, container, hover, mouse_area, row, stack, text};
@@ -30,7 +30,7 @@ pub enum Message {
 
 #[derive(Debug, Clone, Default)]
 pub struct GeneralScreen {
-    /// A file is held over the window: the drop area lights up (board 3).
+    /// A file is held over the window: the drop area lights up.
     lit: bool,
     pointed: bool,
 }
@@ -86,7 +86,7 @@ impl GeneralScreen {
         }
     }
 
-    /// Board 2: the drop area and, under it, the quiet links; board 3 while a file is held over it.
+    /// The drop area and, under it, the quiet links; the area lights up while a file is held over it.
     pub fn view(&self, look: Look, scale: f32) -> Element<'_, Message> {
         let lit = self.lit;
         let filled = lit || self.pointed;

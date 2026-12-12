@@ -48,4 +48,4 @@ windows-sys = { version = "0.59", features = [
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt", "test-util", "io-util", "net"] }
-tar = "0.4" # made-up tweaks
+tar = "0.4" # fake tweaks in the tests

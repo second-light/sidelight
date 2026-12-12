@@ -75,7 +75,7 @@ impl Package {
         Ok(out)
     }
 
-    /// Starts the choices afresh for the kind of app this is: LiveContainer with SideStore inside is told by
+    /// Resets the choices for the kind of app this is: LiveContainer with SideStore inside is told by
     /// SideStore's framework, every other kind by its bundle ID.
     pub fn load_into_signer_options(&self, settings: &mut SignerOptions) {
         let app = if self

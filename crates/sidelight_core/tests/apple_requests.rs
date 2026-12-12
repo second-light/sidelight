@@ -1,9 +1,9 @@
-//! Apple's sign-in and developer services against a stand-in for Apple: a small secure server on this computer that
+//! Apple's sign-in and developer services against a mock of Apple's servers: a small HTTPS server on this computer that
 //! answers as `gsa.apple.com` and `developerservices2.apple.com` (reached through the test builds' switch in
-//! `client()`), with a made-up account whose password goes through the same SRP exchange Apple uses, and the safety
-//! net's made-up replies (`fixtures/apple`). Each test keeps what happened as text in `fixtures/apple-requests/`:
-//! every request as sent (method, address, headers, body; random values named, not shown), every question put to the
-//! person, every outcome and every result-log line. `SIDELIGHT_RECORD_REQUESTS=1` writes the text again, for a
+//! `client()`), with a fake account whose password goes through the same SRP exchange Apple uses, and the fake
+//! replies in `fixtures/apple`. Each test keeps what happened as text in `fixtures/apple-requests/`:
+//! every request as sent (method, address, headers, body; random values named, not shown), every prompt shown to the
+//! user, every outcome and every result-log line. `SIDELIGHT_RECORD_REQUESTS=1` writes the text again, for a
 //! deliberate change only.
 
 use std::collections::{HashMap, VecDeque};
@@ -43,9 +43,9 @@ const PHONES: &str = r#"{"trustedPhoneNumbers":[{"numberWithDialCode":"+44 •�
 const OPEN: &str = r#"{"trustedPhoneNumbers":[{"numberWithDialCode":"+44 ••••• ••••01","lastTwoDigits":"01","pushMode":"sms","id":3}],"securityCode":{"length":6,"tooManyCodesSent":false,"tooManyCodesValidated":false,"securityCodeLocked":false,"securityCodeCooldown":false},"mode":"sms","type":"verification","trustedPhoneNumber":{"lastTwoDigits":"01","pushMode":"sms","id":3}}"#;
 const WRONG_CODE: &str = r#"{"serviceErrors":[{"code":"-21669","title":"Incorrect verification code.","message":"Please try again."}]}"#;
 
-// ---- The stand-in ----
+// ---- The mock server ----
 
-/// What the stand-in does with the next request; requests must come in this order.
+/// What the mock does with the next request; requests must come in this order.
 enum Step {
     /// The password exchange's first half (`o` init), answered as Apple does
     Init,
@@ -97,7 +97,7 @@ struct Apple {
 fn apple() -> &'static Apple {
     static APPLE: OnceLock<Apple> = OnceLock::new();
     APPLE.get_or_init(|| {
-        // Without it, `client()` ignores the stand-in and these made-up sign-ins would go to Apple itself
+        // Without it, `client()` ignores the mock and these fake sign-ins would go to Apple itself
         assert!(
             option_env!("SIDELIGHT_TEST_SWITCHES").is_some(),
             "build the tests with SIDELIGHT_TEST_SWITCHES=1"
@@ -106,7 +106,7 @@ fn apple() -> &'static Apple {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let file =
-            std::env::temp_dir().join(format!("sidelight-stand-in-{}.der", std::process::id()));
+            std::env::temp_dir().join(format!("sidelight-mock-apple-{}.der", std::process::id()));
         std::fs::write(&file, root).unwrap();
         // Safe here: every test holds ONE_AT_A_TIME, so no other thread reads the environment meanwhile.
         unsafe {
@@ -127,13 +127,13 @@ fn apple() -> &'static Apple {
     })
 }
 
-/// A certificate authority made for the run, and the stand-in's certificate for both of Apple's names.
+/// A certificate authority made for the run, and the mock's certificate for both of Apple's names.
 fn certificates() -> (Arc<rustls::ServerConfig>, Vec<u8>) {
     let mut params = rcgen::CertificateParams::new(Vec::<String>::new());
     params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
     params
         .distinguished_name
-        .push(rcgen::DnType::CommonName, "Stand-in for Apple");
+        .push(rcgen::DnType::CommonName, "Mock Apple server");
     let ca = rcgen::Certificate::from_params(params).unwrap();
     let mut params = rcgen::CertificateParams::new(vec![
         "gsa.apple.com".to_string(),
@@ -534,7 +534,7 @@ fn json_answer(key: &'static str, status: u16, text: &str) -> Step {
     Step::Answer(key, status, "application/json", text.as_bytes().to_vec())
 }
 
-/// One of the safety net's made-up replies.
+/// One of the fake replies in `fixtures/apple`.
 fn fixture(key: &'static str, name: &str) -> Step {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/apple")
@@ -571,7 +571,7 @@ fn note(line: impl Into<String>) {
     }
 }
 
-/// Runs `body` with the stand-in taking `steps`, then checks everything noted against `<name>.txt`.
+/// Runs `body` with the mock answering `steps`, then checks everything noted against `<name>.txt`.
 fn scenario<F, Fut>(name: &str, held: Held, steps: Vec<Step>, body: F)
 where
     F: FnOnce(PathBuf) -> Fut,
@@ -744,7 +744,7 @@ fn signed_in(result: &Result<Account, Error>) -> String {
     )
 }
 
-/// A sign-in that gives the made-up address and password and answers each code request in turn.
+/// A sign-in that gives the fake address and password and answers each code request in turn.
 async fn sign_in(dir: PathBuf, answers: Vec<Result<TwoFactorAction, String>>) {
     sign_in_as(dir, EMAIL.into(), answers).await
 }

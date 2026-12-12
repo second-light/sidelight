@@ -27,8 +27,8 @@ jobs:
         with:
           go-version-file: tools/sidelight-tailnet/go.mod
           cache-dependency-path: tools/sidelight-tailnet/go.sum
-      # The machine starts with about 10 GB of disk free and 8 GB of memory: the build needs more of both (kit
-      # open-source.md), so room is made, a swap file added, and the two programs' final links run one at a time.
+      # The machine starts with about 10 GB of disk free and 8 GB of memory: the build needs more of both, so
+      # room is made, a swap file added, and the two programs' final links run one at a time.
       - name: MinGW, to build for Windows from Linux, and room for the build
         if: runner.os == 'Linux'
         run: |

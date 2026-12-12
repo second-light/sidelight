@@ -96,7 +96,7 @@ impl AnisetteData {
         Self::with_route(self.config.clone(), self.route.clone()).await
     }
 
-    /// The data in `shared`, made afresh first if it needs it.
+    /// The data in `shared`, made again first if it needs it.
     pub async fn current(shared: &Mutex<AnisetteData>) -> Result<Self, Error> {
         let mut data = shared.lock().await;
         if data.needs_refresh() {

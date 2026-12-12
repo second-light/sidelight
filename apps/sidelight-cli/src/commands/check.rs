@@ -26,7 +26,7 @@ pub struct CheckArgs {
 
 #[derive(Debug, Subcommand)]
 pub enum CheckCommands {
-    /// Apple's first sign-in step with a made-up address: does Apple let this computer in, route by route?
+    /// Apple's first sign-in step with a fake address: does Apple let this computer in, route by route?
     SignIn(SignInArgs),
     /// The routes Sidelight would sign in through, as it reads them from a data folder
     Routes(RoutesArgs),
@@ -57,7 +57,7 @@ pub struct SignInArgs {
     /// A data folder of the check's own, never Sidelight's: its anisette state and result log go there
     #[arg(long, value_name = "FOLDER")]
     pub data: PathBuf,
-    /// A made-up address that belongs to nobody; without it, each route gets a new one (Apple locks an address tried
+    /// A fake address that belongs to nobody; without it, each route gets a new one (Apple locks an address tried
     /// a dozen times, even one that belongs to nobody)
     #[arg(long, value_name = "EMAIL")]
     pub email: Option<String>,
@@ -152,7 +152,7 @@ async fn first_step(
         Err(Error::AuthSrpWithMessage(code, message)) => (format!("apple {code}"), message),
         Err(Error::SignInRefused(why)) => ("refused".into(), why),
         Err(e) => ("other".into(), e.to_string()),
-        Ok(_) => ("other".into(), "Apple signed in a made-up address".into()),
+        Ok(_) => ("other".into(), "Apple signed in a fake address".into()),
     }
 }
 

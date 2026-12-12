@@ -213,7 +213,7 @@ impl Device {
     }
 
     /// Gives the app `identifier` this computer's pairing record, at `path` in its Documents, so it can reach
-    /// the phone's services over Wi-Fi by itself (which this also switches on).
+    /// the phone's services over Wi-Fi on its own (which this also switches on).
     pub async fn install_pairing_record(
         &self,
         identifier: &String,
@@ -269,7 +269,7 @@ impl Device {
         Ok(pairing)
     }
 
-    /// Reads the saved remote pairing, or pairs anew through the phone's untrusted tunnel service and saves
+    /// Reads the saved remote pairing, or pairs again through the phone's untrusted tunnel service and saves
     /// it. The service is reached twice: the first exchange sets up the pairing, the second confirms it.
     async fn remote_pairing(
         &self,

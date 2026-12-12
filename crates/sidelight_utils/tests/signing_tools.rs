@@ -1,8 +1,9 @@
 //! The signing tools (options, bundles, packages and their icons, tweaks, the changes made before signing, and signing),
-//! recorded as text in `fixtures/signing-tools/`, one file per test, from the code before its rewrite. The safety net's
-//! signing test covers the test app as it is; these reach what it can't: nested bundles, every option, every kind of
-//! tweak, Apple's CgBI icons, and the errors. Folder order differs between file systems, so orders that follow it are
-//! recorded on macOS only (`*-macos.txt`). `SIDELIGHT_RECORD_TOOLS=1` writes a record again, for a deliberate change only.
+//! recorded as text in `fixtures/signing-tools/`, one file per test, from the code before its rewrite.
+//! sidelight-cli's signing test covers the test app as it is; these reach what it can't: nested bundles, every option,
+//! every kind of tweak, Apple's CgBI icons, and the errors. Folder order differs between file systems, so orders that
+//! follow it are recorded on macOS only (`*-macos.txt`). `SIDELIGHT_RECORD_TOOLS=1` writes a record again, for a
+//! deliberate change only.
 
 use std::fmt::Write as _;
 use std::io::{Read, Write};
@@ -301,7 +302,7 @@ fn options() {
 
 const MACHO_64: [u8; 8] = [0xcf, 0xfa, 0xed, 0xfe, 0, 0, 0, 0];
 
-/// A made-up app holding one of every kind of thing the bundle search meets.
+/// A fake app holding one of every kind of thing the bundle search meets.
 fn made_up_app(root: &Path) -> PathBuf {
     let app = root.join("Main.app");
     let id = |v: &str| ("CFBundleIdentifier", s(v));

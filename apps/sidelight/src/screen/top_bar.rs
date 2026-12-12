@@ -1,4 +1,4 @@
-//! The top row (boards 2, 4, 5, 14): the device menu and the cogwheel on the start screen and its pages; on Settings,
+//! The top row: the device menu and the cogwheel on the start screen and its pages; on Settings,
 //! the back arrow and the page's name first, the device menu on the right.
 use iced::Alignment::Center;
 use iced::Length::Fill;
@@ -14,7 +14,7 @@ use crate::appearance::{self, Align, INTER_SEMIBOLD, Look, MENU_GAP, Symbol, sty
 
 /// The widest a device's name is drawn, in the menu and on its button.
 const NAME_W: f32 = 200.0;
-/// The menu's own width on the boards, wider only for a long name.
+/// The menu's width in the design, wider only for a long name.
 const MENU_W: f32 = 250.0;
 const TAG_SIZE: f32 = 10.5;
 
@@ -68,7 +68,7 @@ fn label<'a>(look: Look, device: &Device) -> Row<'a, Message> {
     parts.spacing(8).align_y(Center)
 }
 
-/// The menu's width: the boards' 250, or enough for the longest name and its tag.
+/// The menu's width: the design's 250, or enough for the longest name and its tag.
 fn menu_width(devices: &[Device]) -> f32 {
     let widest = devices
         .iter()

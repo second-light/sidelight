@@ -1,4 +1,4 @@
-//! Apple's replies (made-up data, `fixtures/apple`), read into today's types the way the requests read them. Each
+//! Apple's replies (fake data, `fixtures/apple`), read into today's types the way the requests read them. Each
 //! is checked for the values the app uses, and everything it read is kept as text beside it (`<name>.txt`): a change
 //! of types may rename or drop fields nothing uses, never lose a value. `SIDELIGHT_RECORD_REPLIES=1` writes the text
 //! (and the sign-in's token reply) again, for a deliberate change only.
@@ -370,7 +370,7 @@ fn v1_error() {
 
 // ---- The sign-in's token step (`Account::get_app_token`): Apple's reply and the token sealed in it ----
 
-/// The made-up key the token is sealed with (`sk` in the sign-in's data), and what it seals.
+/// The fake key the token is sealed with (`sk` in the sign-in's data), and what it seals.
 const SESSION_KEY: [u8; 32] = [0x11; 32];
 const IV: [u8; 16] = [0x22; 16];
 const APP: &str = "com.apple.gs.xcode.auth";

@@ -1,4 +1,4 @@
-//! Saved accounts (`accounts.json`), made-up data in today's format (`fixtures/`): read and written back the same.
+//! Saved accounts (`accounts.json`), fake data in today's format (`fixtures/`): read and written back the same.
 //! Accounts and devices are kept in hash maps, whose order changes from run to run, so a file with one of each comes
 //! back byte for byte and a file with several comes back with the same contents. `SIDELIGHT_RECORD_ACCOUNTS=1` writes
 //! only missing files: users already have these.

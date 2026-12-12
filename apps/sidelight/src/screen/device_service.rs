@@ -154,8 +154,8 @@ fn failure_words(error: &SetupError) -> String {
     .to_string()
 }
 
-/// Every state has a headline and a dimmer line under it, so the page doesn't jump as the state changes; boxed as
-/// boards 5 and 6, with a thin bar beside the words while downloading.
+/// Every state has a headline and a dimmer line under it, so the page doesn't jump as the state changes; shown in
+/// a box, with a thin bar beside the words while downloading.
 pub fn view(look: Look, setup: &Setup) -> Element<'_, Message> {
     let mb = |bytes: u64| (bytes as f64 / 1e6).round() as u64;
     let (tone, words, help, button) = match setup {
@@ -252,8 +252,8 @@ pub(super) fn panel<'a>(look: Look, line: impl Into<Element<'a, Message>>) -> El
         .into()
 }
 
-/// The box's room between its parts, its padding, and the download bar's size (board 6). Board 6 has 10 above and
-/// below; iced sets the two lines 2.5 points tighter than the board's browser.
+/// The box's room between its parts, its padding, and the download bar's size. The design has 10 above and below;
+/// iced sets the two lines 2.5 points tighter than the browser it was drawn in.
 const GAP: f32 = 12.0;
 const PADDING: Padding = Padding {
     top: 11.5,
@@ -266,7 +266,7 @@ const BAR_H: f32 = 4.0;
 
 /// A test build's preview of the line (`SIDELIGHT_PREVIEW_DEVICE_SERVICE` = `missing`, `finding`, `downloading`,
 /// `allow`, `installing`, `ready`, `restart`, or `failed` and each failure's own words: `failed-listed`,
-/// `failed-download`, `failed-save`, `failed-apple`, `failed-busy`, `failed-code`), with made-up numbers; nothing is
+/// `failed-download`, `failed-save`, `failed-apple`, `failed-busy`, `failed-code`), with fake numbers; nothing is
 /// downloaded or installed.
 pub fn preview() -> Option<Setup> {
     option_env!("SIDELIGHT_TEST_SWITCHES")?;

@@ -77,7 +77,7 @@ fn check(name: &str, text: &str) {
     );
 }
 
-// ---- Made-up Mach-O programs ----
+// ---- Fake Mach-O programs ----
 
 const ARM64: u32 = 0x0100_000c;
 const X86_64: u32 = 0x0100_0007;

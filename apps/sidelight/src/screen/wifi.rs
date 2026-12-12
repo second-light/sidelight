@@ -83,7 +83,7 @@ pub fn view<'a, M: 'a>(look: Look, device: &Device, state: Option<&Wifi>) -> Ele
     setting(look, t!("wifi"), help, value)
 }
 
-/// A test build's row on the boards with Settings: `SIDELIGHT_PREVIEW_WIFI` = `checking`, `waiting` or `failed`
+/// A test build's row on the Settings previews: `SIDELIGHT_PREVIEW_WIFI` = `checking`, `waiting` or `failed`
 /// (otherwise ready).
 pub fn preview() -> Option<Wifi> {
     match std::env::var("SIDELIGHT_PREVIEW_WIFI").as_deref() {

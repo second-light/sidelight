@@ -108,14 +108,15 @@ impl Error {
 }
 
 /// The web client for Apple's services: Apple's own root certificate added to those trusted, header names in the
-/// capitals Apple's servers expect, each connection logged, and never a wait for ever (Apple's answers take seconds).
+/// capitals Apple's servers expect, each connection logged, and no request left waiting forever (Apple's answers
+/// take seconds).
 pub fn client() -> Result<reqwest::Client, Error> {
     let builder = reqwest::Client::builder()
         .http1_title_case_headers()
         .connection_verbose(true)
         .connect_timeout(Duration::from_secs(30))
         .timeout(Duration::from_secs(120));
-    let builder = match stand_in()? {
+    let builder = match mock_apple()? {
         Some((address, root)) => builder
             .tls_backend_rustls()
             .tls_certs_only([root])
@@ -130,9 +131,9 @@ pub fn client() -> Result<reqwest::Client, Error> {
     Ok(builder.build()?)
 }
 
-/// Test builds only: `SIDELIGHT_TEST_APPLE=<address> <certificate file>` sends Apple's traffic to a stand-in at that
+/// Test builds only: `SIDELIGHT_TEST_APPLE=<address> <certificate file>` sends Apple's traffic to a mock server at that
 /// address and trusts nothing but its certificate, so no other server can be reached (`tests/apple_requests.rs`).
-fn stand_in() -> Result<Option<(std::net::SocketAddr, reqwest::Certificate)>, Error> {
+fn mock_apple() -> Result<Option<(std::net::SocketAddr, reqwest::Certificate)>, Error> {
     let switches = option_env!("SIDELIGHT_TEST_SWITCHES");
     let Some(to) = switches.and_then(|_| std::env::var("SIDELIGHT_TEST_APPLE").ok()) else {
         return Ok(None);

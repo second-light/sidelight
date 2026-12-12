@@ -1,4 +1,4 @@
-//! The drop area's background (boards 2 and 3): the boards' radial glow and a dashed edge whose dashes run round the
+//! The drop area's background: a radial glow and a dashed edge whose dashes run round the
 //! corners, drawn with tiny-skia at the screen's own pixels (iced 0.14 draws neither).
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};

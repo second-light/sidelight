@@ -200,7 +200,7 @@ err|
 err| Usage: sidelight-cli check <COMMAND>
 err| 
 err| Commands:
-err|   sign-in  Apple's first sign-in step with a made-up address: does Apple let this computer in, route by route?
+err|   sign-in  Apple's first sign-in step with a fake address: does Apple let this computer in, route by route?
 err|   routes   The routes Sidelight would sign in through, as it reads them from a data folder
 err|   profile  The week's test profile on a device, through the saved sign-in: Apple still issues one, and the device still takes it. Replaces the last week's
 err| 
@@ -213,7 +213,7 @@ out|
 out| Usage: sidelight-cli check <COMMAND>
 out| 
 out| Commands:
-out|   sign-in  Apple's first sign-in step with a made-up address: does Apple let this computer in, route by route?
+out|   sign-in  Apple's first sign-in step with a fake address: does Apple let this computer in, route by route?
 out|   routes   The routes Sidelight would sign in through, as it reads them from a data folder
 out|   profile  The week's test profile on a device, through the saved sign-in: Apple still issues one, and the device still takes it. Replaces the last week's
 out| 
@@ -298,13 +298,13 @@ out|   -t, --team <TEAM_ID>  Team ID to list app IDs for
 out|   -h, --help            Print help
 $ sidelight-cli check sign-in --help
 exit 0
-out| Apple's first sign-in step with a made-up address: does Apple let this computer in, route by route?
+out| Apple's first sign-in step with a fake address: does Apple let this computer in, route by route?
 out| 
 out| Usage: sidelight-cli check sign-in [OPTIONS] --data <FOLDER>
 out| 
 out| Options:
 out|       --data <FOLDER>   A data folder of the check's own, never Sidelight's: its anisette state and result log go there
-out|       --email <EMAIL>   A made-up address that belongs to nobody; without it, each route gets a new one (Apple locks an address tried a dozen times, even one that belongs to nobody)
+out|       --email <EMAIL>   A fake address that belongs to nobody; without it, each route gets a new one (Apple locks an address tried a dozen times, even one that belongs to nobody)
 out|       --server <URL>    Only this server, with --mac; otherwise every server with every Mac in the folder's list
 out|       --mac <IDENTITY>  The Mac to present, as "<client info>||<user agent>"
 out|   -h, --help            Print help

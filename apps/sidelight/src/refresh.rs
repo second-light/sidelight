@@ -159,7 +159,7 @@ impl Refresher {
                     break;
                 }
                 if app.scheduled_refresh > now {
-                    // Refreshed, here or from the menu: a later failure starts afresh.
+                    // Refreshed, here or from the menu: a later failure starts the retry count again.
                     self.retry_at.lock().unwrap().remove(&app.path);
                     self.noticed_at.lock().unwrap().remove(&app.path);
                     continue;
@@ -625,7 +625,7 @@ impl Refresher {
         next: DateTime<Utc>,
         resigned: bool,
     ) -> Result<(), String> {
-        // Read afresh: an install or Forget may have changed the list while this refresh ran.
+        // Read again: an install or Forget may have changed the list while this refresh ran.
         let mut store = AccountStore::load(&Some(self.store_path.clone()))
             .await
             .map_err(|e| format!("Failed to load account store: {}", e))?;

@@ -59,7 +59,8 @@ fn shaped(
     buffer
 }
 
-/// `text` in the fewest lines that fit `width`, each as near the same length as can be (the boards' `text-wrap: balance`).
+/// `text` in the fewest lines that fit `width`, each as near the same length as can be (the design's CSS
+/// `text-wrap: balance`).
 pub(crate) fn balance(text: &str, width: f32, size: f32, font: Font) -> String {
     type Key = (String, u32, u32, Font);
     static MADE: LazyLock<Mutex<HashMap<Key, String>>> = LazyLock::new(Default::default);

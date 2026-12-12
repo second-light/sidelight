@@ -1,8 +1,8 @@
-//! Test builds only (made with SIDELIGHT_TEST_SWITCHES): the app put into the state of one of the design's boards
-//! (its numbered screens) with made-up data, so it can be photographed beside it. `SIDELIGHT_PREVIEW_BOARD` = the number,
+//! Test builds only (made with SIDELIGHT_TEST_SWITCHES): the app put into one of the design's numbered screens
+//! with fake data, so it can be photographed beside it. `SIDELIGHT_PREVIEW_BOARD` = the number,
 //! `SIDELIGHT_PREVIEW_MODE` = `dark` or `light`, `SIDELIGHT_PREVIEW_LONG` = 1 for 40-character names,
-//! `_THREE` = 1 for board 13's 3-app limit, `_PHONES` = how many trusted phones board 19 has, `_TRUST` the Trust line.
-//! Also `_WIFI` (Settings' Wi-Fi row), `_MENU` (board 14's open menu), `_SAID` (18 and 19's longest messages, or
+//! `_THREE` = 1 for screen 13's 3-app limit, `_PHONES` = how many trusted phones screen 19 has, `_TRUST` the Trust
+//! line. Also `_WIFI` (Settings' Wi-Fi row), `_MENU` (screen 14's open menu), `_SAID` (18 and 19's longest messages, or
 //! `locked`), `_BLOCKED` (13 failed by Apple's block).
 use iced::Task;
 use iced::theme::Mode;
@@ -81,7 +81,7 @@ const BLOCKED: &str = "Install error: Idevice error: Operation failed: Failed to
     /private/var/installd/Library/Caches/temp.Ab12/extracted/Payload/App.app : 0xe8008024 (The provisioning profile is \
     banned.)";
 
-/// Apple's own words for its limit of 3 apps from a free Apple ID (as a tester met them), with made-up apps.
+/// Apple's own words for its limit of 3 apps from a free Apple ID (as a tester met them), with fake apps.
 pub const THREE_APPS: &str = "This device has reached the maximum number of installed apps using a free developer \
     profile: {(\n    \"com.example.one\",\n    \"com.example.two\",\n    \"com.example.three\"\n)}";
 
@@ -101,7 +101,7 @@ fn device(name: &str, udid: &str, id: u32, connection: Connection, tablet: bool)
     }
 }
 
-/// The boards' made-up iPhone 17 (on the cable) and iPad Air (on Wi-Fi).
+/// The previews' fake iPhone 17 (on the cable) and iPad Air (on Wi-Fi).
 pub fn devices() -> Vec<Device> {
     let phone = if long() {
         "iPhone 17 Pro Max of the Design Studio"
@@ -127,7 +127,8 @@ pub fn devices() -> Vec<Device> {
 }
 
 impl Sidelight {
-    /// Puts the app in `board`'s state; returns what has to happen next (an app dropped in, a page scrolled).
+    /// Puts the app in preview screen `board`'s state; returns what has to happen next (an app dropped in, a page
+    /// scrolled).
     pub(super) fn preview_board(&mut self, board: u8) -> Task<Message> {
         self.devices = if board == 5 { Vec::new() } else { devices() };
         self.selected_device = self.devices.first().cloned();
@@ -139,7 +140,7 @@ impl Sidelight {
         }
         let ipa = || std::env::var_os("SIDELIGHT_PREVIEW_IPA").map(std::path::PathBuf::from);
         let device = self.selected_device.clone();
-        // The made-up app's icon, from the boards' test app.
+        // The fake app's icon, from the design's test app.
         let icon = ipa()
             .and_then(|path| sidelight_utils::Package::new(path).ok())
             .and_then(|p| {
@@ -168,8 +169,9 @@ impl Sidelight {
                 );
                 Task::none()
             }
-            // The app read here, so what follows comes after it: Auto Refresh on as the boards show; 8 with More options
-            // (a second on, so the scroll handle still shows at the shot), 9 scrolled to its end with Signing open.
+            // The app read here, so what follows comes after it: Auto Refresh on, as in the design; 8 with More
+            // options (a second on, so the scroll handle still shows at the shot), 9 scrolled to its end with Signing
+            // open.
             7..=10 => {
                 let Some(app) = ipa().and_then(|path| sidelight_utils::Package::new(path).ok())
                 else {
@@ -248,7 +250,7 @@ impl Sidelight {
                     .into(),
                 )))
             }
-            // Made-up teams (two, so the picker shows) and, on 17, the phone's apps that take a pairing file.
+            // Fake teams (two, so the picker shows) and, on 17, the phone's apps that take a pairing file.
             14..=17 => {
                 let settings = |m: settings::Message| Task::done(Message::Settings(m));
                 let team = |name: &str, id: &str| settings::Team {
@@ -274,7 +276,7 @@ impl Sidelight {
                                 _ => settings::Menu::Account(0),
                             },
                         ))),
-                        // As the boards are scrolled; 17 to the end (`snap_to_end` doesn't take here).
+                        // Scrolled as in the design; 17 to the end (`snap_to_end` doesn't take here).
                         15..=17 => {
                             let apps = settings(settings::Message::Device(
                                 super::utilities::Message::AppsLoaded(
@@ -296,7 +298,7 @@ impl Sidelight {
                         _ => Task::none(),
                     })
             }
-            // The sign-in window, photographed in place of the main one: board 18 typing the password, 19 the code half in.
+            // The sign-in window, photographed in place of the main one: 18 typing the password, 19 the code half in.
             18 | 19 => {
                 use super::windows::login_window::{Message as Login, PASSWORD};
                 let open = self.open_login();
@@ -334,7 +336,7 @@ impl Sidelight {
                             super::plain_error::said(&sidelight_core::auth::Said::KeepsAsking)
                         }),
                     })
-                    // Typing clears the message, so the board with one shows the code empty.
+                    // Typing clears the message, so the preview with one shows the code empty.
                     .chain(match said {
                         true => Task::none(),
                         false => login(Login::Code("4812".into())),

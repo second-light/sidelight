@@ -499,7 +499,7 @@ pub fn otp_digits(input: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::otp_digits;
-    /// iced's stand-in renderer `()` exists only in debug builds, so release test runs leave this out.
+    /// iced's headless renderer `()` exists only in debug builds, so release test runs leave this out.
     #[cfg(debug_assertions)]
     mod typing {
         use super::super::{LoginWindow, Message, code_field};

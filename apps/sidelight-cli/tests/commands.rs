@@ -1,6 +1,6 @@
 //! sidelight-cli's commands as they answer today without a device or an Apple account: every help page, the version, the
 //! refusals, saved accounts listed, switched and removed, the sign-in routes, and mach-o on the test app.
-//! Kept in fixtures/commands/expected.txt; `SIDELIGHT_RECORD_COMMANDS=1` writes it afresh.
+//! Kept in fixtures/commands/expected.txt; `SIDELIGHT_RECORD_COMMANDS=1` writes it again.
 //! Of the log: every line from sidelight-cli and the sidelight crates and every warning or error from the libraries, each
 //! without its time and module (a rewrite may move code between modules), with temporary names made general and
 //! Windows' `\` in paths as `/`.

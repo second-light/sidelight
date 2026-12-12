@@ -1,4 +1,4 @@
-//! Settings (boards 14 to 17): the Apple IDs, General, Refresh from anywhere, This device, Pairing files and
+//! Settings: the Apple IDs, General, Refresh from anywhere, This device, Pairing files and
 //! Troubleshooting, in one page that scrolls.
 use std::collections::{BTreeMap, HashMap};
 
@@ -100,7 +100,7 @@ pub struct SettingsScreen {
 
 impl SettingsScreen {
     pub fn new(device: Option<Device>) -> Self {
-        // A preview shows it on, as the boards do.
+        // A preview shows it on, as the design does.
         let auto_start = super::preview::board().is_some() || crate::startup::auto_start_enabled();
         Self {
             teams: HashMap::default(),
