@@ -69,13 +69,27 @@ fn check(new: &Path, app: &Path, version: &str) -> Result<(), UpdateError> {
         .args(["--assess", "--type", "exec"])
         .arg(new))
     .map_err(|why| failed(format!("Gatekeeper: {why}")))?;
-    let (ours, theirs) = (info(app), info(new));
-    let same_app = ours.0.is_some() && ours.0 == theirs.0;
-    match (same_app, theirs.1.as_deref() == Some(version)) {
-        (true, true) => Ok(()),
-        (false, _) => Err(failed("another app".into())),
-        (true, false) => Err(failed("another version".into())),
+    let ours = read(app, "CFBundleIdentifier");
+    if ours.is_none() || ours != read(new, "CFBundleIdentifier") {
+        return Err(failed("another app".into()));
     }
+    if read(new, "CFBundleShortVersionString").as_deref() != Some(version) {
+        return Err(failed("another version".into()));
+    }
+    // Sidelight 1.0.0's download lacked it, and macOS won't open such an app.
+    match runnable(new) {
+        true => Ok(()),
+        false => Err(failed("its program can't be run".into())),
+    }
+}
+
+/// The app's own program, as its Info.plist names it, is marked as one that can be run.
+pub fn runnable(app: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    read(app, "CFBundleExecutable").is_some_and(|name| {
+        fs::metadata(app.join("Contents/MacOS").join(name))
+            .is_ok_and(|file| file.is_file() && file.permissions().mode() & 0o111 != 0)
+    })
 }
 
 /// Swaps `new` in for `app`: `app` renamed out of the way, `new` into its place, and the old one removed; if the
@@ -174,22 +188,10 @@ fn team(app: &Path) -> Option<String> {
     (team != "not set" && !team.is_empty()).then(|| team.to_string())
 }
 
-/// An app's bundle ID and version, from its Info.plist.
-fn info(app: &Path) -> (Option<String>, Option<String>) {
-    let Ok(plist) = plist::Value::from_file(app.join("Contents/Info.plist")) else {
-        return (None, None);
-    };
-    let read = |key| {
-        plist
-            .as_dictionary()
-            .and_then(|d| d.get(key))
-            .and_then(|v| v.as_string())
-            .map(str::to_string)
-    };
-    (
-        read("CFBundleIdentifier"),
-        read("CFBundleShortVersionString"),
-    )
+/// One text from the app's Info.plist.
+fn read(app: &Path, key: &str) -> Option<String> {
+    let plist = plist::Value::from_file(app.join("Contents/Info.plist")).ok()?;
+    Some(plist.as_dictionary()?.get(key)?.as_string()?.to_string())
 }
 
 /// Whether this user can make files in `folder`.

@@ -514,3 +514,24 @@ fn a_mac_app_run_from_where_macos_keeps_it_apart_is_asked_to_move_first() {
         "{refused:?}"
     );
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_new_app_whose_program_cant_be_run_is_refused() {
+    use std::os::unix::fs::PermissionsExt;
+    let scratch = Scratch::new();
+    let app = scratch.0.join("Sidelight.app");
+    fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+    assert!(!on_mac::runnable(&app), "no Info.plist");
+    let plist = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>\
+                 <key>CFBundleExecutable</key><string>Sidelight</string></dict></plist>";
+    fs::write(app.join("Contents/Info.plist"), plist).unwrap();
+    assert!(!on_mac::runnable(&app), "no program");
+    let program = app.join("Contents/MacOS/Sidelight");
+    fs::write(&program, "x").unwrap();
+    // As in Sidelight 1.0.0's download.
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(!on_mac::runnable(&app));
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(on_mac::runnable(&app));
+}
