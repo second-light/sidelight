@@ -174,6 +174,18 @@ The line under it says why:
   make apps signed with the old certificate open ([auto-refresh.md](auto-refresh.md)). Refreshes wait while the
   question is open.
 
+### "Too many certificates": a list of certificates to choose from
+- Cause: Sidelight needs a new development certificate, the team already has as many as Apple allows, and none of
+  Sidelight's own can be revoked: every one left was made by another tool or computer (iLoader, Sideloadly, Xcode on
+  another Mac). Sidelight never revokes those unasked.
+- What to do: pick one and press Revoke. Each row shows the name Apple keeps for the tool or computer that made it,
+  and the day it was made. Sidelight revokes it, makes its own and carries on. Apps signed with the revoked
+  certificate stop opening until they are installed again. Cancel stops the install and revokes nothing.
+- Auto Refresh and Export P12 ask the same way: the window opens with the list, and refreshes wait while it is open.
+  After Cancel in Auto Refresh, that Apple ID's apps wait 6 hours before it asks again.
+- sidelight-cli `sign` shows the same list in a terminal. In a script, name the certificate with
+  `--revoke-certificate <serial number>`; without it, the error lists each certificate with its serial number.
+
 ### "Apple has stopped this Apple ID from signing apps for this device." (0xe8008024 or 0xe8008018)
 - What iOS says: "The provisioning profile is banned" (`0xe8008024`) or "The identity used to sign the executable is
   no longer valid" (`0xe8008018`), when installing or refreshing. Apps already on the device may also say they are no

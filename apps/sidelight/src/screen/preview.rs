@@ -182,6 +182,31 @@ impl Sidelight {
                 );
                 Task::none()
             }
+            // `SIDELIGHT_PREVIEW_CHOOSE`: an install paused at the Apple ID's step, asking which of other tools'
+            // certificates to revoke.
+            10 if std::env::var_os("SIDELIGHT_PREVIEW_CHOOSE").is_some() => {
+                self.screen = progress(&t!("cert_choose_title"), 20);
+                let day = |d: u64| {
+                    std::time::SystemTime::now() - std::time::Duration::from_secs(d * 86_400)
+                };
+                let made = |d: u64| {
+                    let date = super::remote::date_with_year(day(d).into(), &rust_i18n::locale());
+                    t!("cert_choose_made", made = date).to_string()
+                };
+                let (mut request, _) = crate::certificate_reset::ConfirmationRequest::with_choices(
+                    &t!("cert_choose_title"),
+                    &t!("cert_choose_message"),
+                    vec![
+                        ("iloader".into(), made(59)),
+                        ("MacBook Air".into(), made(10)),
+                    ],
+                );
+                // `=picked`: the first row picked, Revoke ready.
+                if std::env::var("SIDELIGHT_PREVIEW_CHOOSE").is_ok_and(|v| v == "picked") {
+                    request.chosen = Some(0);
+                }
+                Task::done(Message::Asked(request))
+            }
             // The app read here, so what follows comes after it: Auto Refresh on, as in the design; 8 with More
             // options (a second on, so the scroll handle still shows at the shot), 9 scrolled to its end with Signing
             // open.
