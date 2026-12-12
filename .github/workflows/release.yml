@@ -139,7 +139,7 @@ jobs:
             make macos ARCH=universal $([ $program = sidelight ] && echo BUNDLE=1) \
               BIN1=dist/slices/$program-macos-arm64 BIN2=dist/slices/$program-macos-x86_64
           done
-      # The helper first, then the app with its entitlements (Reminders), under the hardened runtime.
+      # The helper first, then the app with its entitlements (Reminders), then sidelight-cli, under the hardened runtime.
       - name: Sign
         env:
           IDENTITY: ${{ secrets.DEV_ID_IDENTITY_NAME }}
@@ -150,18 +150,32 @@ jobs:
           codesign --force --options runtime --entitlements package/macos/Sidelight.entitlements --sign "$IDENTITY" \
             dist/dmg/Sidelight.app
           codesign --verify --deep --strict dist/dmg/Sidelight.app
+          codesign --force --options runtime --timestamp --sign "$IDENTITY" dist/sidelight-cli-macos-universal
+          codesign --verify --strict dist/sidelight-cli-macos-universal
       - name: Disk image, notarized
         env:
           APPLE_ID: ${{ secrets.APPLE_ID_EMAIL }}
           PASSWORD: ${{ secrets.APPLE_ID_PASSWORD }}
           TEAM: ${{ secrets.APPLE_ID_TEAM }}
         run: |
+          # The app and sidelight-cli first, so the app carries its own ticket (it opens offline too) and Gatekeeper
+          # knows the command-line program; then the disk image. Each needs Apple's "Accepted", not just an answer.
+          notarize() {
+            xcrun notarytool submit "$1" --apple-id "$APPLE_ID" --password "$PASSWORD" --team-id "$TEAM" --wait \
+              --output-format json > notary.json
+            jq -e '.status == "Accepted"' notary.json
+          }
+          mkdir programs
+          ditto dist/dmg/Sidelight.app programs/Sidelight.app
+          cp dist/sidelight-cli-macos-universal programs/
+          ditto -c -k --keepParent programs dist/programs.zip
+          notarize dist/programs.zip
+          xcrun stapler staple dist/dmg/Sidelight.app
           brew install create-dmg
           create-dmg --volname Sidelight --background package/macos/background.png --window-pos 200 120 \
             --window-size 510 350 --icon-size 100 --icon Sidelight.app 160 155 --hide-extension Sidelight.app \
             --app-drop-link 350 155 dist/Sidelight-macos-universal.dmg dist/dmg
-          xcrun notarytool submit dist/Sidelight-macos-universal.dmg --apple-id "$APPLE_ID" --password "$PASSWORD" \
-            --team-id "$TEAM" --wait
+          notarize dist/Sidelight-macos-universal.dmg
           xcrun stapler staple dist/Sidelight-macos-universal.dmg
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
