@@ -102,6 +102,21 @@ pub(crate) fn tray_times() -> Subscription<Message> {
     })
 }
 
+/// Each hour, for Sidelight's own updates (only in a copy that updates itself).
+pub(crate) fn update_ticks() -> Subscription<Message> {
+    if crate::self_update::source().is_none() {
+        return Subscription::none();
+    }
+    Subscription::run(|| {
+        fed_by(|send| {
+            loop {
+                std::thread::sleep(Duration::from_secs(60 * 60));
+                let _ = send.unbounded_send(Message::UpdateTick);
+            }
+        })
+    })
+}
+
 /// Questions the background work asks (`certificate_reset.rs`).
 pub(crate) fn questions() -> Subscription<Message> {
     Subscription::run(|| {

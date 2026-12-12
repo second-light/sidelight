@@ -90,7 +90,7 @@ fn poll_ticks(secs: &u64) -> futures::channel::mpsc::UnboundedReceiver<Message> 
 
 /// A test build's remote control (`SIDELIGHT_TEST_COMMANDS=<file>`): each new line of the file,
 /// `settings`, `on`, `off`, `check` or `sign-out`, does what that button does in Settings; `end`
-/// scrolls Settings to its end.
+/// scrolls Settings to its end; `update` and `later` press the update box's buttons.
 fn test_commands(path: &String) -> futures::channel::mpsc::UnboundedReceiver<Message> {
     let (tx, rx) = futures::channel::mpsc::unbounded();
     let path = path.clone();
@@ -111,6 +111,8 @@ fn test_commands(path: &String) -> futures::channel::mpsc::UnboundedReceiver<Mes
                     "check" => Message::Settings(settings::Message::CheckNow),
                     "sign-out" => Message::Settings(settings::Message::SignOutTailscale),
                     "end" => Message::TestScrollEnd,
+                    "update" => Message::Update(update::Message::Update),
+                    "later" => Message::Update(update::Message::Later),
                     _ => continue,
                 };
                 log::info!("Test command: {}", line.trim());
@@ -160,6 +162,13 @@ pub enum Message {
     Progress(progress::Message),
     /// The update box's buttons.
     Update(update::Message),
+    /// GitHub's answer: a newer Sidelight, or none (or no answer).
+    UpdateFound(Option<sidelight_utils::self_update::Release>),
+    /// Each hour while Sidelight runs: a day since the last look, or since Later, shows the box again.
+    UpdateTick,
+    UpdateStep(sidelight_utils::self_update::Step),
+    /// Ok: quit, for the new copy to open. `Err(None)` was Cancel, else why it stopped.
+    UpdateEnded(Result<(), Option<String>>),
 
     // Devices
     /// The device menu opened (true) or closed.
@@ -241,6 +250,12 @@ pub struct Sidelight {
     questions: VecDeque<ConfirmationRequest>,
     /// A newer Sidelight offered, or being installed, over the window.
     update: Option<update::UpdateBox>,
+    /// The newest release GitHub has told of, while newer than this copy.
+    update_found: Option<sidelight_utils::self_update::Release>,
+    /// When GitHub was last asked.
+    update_checked: Option<std::time::Instant>,
+    /// Set to stop the download.
+    update_cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// The language chosen in Settings; None follows the computer's.
     locale: Option<String>,
     /// The computer's light or dark setting, which picks the look.
@@ -258,7 +273,7 @@ enum Screen {
 impl Sidelight {
     pub fn new() -> (Self, Task<Message>) {
         let store = saved_settings();
-        let tray = Tray::new(&store);
+        let tray = Tray::new(&store, false);
         let locale = store.locale().map(str::to_string);
         if let Some(chosen) = &locale {
             rust_i18n::set_locale(chosen);
@@ -298,12 +313,24 @@ impl Sidelight {
             login_windows: HashMap::new(),
             install_after_sign_in: false,
             questions: VecDeque::new(),
-            update: update::preview(),
+            update: update::preview().or_else(|| {
+                crate::self_update::unfinished().map(|version| update::UpdateBox {
+                    version,
+                    stage: update::Stage::Failed(t!("update_failed_installer").into()),
+                })
+            }),
+            update_found: None,
+            update_checked: None,
+            update_cancel: Default::default(),
             locale,
             mode: preview::mode().unwrap_or(iced::theme::Mode::None),
         };
         let mode = iced::system::theme().map(Message::ModeChanged);
-        (app, Task::batch([opening, mode]))
+        let look = match app.store.as_ref().is_some_and(|s| s.check_updates()) {
+            true => crate::self_update::check(),
+            false => Task::none(),
+        };
+        (app, Task::batch([opening, mode, look]))
     }
 
     pub fn look(&self) -> appearance::Look {
@@ -525,6 +552,31 @@ impl Sidelight {
             Message::Install(message) => self.on_install(message),
             Message::Progress(message) => self.on_progress(message),
             Message::Update(message) => self.on_update(message),
+            Message::UpdateFound(found) => self.update_found(found),
+            Message::UpdateTick => self.update_tick(),
+            Message::UpdateStep(step) => {
+                use sidelight_utils::self_update::Step;
+                if let Some(offer) = &mut self.update {
+                    offer.stage = match step {
+                        Step::Downloading { done, total } => {
+                            update::Stage::Downloading { done, total }
+                        }
+                        Step::Allow => update::Stage::Allow,
+                        Step::Installing => update::Stage::Installing,
+                    };
+                }
+                Task::none()
+            }
+            Message::UpdateEnded(Ok(())) => Task::done(Message::Quit),
+            Message::UpdateEnded(Err(why)) => {
+                if let Some(offer) = &mut self.update {
+                    offer.stage = match why {
+                        Some(why) => update::Stage::Failed(why),
+                        None => update::Stage::Offered,
+                    };
+                }
+                Task::none()
+            }
             Message::TrayIcon => Task::done(Message::ShowWindow),
             Message::TrayMenu(id) => {
                 let action = self.tray.as_ref().and_then(|tray| tray.action(&id));
@@ -533,6 +585,7 @@ impl Sidelight {
                 };
                 Task::done(match action {
                     TrayAction::Show => Message::ShowWindow,
+                    TrayAction::Update => Message::Update(update::Message::Show),
                     TrayAction::Quit => Message::Quit,
                     TrayAction::RefreshApp { udid, app_path } => Message::RefreshNow {
                         udid,
@@ -830,6 +883,7 @@ impl Sidelight {
             dropped_files,
             install_steps,
             subscriptions::tray_times(),
+            subscriptions::update_ticks(),
             subscriptions::questions(),
             subscriptions::later_starts(),
             windows,
@@ -865,12 +919,14 @@ impl Sidelight {
         let base: Element<'_, Message> = container(column(page).spacing(appearance::GAP))
             .padding(margins)
             .into();
+        // An install to a phone finishes first.
+        let installing = matches!(&self.screen, Screen::Progress(p) if p.installing);
         match (self.questions.front(), &self.update) {
             (Some(question), _) => stack![base, self.view_question(question)].into(),
-            (None, Some(offer)) => {
+            (None, Some(offer)) if !installing => {
                 stack![base, offer.view(self.look()).map(Message::Update)].into()
             }
-            (None, None) => base,
+            _ => base,
         }
     }
 
@@ -934,16 +990,105 @@ impl Sidelight {
     }
 
     fn on_update(&mut self, message: update::Message) -> Task<Message> {
+        use std::sync::atomic::Ordering;
         match message {
-            update::Message::Later => self.update = None,
+            update::Message::Later => {
+                // Close after a failure isn't Later: the box comes back with the next look.
+                if matches!(&self.update, Some(o) if o.stage == update::Stage::Offered) {
+                    crate::self_update::later();
+                }
+                self.update = None;
+            }
             update::Message::WhatsNew => {
                 if let Some(offer) = &self.update {
                     let page = format!("{}/releases/tag/v{}", general::GITHUB_URL, offer.version);
                     let _ = open::that(page);
                 }
             }
-            update::Message::Update | update::Message::Cancel => {}
+            update::Message::Update => {
+                let Some(offer) = &mut self.update else {
+                    return Task::none();
+                };
+                let release = self
+                    .update_found
+                    .clone()
+                    .filter(|r| r.version == offer.version);
+                let total = release.as_ref().map_or(0, |r| r.file.size);
+                offer.stage = update::Stage::Downloading { done: 0, total };
+                self.update_cancel = Default::default();
+                return crate::self_update::run(release, self.update_cancel.clone());
+            }
+            update::Message::Cancel => self.update_cancel.store(true, Ordering::Relaxed),
+            update::Message::Show => {
+                if let Some(release) = &self.update_found
+                    && self.update.is_none()
+                {
+                    self.update = Some(update::UpdateBox {
+                        version: release.version.clone(),
+                        stage: update::Stage::Offered,
+                    });
+                }
+                return Task::done(Message::ShowWindow);
+            }
         }
+        Task::none()
+    }
+
+    /// GitHub's answer. The tray says so while a newer Sidelight waits.
+    fn update_found(
+        &mut self,
+        found: Option<sidelight_utils::self_update::Release>,
+    ) -> Task<Message> {
+        self.update_checked = Some(std::time::Instant::now());
+        let changed =
+            self.update_found.as_ref().map(|r| &r.version) != found.as_ref().map(|r| &r.version);
+        self.update_found = found;
+        if changed {
+            self.update_tray();
+        }
+        self.offer_update();
+        Task::none()
+    }
+
+    /// The box for the newer Sidelight, unless Later was chosen less than a day ago or an update is under way; told
+    /// once by a notification if Sidelight waits in the tray.
+    fn offer_update(&mut self) {
+        let Some(release) = &self.update_found else {
+            return;
+        };
+        let busy = self
+            .update
+            .as_ref()
+            .is_some_and(|o| o.stage != update::Stage::Offered);
+        if busy || crate::self_update::waiting_after_later() {
+            return;
+        }
+        self.update = Some(update::UpdateBox {
+            version: release.version.clone(),
+            stage: update::Stage::Offered,
+        });
+        if crate::self_update::first_telling(&release.version) && self.main_window.is_none() {
+            let title = t!("update_title", version = &release.version);
+            notify_rust::Notification::new()
+                .summary(&title)
+                .body(&t!("update_notice"))
+                .show()
+                .ok();
+        }
+    }
+
+    /// Hourly while the switch is on: GitHub asked again once a day has passed; the box back once Later's day is up.
+    fn update_tick(&mut self) -> Task<Message> {
+        if !self.store.as_ref().is_some_and(|s| s.check_updates()) {
+            return Task::none();
+        }
+        let due = self
+            .update_checked
+            .is_none_or(|at| at.elapsed() >= crate::self_update::DAY);
+        if due {
+            return crate::self_update::check();
+        }
+        self.offer_update();
         Task::none()
     }
 

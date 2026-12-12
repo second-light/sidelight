@@ -16,6 +16,7 @@ mod relaunch;
 mod reminders;
 mod remote;
 mod screen;
+mod self_update;
 mod startup;
 mod subscriptions;
 mod takeover;
@@ -51,6 +52,10 @@ fn main() -> iced::Result {
             .ok();
         return Ok(());
     }
+
+    // Before the single-instance check: a copy an update started waits for the old one to quit, then removes what
+    // the update left beside it.
+    self_update::tidy_after_update();
 
     // Before the single-instance check: a copy started while an older one (perhaps under the old
     // program name) waits in the tray still points the start-at-login entry here.

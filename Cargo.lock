@@ -7246,6 +7246,7 @@ dependencies = [
  "plist",
  "regex",
  "reqwest 0.13.3",
+ "serde_json",
  "sha2 0.11.0",
  "sidelight_core",
  "sidelight_store",

@@ -45,6 +45,8 @@ pub enum Message {
     Update,
     WhatsNew,
     Cancel,
+    /// The tray's Update Available: the box, even after Later.
+    Show,
 }
 
 impl UpdateBox {

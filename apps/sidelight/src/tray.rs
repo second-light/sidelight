@@ -1,5 +1,5 @@
-//! The icon in the menu bar (Mac) or the notification area (Windows, Linux), and its menu: Open, each app kept for
-//! Auto Refresh with when it runs out (Refresh Now, Forget), and Quit.
+//! The icon in the menu bar (Mac) or the notification area (Windows, Linux), and its menu: Open, Update Available,
+//! each app kept for Auto Refresh with when it runs out (Refresh Now, Forget), and Quit.
 use std::collections::HashMap;
 
 use rust_i18n::t;
@@ -16,6 +16,7 @@ const PICTURE: &[u8] = include_bytes!("tray.png");
 #[derive(Debug, Clone)]
 pub enum TrayAction {
     Show,
+    Update,
     Quit,
     RefreshApp { udid: String, app_path: String },
     ForgetApp { udid: String, app_path: String },
@@ -27,8 +28,8 @@ pub(crate) struct Tray {
 }
 
 impl Tray {
-    pub(crate) fn new(store: &AccountStore) -> Self {
-        let (menu, actions) = menu(store);
+    pub(crate) fn new(store: &AccountStore, update: bool) -> Self {
+        let (menu, actions) = menu(store, update);
         let (pixels, width, height) = crate::defaults::png_pixels(PICTURE);
         let icon = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
@@ -44,8 +45,8 @@ impl Tray {
     }
 
     /// The menu made again from the saved apps (one added or forgotten, or the time left changed).
-    pub(crate) fn update(&mut self, store: &AccountStore) {
-        let (menu, actions) = menu(store);
+    pub(crate) fn update(&mut self, store: &AccountStore, update: bool) {
+        let (menu, actions) = menu(store, update);
         self.icon.set_menu(Some(Box::new(menu)));
         self.actions = actions;
     }
@@ -55,7 +56,7 @@ impl Tray {
     }
 }
 
-fn menu(store: &AccountStore) -> (Menu, HashMap<MenuId, TrayAction>) {
+fn menu(store: &AccountStore, update: bool) -> (Menu, HashMap<MenuId, TrayAction>) {
     let mut actions = HashMap::new();
     let mut item = |label: String, action: TrayAction| {
         let item = MenuItem::new(label, true, None);
@@ -63,10 +64,11 @@ fn menu(store: &AccountStore) -> (Menu, HashMap<MenuId, TrayAction>) {
         item
     };
     let menu = Menu::new();
-    let _ = menu.append_items(&[
-        &item(t!("tray_open").into(), TrayAction::Show),
-        &PredefinedMenuItem::separator(),
-    ]);
+    let _ = menu.append(&item(t!("tray_open").into(), TrayAction::Show));
+    if update {
+        let _ = menu.append(&item(t!("update_tray").into(), TrayAction::Update));
+    }
+    let _ = menu.append(&PredefinedMenuItem::separator());
 
     let phones: Vec<_> = store
         .refreshes()

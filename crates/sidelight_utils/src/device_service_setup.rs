@@ -58,7 +58,7 @@ pub enum Step {
 }
 
 #[cfg(windows)]
-mod on_windows;
+pub(crate) mod on_windows;
 #[cfg(windows)]
 pub use on_windows::{installed, supported};
 
@@ -117,8 +117,7 @@ fn fetch(to: &Path, step: &mut impl FnMut(Step)) -> Result<(), SetupError> {
 }
 
 /// Turns the download's progress into a step each time another whole megabyte is in, and at the end.
-#[cfg(any(windows, test))]
-fn by_megabyte(total: u64, mut step: impl FnMut(Step)) -> impl FnMut(u64) {
+pub(crate) fn by_megabyte(total: u64, mut step: impl FnMut(Step)) -> impl FnMut(u64) {
     let mut megabytes = 0;
     move |done| {
         if done / 1_000_000 != megabytes || done == total {
@@ -476,35 +475,11 @@ mod tests {
 
     // ---- Downloads, from a mock web server that answers one request with the given bytes and hangs up.
 
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use crate::test_web::answer;
 
     async fn serve_once(response: Vec<u8>) -> String {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let at = listener.local_addr().unwrap();
-        tokio::spawn(async move {
-            let (mut socket, _) = listener.accept().await.unwrap();
-            let (mut request, mut buf) = (Vec::new(), [0u8; 1024]);
-            while !request.windows(4).any(|end| end == b"\r\n\r\n") {
-                match socket.read(&mut buf).await {
-                    Ok(0) | Err(_) => return,
-                    Ok(n) => request.extend_from_slice(&buf[..n]),
-                }
-            }
-            let _ = socket.write_all(&response).await;
-            let _ = socket.shutdown().await;
-        });
-        format!("http://{at}/AppleMobileDeviceSupport64.msi")
-    }
-
-    /// An HTTP answer; without a length, the end of the body is the server hanging up.
-    fn answer(status: &str, length: Option<usize>, body: &[u8]) -> Vec<u8> {
-        let length = length
-            .map(|n| format!("Content-Length: {n}\r\n"))
-            .unwrap_or_default();
-        let mut out =
-            format!("HTTP/1.1 {status}\r\nConnection: close\r\n{length}\r\n").into_bytes();
-        out.extend_from_slice(body);
-        out
+        let at = crate::test_web::serve_once(response).await;
+        format!("{at}/AppleMobileDeviceSupport64.msi")
     }
 
     fn client() -> reqwest::Client {

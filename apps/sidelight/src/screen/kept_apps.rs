@@ -115,8 +115,8 @@ impl Sidelight {
     pub(super) fn update_tray(&mut self) {
         let store = saved_settings();
         match &mut self.tray {
-            Some(tray) => tray.update(&store),
-            None => self.tray = Some(Tray::new(&store)),
+            Some(tray) => tray.update(&store, self.update_found.is_some()),
+            None => self.tray = Some(Tray::new(&store, self.update_found.is_some())),
         }
         self.store = Some(store);
     }

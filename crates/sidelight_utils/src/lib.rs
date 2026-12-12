@@ -11,8 +11,11 @@ pub mod log_mask;
 mod options;
 mod package;
 pub mod remote;
+pub mod self_update;
 mod signer;
 mod stage;
+#[cfg(test)]
+mod test_web;
 pub mod trust;
 mod tweak;
 mod update;

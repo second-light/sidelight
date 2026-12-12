@@ -138,12 +138,31 @@ pub fn install(msi: &Path, log: &Path, allowed: impl FnOnce()) -> Result<(), Set
     parameters.push("\" /qn /norestart /l*v \"");
     parameters.push(log);
     parameters.push("\"");
-    let (verb, program, parameters) = (
-        wide(OsStr::new("runas")),
-        wide(msiexec().as_os_str()),
-        wide(&parameters),
-    );
+    let process = match run_as_admin(msiexec().as_os_str(), &parameters) {
+        Ok(process) => process,
+        Err(None) => return Err(SetupError::NotAllowed),
+        Err(Some(error)) => return Err(SetupError::InstallFailed(error)),
+    };
+    allowed();
+    let mut code = u32::MAX;
+    // SAFETY: the process handle is ours to wait on and close.
+    unsafe {
+        WaitForSingleObject(process, INFINITE);
+        GetExitCodeProcess(process, &mut code);
+        CloseHandle(process);
+    }
+    match code {
+        0 | 3010 => Ok(()), // 3010: installed; Windows wants a restart, which it doesn't need for phones.
+        1602 => Err(SetupError::NotAllowed),
+        1618 => Err(SetupError::InstallInProgress),
+        code => Err(SetupError::InstallFailed(code)),
+    }
+}
 
+/// Starts `program` with `parameters`, hidden, once Windows has asked the user to allow it, and gives its process
+/// (the caller closes it). Returns once the user has answered: `Err(None)` if they said no, else Windows' error.
+pub(crate) fn run_as_admin(program: &OsStr, parameters: &OsStr) -> Result<HANDLE, Option<u32>> {
+    let (verb, program, parameters) = (wide(OsStr::new("runas")), wide(program), wide(parameters));
     // SAFETY: COM is set up for this thread only and undone below if this call did it.
     let com = unsafe {
         CoInitializeEx(
@@ -165,29 +184,11 @@ pub fn install(msi: &Path, log: &Path, allowed: impl FnOnce()) -> Result<(), Set
     if com {
         unsafe { CoUninitialize() };
     }
-    if !started {
-        return Err(if error == ERROR_CANCELLED {
-            SetupError::NotAllowed
-        } else {
-            SetupError::InstallFailed(error)
-        });
-    }
-    allowed();
-    if run.hProcess.is_null() {
-        return Err(SetupError::InstallFailed(u32::MAX));
-    }
-    let mut code = u32::MAX;
-    // SAFETY: the process handle is ours to wait on and close.
-    unsafe {
-        WaitForSingleObject(run.hProcess, INFINITE);
-        GetExitCodeProcess(run.hProcess, &mut code);
-        CloseHandle(run.hProcess);
-    }
-    match code {
-        0 | 3010 => Ok(()), // 3010: installed; Windows wants a restart, which it doesn't need for phones.
-        1602 => Err(SetupError::NotAllowed),
-        1618 => Err(SetupError::InstallInProgress),
-        code => Err(SetupError::InstallFailed(code)),
+    match (started, run.hProcess.is_null()) {
+        (true, false) => Ok(run.hProcess),
+        (true, true) => Err(Some(u32::MAX)),
+        (false, _) if error == ERROR_CANCELLED => Err(None),
+        (false, _) => Err(Some(error)),
     }
 }
 
@@ -204,7 +205,7 @@ fn msiexec() -> PathBuf {
     system.join("msiexec.exe")
 }
 
-fn wide(text: &OsStr) -> Vec<u16> {
+pub(crate) fn wide(text: &OsStr) -> Vec<u16> {
     text.encode_wide().chain(std::iter::once(0)).collect()
 }
 

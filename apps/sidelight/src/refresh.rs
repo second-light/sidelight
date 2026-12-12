@@ -44,6 +44,13 @@ const DAYS_EARLY: i64 = 3;
 #[derive(Clone, Default)]
 struct Busy(Arc<Mutex<HashSet<String>>>);
 
+/// How many refreshes are under way, on any device: Sidelight's own update waits for none.
+static REFRESHING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+pub(crate) fn busy() -> bool {
+    REFRESHING.load(std::sync::atomic::Ordering::SeqCst) > 0
+}
+
 /// A device held for one refresh, let go when dropped.
 struct Holding {
     busy: Busy,
@@ -58,15 +65,19 @@ impl Busy {
     /// `None` while another refresh holds the device.
     fn hold(&self, udid: &str) -> Result<Option<Holding>, String> {
         let mut busy = self.0.lock().map_err(|_| "Failed to lock task registry")?;
-        Ok(busy.insert(udid.to_string()).then(|| Holding {
-            busy: self.clone(),
-            udid: udid.to_string(),
+        Ok(busy.insert(udid.to_string()).then(|| {
+            REFRESHING.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Holding {
+                busy: self.clone(),
+                udid: udid.to_string(),
+            }
         }))
     }
 }
 
 impl Drop for Holding {
     fn drop(&mut self) {
+        REFRESHING.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
         if let Ok(mut busy) = self.busy.0.lock() {
             busy.remove(&self.udid);
             log::debug!("{} is free for the next refresh", self.udid);
