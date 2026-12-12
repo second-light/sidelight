@@ -8,12 +8,13 @@ use uuid::Uuid;
 
 use crate::Error;
 
-const KINDS: [&str; 5] = [
+const KINDS: [&str; 6] = [
     "stage_",
     "tweak_",
     "ellekit_",
     "mac_stage_",
     "device_service_",
+    "self_update_",
 ];
 const LOCK: &str = ".in-use";
 const TRASH: &str = "trash_";

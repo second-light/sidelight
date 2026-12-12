@@ -8,7 +8,7 @@ use sidelight_utils::Package;
 
 use crate::appearance::{self, INTER_SEMIBOLD, Look, Symbol, style, symbol, symbol_stroke};
 
-const GITHUB_URL: &str = "https://github.com/second-light/sidelight";
+pub(crate) const GITHUB_URL: &str = "https://github.com/second-light/Sidelight";
 const DONATE_URL: &str = "https://ko-fi.com/secondlight";
 /// The app files Sidelight opens.
 const KINDS: [&str; 2] = ["ipa", "tipa"];

@@ -57,6 +57,7 @@ pub enum Message {
     SelectTeam(String, String),
     // General
     ToggleAutoStart(bool),
+    ToggleUpdates(bool),
     SelectLocale(Option<String>),
     // This device, Pairing files, Troubleshooting
     Device(utilities::Message),
@@ -252,7 +253,7 @@ impl SettingsScreen {
         let any_auto_refresh = store.refreshes().values().any(|d| !d.apps.is_empty());
         let mut page = column![
             self.accounts(look, store),
-            self.general(look, locale, any_auto_refresh),
+            self.general(look, locale, any_auto_refresh, store.check_updates()),
             self.remote.view(look, store),
             self.this_device(look, wifi),
         ]
@@ -397,6 +398,7 @@ impl SettingsScreen {
         look: Look,
         locale: &'a Option<String>,
         any_auto_refresh: bool,
+        check_updates: bool,
     ) -> Element<'a, Message> {
         // Auto Refresh switched it on, and renews only while Sidelight runs.
         let note =
@@ -407,6 +409,13 @@ impl SettingsScreen {
             t!("settings_general"),
             column![
                 setting(look, t!("settings_launch_on_startup"), note, startup),
+                line(look),
+                setting(
+                    look,
+                    t!("settings_check_updates"),
+                    Some(t!("settings_check_updates_help").into()),
+                    switch(look, check_updates, Message::ToggleUpdates)
+                ),
                 line(look),
                 setting(
                     look,

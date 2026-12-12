@@ -1,6 +1,8 @@
 ; Sidelight's Windows installer: `makensis -DAPPVERSION=<version> installer.nsi` beside Sidelight.exe,
 ; sidelight-tailnet.exe and icon.ico (the Makefile's `windows NSIS=1`). The folder, the shortcuts and the
 ; uninstall entry keep their names from version to version, so a new installer updates the copy there.
+; Sidelight's own update runs it as `/S /UPDATE /D=<folder>`: it waits for Sidelight to quit, swaps the files
+; (putting the old ones back if anything fails) and opens Sidelight again.
 
 !ifndef APPVERSION
     !error "Give the version: makensis -DAPPVERSION=<version>"
@@ -11,6 +13,10 @@
 !define START_MENU "$SMPROGRAMS\${NAME}"
 
 !include "MUI2.nsh"
+!include "LogicLib.nsh"
+!include "FileFunc.nsh"
+
+Var Updating
 
 Name "${NAME}"
 BrandingText "${NAME} Setup"
@@ -33,9 +39,66 @@ InstallDirRegKey HKLM "${UNINSTALL_KEY}" "InstallLocation"
 !insertmacro MUI_UNPAGE_FINISH
 !insertmacro MUI_LANGUAGE "English"
 
+Function .onInit
+    ${GetParameters} $0
+    ClearErrors
+    ${GetOptions} $0 "/UPDATE" $1
+    ${IfNot} ${Errors}
+        StrCpy $Updating 1
+        ; Sidelight quits once this has started: wait (at most 30 s) until its one-at-a-time lock has gone.
+        StrCpy $2 0
+        ${Do}
+            System::Call 'kernel32::OpenMutexW(i 0x00100000, i 0, w "${NAME}") i .r1'
+            ${If} $1 = 0
+                ${Break}
+            ${EndIf}
+            System::Call 'kernel32::CloseHandle(i r1)'
+            Sleep 200
+            IntOp $2 $2 + 1
+        ${LoopUntil} $2 >= 150
+    ${EndIf}
+FunctionEnd
+
+; An update that failed: the old files back where they were.
+Function PutBack
+    ${If} ${FileExists} "$INSTDIR\${NAME}.exe.old"
+        Delete "$INSTDIR\${NAME}.exe"
+        Rename "$INSTDIR\${NAME}.exe.old" "$INSTDIR\${NAME}.exe"
+    ${EndIf}
+    ${If} ${FileExists} "$INSTDIR\sidelight-tailnet.exe.old"
+        Delete "$INSTDIR\sidelight-tailnet.exe"
+        Rename "$INSTDIR\sidelight-tailnet.exe.old" "$INSTDIR\sidelight-tailnet.exe"
+    ${EndIf}
+FunctionEnd
+
 Section "${NAME}"
     SetOutPath "$INSTDIR"
+    ${If} $Updating == 1
+        ; The old files are moved aside first (Windows lets a program still closing be renamed), so the new ones
+        ; can always be written. Leftovers from an earlier update go first; if they can't, nothing is changed.
+        Delete "$INSTDIR\${NAME}.exe.old"
+        Delete "$INSTDIR\sidelight-tailnet.exe.old"
+        ${If} ${FileExists} "$INSTDIR\${NAME}.exe.old"
+        ${OrIf} ${FileExists} "$INSTDIR\sidelight-tailnet.exe.old"
+            Goto reopen
+        ${EndIf}
+        Rename "$INSTDIR\${NAME}.exe" "$INSTDIR\${NAME}.exe.old"
+        Rename "$INSTDIR\sidelight-tailnet.exe" "$INSTDIR\sidelight-tailnet.exe.old"
+        SetOverwrite try
+    ${EndIf}
+    ClearErrors
     File "${NAME}.exe" "sidelight-tailnet.exe"
+    ${If} $Updating == 1
+        ${If} ${Errors}
+        ${OrIfNot} ${FileExists} "$INSTDIR\${NAME}.exe"
+        ${OrIfNot} ${FileExists} "$INSTDIR\sidelight-tailnet.exe"
+            Call PutBack
+            Goto reopen
+        ${EndIf}
+        ; Still held, they go at Sidelight's next start.
+        Delete "$INSTDIR\${NAME}.exe.old"
+        Delete "$INSTDIR\sidelight-tailnet.exe.old"
+    ${EndIf}
     WriteUninstaller "$INSTDIR\Uninstall.exe"
 
     CreateDirectory "${START_MENU}"
@@ -50,6 +113,12 @@ Section "${NAME}"
     WriteRegStr HKLM "${UNINSTALL_KEY}" "UninstallString" "$INSTDIR\Uninstall.exe"
     WriteRegDWORD HKLM "${UNINSTALL_KEY}" "NoModify" 1
     WriteRegDWORD HKLM "${UNINSTALL_KEY}" "NoRepair" 1
+
+  reopen:
+    ; As the person signed in, not as administrator: Explorer starts it.
+    ${If} $Updating == 1
+        Exec '"$WINDIR\explorer.exe" "$INSTDIR\${NAME}.exe"'
+    ${EndIf}
 SectionEnd
 
 Section "Uninstall"

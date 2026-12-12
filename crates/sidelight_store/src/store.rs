@@ -33,6 +33,9 @@ pub struct AccountStore {
     /// Settings' "Give apps the newer pairing file".
     #[serde(default)]
     newer_pairing_files: bool,
+    /// Settings' "Check for Updates": on unless switched off (written only then).
+    #[serde(default = "switched_on", skip_serializing_if = "is_on")]
+    check_updates: bool,
     /// Apple IDs whose apps Auto Refresh leaves alone: Apple stopped them signing apps (written only when there are some).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     signing_blocked: BTreeSet<String>,
@@ -45,6 +48,10 @@ fn switched_on() -> bool {
     true
 }
 
+fn is_on(on: &bool) -> bool {
+    *on
+}
+
 impl Default for AccountStore {
     fn default() -> Self {
         Self {
@@ -55,6 +62,7 @@ impl Default for AccountStore {
             remote_refresh: false,
             remind_on_phone: switched_on(),
             newer_pairing_files: false,
+            check_updates: switched_on(),
             signing_blocked: BTreeSet::new(),
             path: None,
         }
@@ -289,6 +297,15 @@ impl AccountStore {
 
     pub fn set_remind_on_phone_sync(&mut self, on: bool) -> Result<(), Error> {
         self.remind_on_phone = on;
+        self.save_sync()
+    }
+
+    pub fn check_updates(&self) -> bool {
+        self.check_updates
+    }
+
+    pub fn set_check_updates_sync(&mut self, on: bool) -> Result<(), Error> {
+        self.check_updates = on;
         self.save_sync()
     }
 

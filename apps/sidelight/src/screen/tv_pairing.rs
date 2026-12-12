@@ -249,7 +249,11 @@ impl Pairing {
             column![title, container(words).padding(padding::top(8).left(25)),]
                 .push(code.map(|code| container(code).padding(padding::top(14))))
                 .push(Space::new().height(16))
-                .push(choices(look, (t!("cancel").into(), Message::Close), go))
+                .push(choices(
+                    look,
+                    (t!("cancel").into(), Some(Message::Close)),
+                    go,
+                ))
                 .width(Fill),
         )
         .width(400)
