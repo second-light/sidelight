@@ -244,8 +244,9 @@ once, and into `routes.rs` for the next version.
 ## What Sidelight contacts
 
 In the code, the only web clients Sidelight uses are the anisette client (`3rdparty/omnisette`), Apple's sign-in and
-developer service (`sidelight_core::client`), the Tailscale helper's local address (`127.0.0.1` only) and the Set up
-download on Windows (`crates/sidelight_utils/src/device_service_setup.rs`). Devices are reached through `idevice`.
+developer service (`sidelight_core::client`), the Tailscale helper's local address (`127.0.0.1` only), the Set up
+download on Windows (`crates/sidelight_utils/src/device_service_setup.rs`) and the update check and download
+(`crates/sidelight_utils/src/self_update.rs`). Devices are reached through `idevice`.
 
 | Who | When | What it gets |
 |---|---|---|
@@ -256,10 +257,11 @@ download on Windows (`crates/sidelight_utils/src/device_service_setup.rs`). Devi
 | Tailscale's servers | only while "Refresh from anywhere" is on | the helper `sidelight-tailnet` (Tailscale's own `tsnet`) joins the user's own tailnet as a device of its own and talks only to Tailscale's coordination and relay servers; log upload is left out of the build (`ts_omit_logtail` in `build.sh`) and switched off at run time ([refresh-from-anywhere.md](refresh-from-anywhere.md)) |
 | Reminders, macOS only | only when "Also remind me in the Reminders app" is ticked | reminders written to a list called "Sidelight" in the Mac's Reminders; macOS's own iCloud sync carries them to the phone, and Sidelight sends nothing to iCloud itself |
 | Apple's software catalogue (`swscan.apple.com`) and downloads (`swcdn.apple.com`), Windows only | only when the user presses Set up on the main page | two requests over https: the catalogue, then Apple Mobile Device Support (about 40 MB), which must be signed by Apple before it is installed ([windows-device-service.md](windows-device-service.md)) |
+| GitHub's releases, `api.github.com` | at start and once a day while Check for Updates is on (Settings, on by default) | one request for the newest release, named only "Sidelight"; when the user presses Update, that release's file for their computer from GitHub's download servers, kept only if its size and SHA-256 match GitHub's own record |
 | GitHub | only when "Star on GitHub" is pressed | the page opens in the browser |
 | Ko-fi (`ko-fi.com`) | only when "Support Sidelight" is pressed | the page opens in the browser |
 
-Nothing else is contacted: there is no update check, usage counting or crash reporting.
+Nothing else is contacted: there is no usage counting or crash reporting.
 
 ## Limits and known issues
 
@@ -305,5 +307,6 @@ Nothing else is contacted: there is no update check, usage counting or crash rep
   sets (`set_anisette_url_v3`, `set_client_identity`).
 - `apps/sidelight/src/screen/settings.rs`: Reset Anisette Data.
 - `apps/sidelight-cli/src/commands/check.rs`: `check sign-in`, `check routes`, `check profile`.
-- What Sidelight contacts: `crates/sidelight_utils/src/device_service_setup.rs`, `apps/sidelight/src/remote/tailnet.rs`,
+- What Sidelight contacts: `crates/sidelight_utils/src/device_service_setup.rs`,
+  `crates/sidelight_utils/src/self_update.rs`, `apps/sidelight/src/remote/tailnet.rs`,
   `tools/sidelight-tailnet/main.go`, `apps/sidelight/src/reminders.rs`, `apps/sidelight/src/screen/general.rs`.

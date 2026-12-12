@@ -32,6 +32,7 @@ Big updates in seconds, apps kept signed while your phone is away from home, and
 | **Refresh from anywhere** | Apps renewed while the phone is at work, in a hotel or at a friend's, with Tailscale built in. |
 | **Sign-in that works** | Verification codes arrive reliably, even for accounts that only get them by text, and a broken sign-in fixes itself. |
 | **Windows without iTunes** | One Set up button installs Apple's device service, straight from Apple. |
+| **Apple TV** | Pair over Wi-Fi with the code your TV shows, then install apps and keep them renewed. No cable needed. |
 | **Auto Refresh you can leave alone** | Renews before the 7 days run out, over the cable or Wi-Fi, and warns you if it can't. |
 | **Your saves stay put** | Installing over another tool's copy keeps the app's keychain, so games keep their progress. |
 | **No gigabytes left behind** | Every temporary copy of an app is cleaned up, even ones a crash left. |
@@ -132,6 +133,13 @@ reconnects to your phone automatically, with no restart needed.
 
 → [How it works](../docs/windows-device-service.md)
 
+### Apple TV
+
+On the Apple TV, open Settings, then Remotes and Devices, then Remote App and Devices. In Sidelight, choose
+**Add an Apple TV…** from the device menu and type in the code the TV shows. From then on the TV is in the device menu
+like a phone: drop a tvOS app on the window to install it, and Auto Refresh keeps it renewed, even while the TV is
+asleep. The TV and the computer need to be on the same Wi-Fi. → [How it works](../docs/apple-tv.md)
+
 ### Your saves stay put
 
 Some apps, games especially, keep their save key in the keychain. If you install over a copy that another tool
@@ -209,7 +217,7 @@ Right-to-left languages are laid out correctly, and Chinese and Japanese text wr
 </picture>
 </div>
 
-It installs any `.ipa` or `.tipa` on iPhone, iPad and Apple-silicon Macs. `sidelight-cli` does the same from a
+It installs any `.ipa` or `.tipa` on iPhone, iPad, Apple TV and Apple-silicon Macs. `sidelight-cli` does the same from a
 terminal, plus `check` commands that spot changes on Apple's side early.
 
 ## How it compares
@@ -232,9 +240,9 @@ Changes are built and tested on both a Mac with Apple silicon (macOS 27) and a W
 
 | Check | What it covers |
 |---|---|
-| **247 automated tests** | Apple's sign-in and developer replies (recorded, so they run without an account), the file formats Sidelight reads and writes, signing, saved accounts, update planning, Auto Refresh's timing, and the connection to a phone away from home. |
-| **Every screen, picture by picture** | All 19 of the app's screens and states are drawn in dark and light, in English and German (76 pictures), and compared against reference screenshots whenever a change could affect them. The longest languages are checked to fit. |
-| **Real devices** | Everything that touches a phone was tried on a real iPad Air on iOS 27.2.1: installs, updates, Auto Refresh with and without the cable, and Refresh from anywhere from another network, locked and unlocked. |
+| **286 automated tests** | Apple's sign-in and developer replies (recorded, so they run without an account), the file formats Sidelight reads and writes, signing, saved accounts, update planning, Auto Refresh's timing, and the connection to a phone away from home. |
+| **Every screen, picture by picture** | Each of the app's screens and boxes is drawn in dark and light, in English and German, and compared against reference screenshots whenever a change could affect them. The longest languages are checked to fit. |
+| **Real devices** | Everything that touches a phone was tried on a real iPad Air on iOS 27.2.1: installs, updates, Auto Refresh with and without the cable, and Refresh from anywhere from another network, locked and unlocked. Apple TV pairing, installs and Auto Refresh were tried on an Apple TV 4K, and Sidelight updating itself on both computers. |
 
 Each feature's [document](../docs/README.md) says exactly how it was tested and what was measured. The times and
 sizes on this page were all measured.
@@ -249,6 +257,9 @@ sizes on this page were all measured.
 
 To keep apps signed while the phone is away, open Settings and switch on **Refresh from anywhere**.
 
+When a new version is out, Sidelight offers it first; **Update** downloads it from GitHub, checks it and opens
+Sidelight again, with your settings and apps as they were.
+
 <details>
 <summary><b>Downloads in full</b></summary>
 
@@ -258,6 +269,8 @@ To keep apps signed while the phone is away, open Settings and switch on **Refre
 | Windows 11 (x64) | `Sidelight-windows-x86_64-setup.exe`, the installer |
 | Windows 11 (x64), no install | `Sidelight-windows-x86_64-portable.zip`: unpack the whole zip, as the two programs inside have to stay together |
 | Command line | `sidelight-cli` for each, on the same page |
+
+The Mac app and both Windows downloads update themselves. Copies built from the source don't look for updates.
 
 </details>
 
@@ -287,8 +300,10 @@ Those limits are Apple's. A paid developer account signs apps for a year.
 
 Sidelight talks to Apple, the anisette server it signs in through, and your own devices. If you switch them on, it
 also talks to your own Tailscale account (Refresh from anywhere) and, on a Mac, Reminders. On Windows it reaches Apple's
-download servers only when you press Set up. There's no update check, no usage counting and no crash reporting, and
-Sidelight's own log leaves out emails, your home folder, certificate names and phone names.
+download servers only when you press Set up. At start and once a day it asks GitHub whether a newer Sidelight is out,
+sending nothing about you or your devices (Settings, **Check for Updates**, switches this off). There's no usage
+counting and no crash reporting, and Sidelight's own log leaves out emails, your home folder, certificate names and
+phone names.
 → [What Sidelight contacts](../docs/apple-changes.md#what-sidelight-contacts)
 
 ## More

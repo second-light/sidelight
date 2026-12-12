@@ -4,16 +4,6 @@ Newest first. Most entries link to the document that explains how the change wor
 
 ## [Unreleased]
 
-### Changed
-- **At Apple's certificate limit, Sidelight asks which of other tools' certificates to revoke.** When none of
-  Sidelight's own certificates can be revoked and the rest were made by other tools or computers, the install pauses
-  and lists them, each with the name of what made it and the day it was made. The one picked is revoked and the
-  install carries on; Cancel revokes nothing. Before, the install stopped with an error. Auto Refresh and Export P12
-  open the window with the same list; after Cancel, Auto Refresh waits 6 hours before asking again for that Apple ID.
-  In sidelight-cli `sign`: the same list in a terminal, or `--revoke-certificate <serial number>`. Sidelight's own
-  certificates are handled as before.
-  ([troubleshooting.md](docs/troubleshooting.md#too-many-certificates-a-list-of-certificates-to-choose-from))
-
 ## [1.0.0]
 
 The first release of Sidelight. The lists below describe changes since Impactor 2.7.3, the version Sidelight was forked
@@ -29,6 +19,21 @@ from.
   through Apple's RemotePairing tunnel carried by Tailscale. The phone needs the free Tailscale app and any Wi-Fi
   connection. Set it up once in Settings: switch on, scan the QR code, tap Trust on the phone.
   ([refresh-from-anywhere.md](docs/refresh-from-anywhere.md))
+- **Apple TV.** Sidelight pairs with an Apple TV over Wi-Fi, with the six-digit code the TV shows (the device
+  menu's **Add an Apple TV…**), then installs tvOS apps there, and Auto Refresh keeps them renewed. No cable is
+  needed, and the TV can be asleep. In sidelight-cli: `apple-tv pair`, `apple-tv list` and `apple-tv forget`.
+  ([apple-tv.md](docs/apple-tv.md))
+- **Sidelight updates itself.** At start and once a day it asks GitHub for a newer version. When there is one, a box
+  offers it before anything else; Update downloads it, checks it (on a Mac the same developer and Gatekeeper, on
+  Windows GitHub's checksum), puts it in place and opens Sidelight again. Later asks again the next day. A Check for
+  Updates switch in Settings, on by default, turns it off. Only the downloads from GitHub look for updates.
+- **A choice at Apple's certificate limit.** When an Apple ID already has as many certificates as Apple allows and
+  every one was made by another tool or computer, the install pauses and lists them, each with the name of what made
+  it and the day it was made. The one picked is revoked and the install carries on; Cancel revokes nothing. When one of
+  Sidelight's own certificates can go, it asks and revokes that one instead. Auto Refresh and Export P12 show the same
+  list; after Cancel, Auto Refresh waits 6 hours before asking again for that Apple ID. In sidelight-cli `sign`: the
+  same list in a terminal, or `--revoke-certificate <serial number>`.
+  ([troubleshooting.md](docs/troubleshooting.md#too-many-certificates-a-list-of-certificates-to-choose-from))
 - **Windows without iTunes.** When Apple's device service is missing, the main page offers "Set up". Sidelight
   downloads Apple Mobile Device Support from Apple's own servers, checks Apple's signature and installs it after
   Windows asks for permission. ([windows-device-service.md](docs/windows-device-service.md))
