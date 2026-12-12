@@ -4,7 +4,7 @@
 
 # Sidelight
 
-**Sideload apps onto your iPhone and iPad from a Mac or a Windows PC.**<br>
+**Sideload apps onto your iOS devices from Mac or Windows.**<br>
 Big updates in seconds, apps kept signed while your phone is away from home, and no iTunes needed on Windows.
 
 [![Download for Mac](https://img.shields.io/badge/Download%20for%20Mac-2c60d6?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/second-light/sidelight/releases/latest/download/Sidelight-macos-universal.dmg)
