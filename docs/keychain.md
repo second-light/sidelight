@@ -20,7 +20,7 @@ first looks for a copy of the app already on the device:
   "Installation cancelled". To keep the data, install with the Apple ID used before.
 
 sidelight-cli (`sign --apple-id --register-and-install`) and Auto Refresh can't ask, so in that last case they log a
-warning and go on.
+warning and continue.
 
 ## How it works
 
@@ -40,7 +40,7 @@ warning and go on.
 
 - If the app's binary lists keychain groups: those groups, with their team ID swapped for the signing team's.
 - If the binary has entitlements but no groups: the profile's `TEAM.*`, with `*` replaced by the bundle ID.
-- If the binary has no entitlements at all: the merge fails quietly and the profile's list goes in unchanged (`TEAM.*`
+- If the binary has no entitlements at all: the merge fails silently and the profile's list is used unchanged (`TEAM.*`
   and `com.apple.token`).
 
 Another tool may sign the same app with different groups. Items the app made under that tool sit in groups the new
@@ -55,18 +55,18 @@ signature doesn't list. They aren't deleted, only hidden: signing the app with t
    - same team, or none reported: it keeps the groups for signing;
    - another team: it returns that team, and the caller shows the dialog or logs the warning;
    - no copy installed, or no way to reach the device: nothing changes. A failed read logs
-     `Couldn't read the installed copy's keychain groups` and signing goes on with the default groups.
+     `Couldn't read the installed copy's keychain groups` and signing continues with the default groups.
 3. In `sign_single_bundle`, after the usual merge, `MobileProvision::keep_keychain_groups` puts the installed copy's
    groups first, keeping only those of the signing team, and adds the merge's own groups after them. The app reads its
-   old items, and new items keep going into the same group as before. The merge's groups stay in the list, so items written
-   under the default groups stay visible too.
+   old items, and new items keep going into the same group as before. The merge's groups stay in the list, so items
+   written under the default groups stay visible too.
 
 The check runs after `modify_bundle`, so a custom bundle ID is the one looked up, and before `register_bundle` and
 `sign_bundle`.
 
 Nothing can be done for a copy from another team. Keychain groups belong to a team, and a profile from one team can't
 allow another team's groups, so no signature made with a different Apple ID reaches those items. The dialog reuses the
-confirmation window of the certificate-reset question (`certificate_reset::request_confirmation`), which takes a
+confirmation window of the certificate-reset prompt (`certificate_reset::request_confirmation`), which takes a
 title of its own.
 
 ### Where it runs
@@ -96,9 +96,9 @@ on an iPad Air (iOS 27.2.1). `TEAM` stands for the signing team's ID; A and B ar
 
 | Step | Signed with | Groups in the signature | Result |
 |---|---|---|---|
-| 1 | a stand-in for another tool (its binary lists `ABCDEFGHIJ.com.example.othertool`) | `TEAM.com.example.othertool` | new item A |
+| 1 | an imitation of another tool (its binary lists `ABCDEFGHIJ.com.example.othertool`) | `TEAM.com.example.othertool` | new item A |
 | 2 | the default groups (the test app's binary carries no entitlements) | `TEAM.*`, `com.apple.token` | A not found; new item B in `TEAM.*` |
-| 3 | the stand-in again | `TEAM.com.example.othertool` | A found: it was only hidden |
+| 3 | the imitation again | `TEAM.com.example.othertool` | A found: it was only hidden |
 | 4 | Sidelight, over step 3's copy (it read `TEAM.com.example.othertool` from the iPad) | `TEAM.com.example.othertool`, `TEAM.*`, `com.apple.token` | sees A and B |
 | 5 | the default groups again, as a control | `TEAM.*`, `com.apple.token` | sees only B |
 

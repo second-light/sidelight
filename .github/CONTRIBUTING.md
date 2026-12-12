@@ -4,13 +4,14 @@ Bug reports, translations and pull requests are welcome.
 
 ## Reporting a problem
 
-Open an issue with the bug form. Say which computer and which phone, and what Sidelight showed. Sidelight takes emails,
-the home folder, certificate names and phone names out of its own log, but read a log over before posting it anyway. [Troubleshooting](../docs/troubleshooting.md) covers the problems that come up most.
+Open an issue with the bug form. Say which computer and which phone, and what Sidelight showed. Sidelight removes email
+addresses, the home folder, certificate names and phone names from its log, but check the log yourself before posting
+it. [Troubleshooting](../docs/troubleshooting.md) covers the most common problems.
 
 ## Rules
 
 - No exploits of any kind. Sidelight works with stock iOS and the developer services Apple offers to every Apple ID.
-- Nothing that fetches or uses signing certificates belonging to companies.
+- Nothing that fetches or uses enterprise signing certificates.
 - For a large change, open an issue first, so the approach can be agreed before the work starts.
 - Changing a hard-coded address (Apple's services, the anisette servers, the download catalogue) needs an issue first.
 - Contributions are under the project's MIT licence.

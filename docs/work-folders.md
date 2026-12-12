@@ -2,10 +2,10 @@
 
 To sign an app, Sidelight copies the chosen `.ipa` into a work folder in the system's temp folder and unpacks it there.
 For a 4 to 5 GB game one folder holds over 12 GB: the copied `.ipa`, the unpacked and signed app, and sometimes a
-re-packed `resigned.ipa`. A work folder removed by hand at a single point in the code is left behind for good after an
-error, a quit, or any path that never reaches that point; three such folders from installs of one large game came to
-40 GB. Sidelight removes every work folder when its work ends, whichever way it ends, and sweeps away anything a crash
-or a quit leaves behind, Impactor's leftover folders included, when it starts and every hour after.
+re-packed `resigned.ipa`. If the code deletes a work folder at just one point, the folder is left behind permanently
+after an error, a quit, or any path that never reaches that point; three such folders from installs of one large game
+came to 40 GB. Sidelight removes every work folder when its work ends, whichever way it ends, and clears away anything
+a crash or a quit leaves behind, Impactor's leftover folders included, when it starts and every hour after.
 
 ## What the user sees
 
@@ -33,14 +33,14 @@ Impactor used the same names for the first four kinds, so the sweep below also f
 ### One type: `Stage`
 
 All five kinds use `Stage` (`crates/sidelight_utils/src/stage.rs`). `Stage::new(kind)` makes `plume_<kind>_<id>` in the
-temp folder, where `<id>` is an upper-case UUID, and dropping the `Stage` removes the folder. Every way out of the work
-drops it: a finish, an error returned with `?`, a cancelled task.
+temp folder, where `<id>` is an upper-case UUID, and dropping the `Stage` removes the folder. Every exit path drops it:
+normal completion, an error returned with `?`, or a cancelled task.
 
-`Package` holds its stage as `Arc<Stage>`, shared by every clone of the package, so the folder goes when the last clone
-is dropped. A running install holds a clone, so going back to the start screen during an install doesn't remove the
-folder from under it; the folder goes when the install ends.
+`Package` holds its stage as `Arc<Stage>`, shared by every clone of the package, so the folder is deleted when the
+last clone is dropped. A running install holds a clone, so going back to the start screen during an install doesn't
+remove the folder from under it; the folder is deleted when the install ends.
 
-No code removes a work folder by hand. `sidelight-cli device --install` keeps its package until the install ends, as
+No code removes a work folder explicitly. `sidelight-cli device --install` keeps its package until the install ends, as
 dropping it straight after unpacking would remove the app before it was sent.
 
 ### The lock
@@ -85,9 +85,9 @@ several users share `/tmp`; the macOS and Windows temp folders belong to each us
 In `apps/sidelight/src/screen/mod.rs`:
 
 - Closing the window to the menu bar or the system tray goes back to the start screen unless an install is running or
-  waiting for a sign-in (`let_go_of_package`). So do an install that ends while the window is closed, a sign-in that
-  ends while it is closed, and an app file that finishes loading after the window was closed. Sidelight waiting in the
-  menu bar holds no copy of an app, and reopening the window shows the start screen.
+  waiting for a sign-in (`let_go_of_package`). The same happens when an install or a sign-in ends while the window is
+  closed, and when an app file finishes loading after the window was closed. While Sidelight waits in the menu bar, it
+  holds no copy of an app, and reopening the window shows the start screen.
 - Going back to the start screen drops the old screens on another thread (`navigate_to_screen`), so the window keeps
   responding while gigabytes are deleted.
 - "Quit Sidelight" in the menu bar or tray menu drops the screens before calling `process::exit`, which runs no clean-up
@@ -117,24 +117,24 @@ over each time, so it outlives the folder. See [windows-device-service.md](windo
 ## How it was tested
 
 Every run below had `TMPDIR` (or `TMP` and `TEMP` on Windows) pointing at its own empty folder, and the app ran with a
-made-up home or `APPDATA` folder, so no real settings, accounts or temp files were touched.
+temporary home or `APPDATA` folder, so no real settings, accounts or temp files were touched.
 
 `sidelight-cli sign`, on macOS and on Windows 11, left no work folder behind after signing a tiny test app with a tiny
 tweak (so ElleKit too), after a broken app file (no `Info.plist`), or after a bad tweak (a `.txt` file).
 
 The app on macOS:
 
-- At start-up it removed a crashed run's folder (a free `.in-use`), a half-removed one, an old one with no lock
+- At start-up it removed a crashed run's folder (an unlocked `.in-use`), a half-removed one, an old one with no lock
   file (two days old) and a `plume_trash_` one. It kept a fresh folder with no lock file, one holding only
   `.in-use.new`, an unrelated `plume_other_` folder, a plain file named `plume_stage_FILE`, and a link named
   `plume_stage_LINK` to a two-day-old folder, which was left untouched.
 - Opening a tiny test app in the window made `plume_stage_<id>` holding `stage.ipa` and `.in-use`.
-- Install with no Apple ID (the sign-in window opens), then the main window closed: the folder was kept, as the install
-  waited for the sign-in. Then the sign-in window closed with its close button: the folder was removed at once and
-  Sidelight stayed in the menu bar.
+- Pressing Install with no Apple ID (the sign-in window opens), then closing the main window: the folder was kept, as
+  the install was waiting for the sign-in. Then closing the sign-in window with its close button: the folder was
+  removed at once and Sidelight stayed in the menu bar.
 - Reopening the window showed the start screen. Opening the test app again and then choosing "Quit Sidelight" removed
   the folder.
-- The lock: `sidelight-cli` signing a 500 MB test app while the app started in the same temp folder. The work folder was
+- The lock: `sidelight-cli` signed a 500 MB test app while the app started in the same temp folder. The work folder was
   kept, signing finished with a 500 MB signed app, and nothing was left afterwards.
 
 On Windows 11 the start-up sweep and the lock test gave the same results, with a junction (`mklink /J`) in place of the

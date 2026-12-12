@@ -30,7 +30,7 @@ Big updates in seconds, apps kept signed while your phone is away from home, and
 |---|---|
 | **Updates in seconds** | Only the files that changed go to the phone. A 7.1 GB game's update sent and installed in 2 seconds. |
 | **Refresh from anywhere** | Apps renewed while the phone is at work, in a hotel or at a friend's, with Tailscale built in. |
-| **Signing in that works** | Codes arrive again, text-only accounts included, and a broken sign-in fixes itself. |
+| **Sign-in that works** | Verification codes arrive reliably, even for accounts that only get them by text, and a broken sign-in fixes itself. |
 | **Windows without iTunes** | One Set up button installs Apple's device service, straight from Apple. |
 | **Auto Refresh you can leave alone** | Renews before the 7 days run out, over the cable or Wi-Fi, and warns you if it can't. |
 | **Your saves stay put** | Installing over another tool's copy keeps the app's keychain, so games keep their progress. |
@@ -76,7 +76,7 @@ In testing, a renewal from another network took 16 seconds from opening Sideligh
 stayed locked the whole time.
 
 > [!NOTE]
-> Mobile data on its own isn't enough: iOS only opens the connection Sidelight needs while the phone is on Wi-Fi.
+> Mobile data alone isn't enough: iOS only opens the connection Sidelight needs while the phone is on Wi-Fi.
 > Any Wi-Fi will do, including another phone's hotspot.
 
 → [How it works](../docs/refresh-from-anywhere.md)
@@ -97,7 +97,7 @@ through the Reminders app. It never puts an older version back over one you've i
 
 → [How it works](../docs/auto-refresh.md)
 
-### Signing in that works
+### Sign-in that works
 
 Apple changed what it accepts at sign-in, and for a lot of people the verification code stopped arriving or the code
 box kept coming back. Sidelight signs in the way a current Mac does, so codes arrive again, including for accounts that
@@ -120,8 +120,8 @@ so a change on Apple's side doesn't have to mean waiting for an update.
 
 Windows needs Apple's device service to talk to an iPhone, and that usually means installing iTunes. On a PC without
 it, Sidelight's main page shows a **Set up** button. It downloads Apple Mobile Device Support (about 40 MB) straight
-from Apple, checks Apple's signature and installs it. If the service restarts or gets replaced later, Sidelight finds
-your phone again on its own, with no restart needed.
+from Apple, checks Apple's signature and installs it. If the service restarts or gets replaced later, Sidelight
+reconnects to your phone automatically, with no restart needed.
 
 <div align="center">
 <picture>
@@ -134,9 +134,9 @@ your phone again on its own, with no restart needed.
 
 ### Your saves stay put
 
-Some apps, games especially, keep their save key in the keychain. Install over a copy another tool put on, and
-normally the app can't read that key any more and starts again from nothing. Sidelight signs the new copy so it still
-can. If the copy on the phone came from a different Apple ID, Sidelight asks before installing.
+Some apps, games especially, keep their save key in the keychain. If you install over a copy that another tool
+installed, the app normally can't read that key any more and starts from scratch. Sidelight signs the new copy so it
+still can. If the copy on the phone came from a different Apple ID, Sidelight asks before installing.
 
 <div align="center">
 <picture>
@@ -170,7 +170,7 @@ Sidelight removes each one as soon as its install ends, and clears out any that 
 
 ## Make it yours
 
-**More options** on the install page has everything for changing an app before it goes on:
+**More options** on the install page has everything for changing an app before it's installed:
 
 - Rename it, or change its bundle ID and version.
 - Force File Sharing, iPad full screen, Game Mode, ProMotion or Liquid Glass, and add your own entitlements.
@@ -200,7 +200,7 @@ certificate for SideStore, AltStore and LiveContainer, and put pairing files on 
 
 Sidelight follows your computer's light or dark look, and speaks Arabic, Chinese (simplified and traditional),
 English, Finnish, French, German, Italian, Japanese, Polish, Russian, Spanish, Turkish, Ukrainian and Vietnamese.
-Right-to-left text sits the right way round, and Chinese and Japanese break their lines the way they're written.
+Right-to-left languages are laid out correctly, and Chinese and Japanese text wraps in the right places.
 
 <div align="center">
 <picture>
@@ -228,12 +228,12 @@ things Sidelight does that most others don't. Checked against each project in De
 
 ## How it's tested
 
-Changes are built and tested on both a Mac with Apple silicon (macOS 27) and a Windows 11 PC before they go in.
+Changes are built and tested on both a Mac with Apple silicon (macOS 27) and a Windows 11 PC before they're merged.
 
 | Check | What it covers |
 |---|---|
 | **247 automated tests** | Apple's sign-in and developer replies (recorded, so they run without an account), the file formats Sidelight reads and writes, signing, saved accounts, update planning, Auto Refresh's timing, and the connection to a phone away from home. |
-| **Every screen, picture by picture** | All 19 of the app's screens and states are drawn in dark and light, in English and German (76 pictures), and compared with the approved look whenever a change can reach them. The longest languages are checked to fit. |
+| **Every screen, picture by picture** | All 19 of the app's screens and states are drawn in dark and light, in English and German (76 pictures), and compared against reference screenshots whenever a change could affect them. The longest languages are checked to fit. |
 | **Real devices** | Everything that touches a phone was tried on a real iPad Air on iOS 27.2.1: installs, updates, Auto Refresh with and without the cable, and Refresh from anywhere from another network, locked and unlocked. |
 
 Each feature's [document](../docs/README.md) says exactly how it was tested and what was measured. The times and

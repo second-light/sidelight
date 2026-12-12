@@ -13,6 +13,6 @@ body:
   - type: checkboxes
     id: help
     attributes:
-      label: Helping
+      label: Contributing
       options:
         - label: I'd like to try building it in a pull request

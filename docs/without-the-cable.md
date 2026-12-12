@@ -1,6 +1,6 @@
 # Without the cable
 
-A phone that trusts the computer can be installed to over Wi-Fi: on the same network, it shows in the device menu
+Apps can be installed over Wi-Fi on a phone that trusts the computer: on the same network, it shows in the device menu
 marked Wi-Fi (Apple's device service lists it as a network device), and everything works as on the cable. For that,
 the phone's own "find me over Wi-Fi" setting has to be on: Finder's "Show this iPhone when on Wi-Fi", iTunes' "Sync
 with this iPhone over Wi-Fi". Sidelight switches that setting on once the phone trusts the computer, and Settings
@@ -23,19 +23,18 @@ home, see [refresh from anywhere](refresh-from-anywhere.md).
 
 ## The pairing-file switch
 
-The Pairing files section in Settings starts with the switch "Give apps the newer pairing file".
-It chooses what Install Pairing puts into apps that take a pairing file (SideStore, LiveContainer, StikDebug and the
-like):
+The Pairing files section in Settings starts with the switch "Give apps the newer pairing file". It chooses what
+Install Pairing puts into apps that take a pairing file (SideStore, LiveContainer, StikDebug and the like):
 
 - Off: the computer's own pairing record, with the phone's Wi-Fi debugging switched on (`Device::install_pairing_record`).
 - On: a RemotePairing file, for apps that need it on iOS 17.4 and later; the same file refresh from anywhere uses,
   made with one Trust tap the first time (`Device::install_remote_pairing_record`).
 
-It is remembered between launches (`newer_pairing_files` in the settings file), and the pairing file sent automatically
-after an app is installed follows it too. With it on, that file is sent on a thread of its own, so an install never waits for
-a Trust tap. It waits for any pairing that refresh from anywhere is making for the same phone, so the phone is asked
-to trust the computer only once. If the newer file can't be made (iOS before 17.4, Don't Trust, or no answer within 3 minutes), the app
-gets the computer's own pairing record instead; both outcomes go in the log.
+It is remembered between launches (`newer_pairing_files` in the settings file), and the pairing file sent
+automatically after an app is installed follows it too. With it on, that file is sent on a thread of its own, so an
+install never waits for a Trust tap. It waits for any pairing that refresh from anywhere is making for the same phone,
+so the phone is asked to trust the computer only once. If the newer file can't be made (iOS before 17.4, Don't Trust,
+or no answer within 3 minutes), the app gets the computer's own pairing record instead; both outcomes are logged.
 
 ## How it works
 
@@ -51,8 +50,8 @@ Nothing is changed on a phone that already has the setting on, and nothing is ev
 
 ### Previewing the row
 In a build made with `SIDELIGHT_TEST_SWITCHES` set at compile time, `SIDELIGHT_PREVIEW_WIFI` = `checking`, `waiting` or
-`failed` shows that state for a made-up iPhone on the Settings preview screens (`SIDELIGHT_PREVIEW_BOARD`); otherwise
-the row says "Ready without the cable". Release builds ignore it.
+`failed` shows that state for a fake iPhone in the Settings previews (`SIDELIGHT_PREVIEW_BOARD`); otherwise the row
+says "Ready without the cable". Release builds ignore it.
 
 ## Limits and known issues
 
@@ -63,11 +62,11 @@ the row says "Ready without the cable". Release builds ignore it.
   the cable" while the device menu never shows the phone over Wi-Fi.
 - The setting is switched on each time the phone trusts the computer on the cable, so turning it off in Finder or
   iTunes lasts only until the phone is next plugged in here.
-- An answer applies only to the connection it came from; once the cable is pulled or plugged in again, it is
-  dropped.
+- The row's state applies only to the connection it was read on, and is cleared when the cable is unplugged or
+  plugged back in.
 
 ## How it was tested
-- Unit tests: only a true answer is on, no value is off and a locked phone is an error (`only_true_is_on`,
+- Unit tests: only a true value counts as on, no value counts as off, and a locked phone is an error (`only_true_is_on`,
   `no_value_is_off_but_a_locked_phone_is_an_error`); the switch is off by default and remembered (`old_file_loads`,
   `new_file_round_trips`).
 - The row's four states and the switch captured from a test build in light and dark mode (`SIDELIGHT_PREVIEW_WIFI`).

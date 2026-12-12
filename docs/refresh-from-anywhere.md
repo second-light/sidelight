@@ -1,6 +1,10 @@
 # Refresh from anywhere
 
-[Auto Refresh](auto-refresh.md) can renew an app only while the phone is plugged in or on the computer's own Wi-Fi. An app signed with a free Apple ID stops opening after 7 days, so a phone that spends a week away from home comes back with apps that won't open. Refresh from anywhere lets a Mac or Windows PC left on at home renew them wherever the phone is, as long as the phone is joined to some Wi-Fi network (work, a hotel, a café, another phone's Personal Hotspot) and has the Tailscale app switched on. Sidelight reaches the phone through Apple's RemotePairing tunnel, the network service iOS 17 and later run for developer tools, carried across the internet by Tailscale. Tailscale's own Go code runs in a small helper program that ships with Sidelight and runs only while the feature is switched on.
+[Auto Refresh](auto-refresh.md) can renew an app only while the phone is plugged in or on the computer's own Wi-Fi. An app signed with a free Apple ID stops opening after 7 days, so a phone that spends a week away from home comes back with apps that won't open.
+
+Refresh from anywhere lets a Mac or Windows PC left on at home renew them wherever the phone is, as long as the phone is joined to some Wi-Fi network (work, a hotel, a café, another phone's Personal Hotspot) and has the Tailscale app switched on.
+
+Sidelight reaches the phone through Apple's RemotePairing tunnel, the network service iOS 17 and later run for developer tools, carried across the internet by Tailscale. Tailscale's own Go code runs in a small helper program that ships with Sidelight and runs only while the feature is switched on.
 
 ## What it needs
 
@@ -78,7 +82,7 @@ An app whose phone was last reached through Tailscale reads "<app>: runs out in 
  +----------------------------------+              +-----------------------------------+
 ```
 
-For an app that is due, the checker tries the cable, then the same Wi-Fi, as Auto Refresh always has. If neither reaches the phone, the switch is on and the phone has a pairing, it goes through Tailscale: it asks the helper for the account's devices, finds the phone, opens a connection to it through the helper's proxy, finds the RemotePairing port, runs pair-verify with the pairing, opens Apple's encrypted tunnel, and renews the app through the same services it uses over the cable.
+For an app that is due, the checker tries the cable, then the same Wi-Fi, as Auto Refresh always has. If neither reaches the phone, and the switch is on and the phone has a pairing, it goes through Tailscale: it asks the helper for the account's devices, finds the phone, opens a connection to it through the helper's proxy, finds the RemotePairing port, runs pair-verify with the pairing, opens Apple's encrypted tunnel, and renews the app through the same services it uses over the cable.
 
 ### Why the usual Wi-Fi route can't be stretched
 
@@ -96,7 +100,7 @@ iOS 17 and later have a second way in, meant for network use: the RemotePairing 
 | A relay server run for Sidelight | a VPN app on the phone anyway, and a server | No gain over Tailscale. |
 | Port forwarding to the phone | | Impossible: the phone sits behind someone else's router or the mobile network. |
 
-The phone needs Tailscale's own app because a VPN inside a sideloaded app needs Apple's Network Extension capability, which Apple gives only to paid developer accounts. The Tailscale app keeps itself on: while it is enabled it sets a VPN On Demand rule (iOS Settings shows "'Tailscale' will connect on demand"), so it comes back after a restart, an update or a crash. The computer and the phone must be signed in to the same Tailscale account: a device shared in from another account can receive connections but not start them, and Sidelight starts the connection to the phone.
+The phone needs Tailscale's own app because a VPN inside a sideloaded app needs Apple's Network Extension capability, which Apple gives only to paid developer accounts. The Tailscale app keeps itself on: while it is enabled it sets a VPN On Demand rule (iOS Settings shows "'Tailscale' will connect on demand"), so it comes back after a restart, an update or a crash. The computer and the phone must be signed in to the same Tailscale account: a device shared from another account can receive connections but not start them, and Sidelight starts the connection to the phone.
 
 ### Routes with no app on the phone
 
@@ -131,17 +135,17 @@ How Sidelight and the helper talk (`apps/sidelight/src/remote/tailnet.rs`):
 4. Connections to a phone go through the proxy (`TailnetHandle::connect()`, with `tokio-socks`). What comes back is a plain Tokio TCP stream, which idevice uses like any other.
 5. The helper runs until its standard input closes. When Sidelight quits, crashes or is killed, the operating system closes that pipe and the helper ends. Dropping `TailnetProcess` closes the pipe, and kills the helper if it is still there 2 s later.
 
-A separate process rather than a library: the Go code can't be linked into Sidelight on Windows (see `libtailscale` above), and a process boundary keeps Go's runtime, threads and TLS stack out of Sidelight, so the two can't clash. The passwords keep other programs and other users on the computer from using the proxy or reading the status. They travel over the pipe only and are never written to disk or to the log.
+The helper is a separate process rather than a library for two reasons: the Go code can't be linked into Sidelight on Windows (see `libtailscale` above), and a process boundary keeps Go's runtime, threads and TLS stack out of Sidelight, so the two can't clash. The passwords keep other programs and other users on the computer from using the proxy or reading the status. They travel over the pipe only and are never written to disk or to the log.
 
 The rest of its life cycle:
 
-- A lock file in the state folder (`helper.lock`: `flock` on macOS and Linux, `LockFileEx` on Windows) stops two helpers using one folder. A start that finds it held ("state folder in use") is tried again for up to 10 s while the old helper ends.
+- A lock file in the state folder (`helper.lock`: `flock` on macOS and Linux, `LockFileEx` on Windows) stops two helpers using one folder. If a start finds it held ("state folder in use"), it is retried for up to 10 s while the old helper exits.
 - `helper_step()` (`apps/sidelight/src/remote/mod.rs`) starts the helper again when it has died, or when it has left 3 status requests in a row unanswered, but never more often than every 20 s. Starting happens outside the shared lock, so Settings doesn't freeze while a helper starts.
 - A pass that runs while the helper is still connecting waits up to 15 s for it to leave `Starting` (`still_starting()`). Without the wait, the first pass after Sidelight opened ran in the same second as the helper's start and gave up until the next pass, 3 minutes later.
 - The HTTP client keeps no idle connections (`pool_max_idle_per_host(0)`). Each request runs on whichever Tokio runtime makes it, and a connection kept from a runtime that had gone idle hung the next request for the whole 10 s timeout.
 - Before the first sign-in, Go writes empty lists and maps in the status as `null`; `null_as_default` reads them as empty. Without it, Settings showed "Not working" and no QR code until a sign-in that couldn't start.
 
-Left out of the helper at build time (the `TAGS` line in `tools/sidelight-tailnet/build.sh`, which the release workflow also reads): log upload, network flow logs, device posture (which reads serial numbers), the list of listening ports, self-update, SSH, Taildrop, the web client, Drive, packet capture, TPM and the peer API. The peer API had to go: in userspace mode it listened on a TCP port on every network the computer was on, and with `ts_omit_peerapiserver` `lsof` shows no listening port left. `envknob.SetNoLogsNoSupport()` also turns log upload off at run time. Watched for two minutes at a time, the helper contacted only Tailscale's coordination server before sign-in, and that server and one relay (DERP) server once signed in. The binary holds no address of Tailscale's log server.
+Left out of the helper at build time (the `TAGS` line in `tools/sidelight-tailnet/build.sh`, which the release workflow also reads): log upload, network flow logs, device posture (which reads serial numbers), the list of listening ports, self-update, SSH, Taildrop, the web client, Drive, packet capture, TPM and the peer API. The peer API had to be removed: in userspace mode it listened on a TCP port on every network the computer was on, and with `ts_omit_peerapiserver` `lsof` shows no listening port left. `envknob.SetNoLogsNoSupport()` also turns log upload off at run time. Watched for two minutes at a time, the helper contacted only Tailscale's coordination server before sign-in, and that server and one relay (DERP) server once signed in. The binary holds no address of Tailscale's log server.
 
 Built with `CGO_ENABLED=0`, `-trimpath` and `-ldflags "-s -w"`, the helper is about 20 MB for Apple silicon and about 22 MB for Windows x86_64.
 
@@ -153,7 +157,7 @@ The route was first proven with `tailscale-rs` built into a test program. Three 
 2. The first connection after start-up was reset when it was made before tailscale-rs had picked its relay server. Trying again after 1.5 s fixed it. Sidelight now waits for the helper's `BackendState` to be `Running` before connecting.
 3. tailscale-rs's `TcpStream::poll_write` isn't cancel-safe. While a write is pending it keeps the first buffer it was given; called again with a different buffer, it sends the old one and reports the new one as sent. jktcp's adapter cancels writes inside `select!`, so data went missing: the tunnel came up, then its first connection stalled, and a packet capture showed the iPad resending its SYN-ACK while the computer's data was never acknowledged. Handing idevice one end of a 256 KiB `tokio::io::duplex` and copying between its other end and the Tailscale stream with `tokio::io::copy_bidirectional`, which always retries the same bytes, fixed it. Through the helper, idevice gets a plain Tokio TCP stream, which doesn't have the problem.
 
-With those fixes the prototype installed a profile on an iPad Air that was on another phone's hotspot, out of the computer's reach otherwise, in 4.6 s from a standing start. Every packet went through Tailscale's relays at 0.1 to 0.3 MB/s, though: fine for a profile, slow for a re-sign. That is why the shipped design runs Tailscale's Go code, which connects directly where it can.
+With those fixes the prototype installed a profile on an iPad Air on another phone's hotspot, where the computer couldn't otherwise reach it, in 4.6 s from a cold start. Every packet went through Tailscale's relays at 0.1 to 0.3 MB/s, though: fine for a profile, slow for a re-sign. That is why the shipped design runs Tailscale's Go code, which connects directly where it can.
 
 ### The tunnel: jktcp 0.1.8 and 4,000-byte packets
 
@@ -162,10 +166,10 @@ Inside Apple's tunnel, idevice runs its own userspace TCP, the `jktcp` crate. Tw
 | jktcp and packet size | Result |
 |---|---|
 | 0.1.2, idevice's packet size | Sends one packet, then waits for its acknowledgement. Writes of 16 KB or more hung, and the time limit around them never fired; 4 KB writes crawled at 0.5 MB/s. |
-| 0.1.8, idevice's packet size (15,940 bytes: the link size less 60) | Keeps up to 1 MiB in flight, but large writes timed out: a packet capture showed the iPad stops acknowledging packets of that size. |
+| 0.1.8, idevice's packet size (15,940 bytes: the link size minus 60) | Keeps up to 1 MiB in flight, but large writes timed out: a packet capture showed the iPad stops acknowledging packets of that size. |
 | 0.1.8, 4,000-byte packets | 50 MB sent over AFC at 11.3 MB/s; a profile installed in 0.31 s. |
 
-Packet sizes from 1,220 to 8,000 bytes all worked. Sidelight locks `jktcp` at 0.1.8 (idevice's pinned revision builds with it unchanged) and sets `TUNNEL_MSS` (4,000, `crates/sidelight_utils/src/remote.rs`) on every tunnel it opens, including the one Install Pairing opens to make a pairing file. Over the internet, at 30 to 80 ms per round trip, 0.1.2's one-packet-at-a-time sending would be far slower still. The capture came from jktcp's own `pcap()` handle, which `tcpdump -r` reads without administrator rights.
+Packet sizes from 1,220 to 8,000 bytes all worked. Sidelight pins `jktcp` at 0.1.8 (idevice's pinned revision builds with it unchanged) and sets `TUNNEL_MSS` (4,000, `crates/sidelight_utils/src/remote.rs`) on every tunnel it opens, including the one Install Pairing opens to make a pairing file. Over the internet, at 30 to 80 ms per round trip, 0.1.2's one-packet-at-a-time sending would be far slower still. The capture came from jktcp's own `pcap()` handle, which `tcpdump -r` reads without administrator rights.
 
 ### Setting up each phone: the pairing
 
@@ -177,11 +181,11 @@ The remote pairing is the same file that Install Pairing makes in Settings' Pair
 - an install with Auto Refresh ticked finishes;
 - the phone is plugged in by cable.
 
-It never runs at launch (`Switched::AtLaunch`, whose `pairs_phones()` is false), nor because a phone joined the Wi-Fi: at those times nobody is likely to be holding the phone, and a Trust box nobody answers blocks the next attempt for a while. One attempt runs per phone at a time, with 3 minutes to answer. When the phone has no pairing file yet, the Trust notice is shown first; an existing file is reused without asking. On "Don't Trust", or no answer, it stops until the next of those occasions, and Settings stops showing "Unlock it and tap Trust".
+It never runs at launch (`Switched::AtLaunch`, whose `pairs_phones()` is false), nor because a phone joined the Wi-Fi: at those times nobody is likely to be holding the phone, and a Trust box nobody answers blocks the next attempt for a while. One attempt runs per phone at a time, with 3 minutes to answer. When the phone has no pairing file yet, the Trust notice is shown first; an existing file is reused without asking. On "Don't Trust", or no answer, it waits for the next of those events, and Settings stops showing "Unlock it and tap Trust".
 
 Once paired, Sidelight reads the phone's model (`ProductType`, such as `iPad14,8`) and saves its Tailscale name.
 
-Pairing files are made readable by their own user only (0600) when made, whenever they are used, and, for every `plume_*.plist` in the data folder, when the switch is turned on. Install Pairing and Apple's own tools can write them readable by every user of the computer.
+Pairing files are made readable only by their owner (0600) when made, whenever they are used, and, for every `plume_*.plist` in the data folder, when the switch is turned on. Install Pairing and Apple's own tools can write them readable by every user of the computer.
 
 ### Finding the phone in the tailnet
 
@@ -189,7 +193,7 @@ iOS hides the name the phone was given in its settings, and every iPhone and iPa
 
 `locate_and_open()` tries, in order: the address the phone was last reached at; a name or address typed in Settings; then the account's iOS devices named after the model, online ones first (`candidates()`). The right one is the one whose RemotePairing service accepts this phone's pairing file. Its address is saved and tried first from then on; a device's Tailscale address stays the same when the phone is renamed or changes network.
 
-A refusal counts as "this phone has forgotten the pairing" only where the phone must be (`forgotten()`): at its saved address, or from the only device on the account named after its model. Anywhere else it may be another phone of the same model, and the next candidate is tried. When the pairing has been forgotten, its file goes to the Bin (it isn't deleted), one notice asks for the cable, Settings shows "Plug it in once to set it up", and later passes leave the phone alone until it is paired again.
+A refusal counts as "this phone has forgotten the pairing" only when it comes from a device that has to be this phone (`forgotten()`): its saved address, or the only device on the account named after its model. Anywhere else it may be another phone of the same model, and the next candidate is tried. When the pairing has been forgotten, its file goes to the Bin (it isn't deleted), one notice asks for the cable, Settings shows "Plug it in once to set it up", and later passes leave the phone alone until it is paired again.
 
 When no device answers, Settings shows "Not found on your Tailscale" and the name box. The names offered leave out devices already found to be another phone in the list. What is typed or picked is saved in `RemoteLink.typed_name` and tried first, like a found name; a `100.x.y.z` address works too.
 
@@ -197,7 +201,7 @@ When no device answers, Settings shows "Not found on your Tailscale" and the nam
 
 `remote::reach::reach()` and `crates/sidelight_utils/src/remote.rs`:
 
-1. The port. The RemotePairing service is usually on port 49152, but it can move to a higher port when the service restarts. `find_door()` tries the port that answered last time, then 49152 to 49215, 8 at a time so Tailscale's relay doesn't drop a burst, 3 s each and 30 s in all. Each try is a knock (`knock()`): the opening of pair-verify with a throwaway identity, which needs no pairing and stores nothing on the phone.
+1. The port. The RemotePairing service is usually on port 49152, but it can move to a higher port when the service restarts. `find_door()` tries the port that answered last time, then 49152 to 49215, 8 at a time so Tailscale's relay doesn't drop a burst, 3 s each and 30 s in all. Each attempt is a probe (`knock()`): the opening of pair-verify with a temporary identity, which needs no pairing and stores nothing on the phone.
 2. The tunnel. `open_tunnel()` runs pair-verify with the saved pairing file, asks the phone for a tunnel port, opens Apple's TLS-PSK tunnel (`connect_tls_psk_tunnel_native`) with the key from pair-verify, starts jktcp inside it with 4,000-byte packets, and reads the service list (`RsdHandshake`), all within 30 s. A refusal at pair-verify becomes `Error::PairingRefused`.
 3. The device link. The result is a `Device` with `tunnel` set and no usbmuxd connection. `Device::link()` gives a `DeviceLink` (`crates/sidelight_utils/src/link.rs`), which opens misagent, installation_proxy and AFC through usbmuxd as before or, with a tunnel, through the tunnel's service list with idevice's `connect_rsd`. `install_profile()`, `installed_version()`, `installed_keychain()` and the update install all take the link, so a renewal runs the same code by either route. The tunnel lasts one refresh pass, as its adapter runs on the checker's runtime.
 
@@ -208,8 +212,8 @@ CoreDevice's own app list (`appservice`) fails over the tunnel ("XPC response mi
 - Route order (`route()`, `apps/sidelight/src/refresh.rs`): the cable, then the same Wi-Fi; then, with the switch on and a pairing file for the phone, Tailscale. With the phone and the computer on one network, usbmuxd lists the phone and Tailscale is never asked.
 - Time limits: new profiles through Tailscale may take 5 minutes; a renewal that signs the app again, 30 minutes.
 - How much may be sent: what a re-sign has to send (only the changed files when the update record matches, otherwise the whole app; `Info.plist` always counts, `changes_size()`) may be at most 100 MB over a relayed connection, about 10 to 15 minutes through the relays, and 1 GB over a direct one (`send_limit()`). A bigger send is refused before anything is sent: the app is put on a list of apps waiting for the cable or the same Wi-Fi, the notice "<app> needs a full install: plug <phone> in or bring it home." is shown, and the app isn't tried through Tailscale again until it has been reached locally.
-- A phone that can't be reached is not a failed refresh: no retry wait starts, and it is knocked on again at the next pass, 3 minutes later. The running-out warning, from 2 days before, gives the advice "Join any Wi-Fi with Tailscale on, or plug it in."
-- One reach at a time: `begin_reach()` holds a phone while a pass or "Check now" reaches it, so the two never send it two pair-verifies at once.
+- A phone that can't be reached is not a failed refresh: no retry wait starts, and it is probed again at the next pass, 3 minutes later. The running-out warning, from 2 days before, gives the advice "Join any Wi-Fi with Tailscale on, or plug it in."
+- One reach at a time: `begin_reach()` claims a phone while a pass or "Check now" reaches it, so the two never send it two pair-verifies at once.
 - "Check now" (`check_now()`) reaches every phone in the Auto Refresh list at once through Tailscale, even one on the computer's own Wi-Fi, 30 s each, and saves where each was found.
 - Renewed by another computer: before a profiles-only renewal, the phone's own profiles are read through the same link, and if another computer has already renewed the app, only the schedule moves. Each computer needs its own Trust on each phone.
 - The " · away" mark in the menu is set when a pass reaches the phone through Tailscale and cleared when a renewal reaches it over the cable or the same Wi-Fi.
@@ -218,7 +222,7 @@ CoreDevice's own app list (`appservice`) fails over the tunnel ("XPC response mi
 
 A sleeping computer renews nothing. With the switch on and the computer on mains power, Sidelight keeps it from idle sleep while any app is due and can still be renewed from here: its phone is paired, it hasn't run out, and it isn't waiting for the cable (`keeps_awake()`; `apps/sidelight/src/awake.rs`). On a Mac this is a power assertion, `PreventUserIdleSystemSleep`, named "Sidelight is renewing apps", which `pmset -g assertions` lists. On Windows it is `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` on a thread of its own. Neither needs administrator rights. The display may still turn off, and closing a laptop's lid still puts it to sleep.
 
-The decision is made again after every pass, so the hold ends once nothing is due or the computer goes on battery. Usually it lasts a few minutes every few days; for a phone that can't be reached, it can last until the day its app runs out.
+The decision is made again after every pass, so the computer is allowed to sleep again once nothing is due or it goes on battery. Usually it is kept awake for a few minutes every few days; for a phone that can't be reached, this can last until the day its app runs out.
 
 ### The reminder on the phone (Mac only)
 
@@ -226,7 +230,7 @@ If the computer is off, or the phone stays out of reach, the warnings on the com
 
 - one reminder per app per phone, in a Reminders list named "Sidelight" in iCloud (made if missing), titled "Refresh <app> on <phone>", with the notes "Join Wi-Fi with Tailscale on, or plug it into the computer.";
 - due, with an alert, 2 days before the app stops opening, moved earlier into the daytime (09:00 to 21:00, the computer's time) when that falls at night (`alert_time()`);
-- moved to the new date after every renewal, by any route, so it goes off only once renewals have stopped, even if the computer has been switched off since; one that was ticked off or deleted is made again at the next renewal;
+- moved to the new date after every renewal, by any route, so it goes off only once renewals have stopped, even if the computer has been switched off since; one that was marked as completed or deleted is recreated at the next renewal;
 - removed by Forget App, or by unticking "Also remind me in the Reminders app".
 
 Reminders are made only while the switch and the tick-box are both on. With the switch off, ones made earlier are still moved after renewals, so none goes off for an app that was renewed (`reminder_step()`). macOS's question about Reminders is asked only when someone is at the computer: when the switch is turned on or the tick-box ticked. The checker never asks, and gives Reminders 30 s at most. Sidelight finds its reminder again by its title in any of its 15 languages (`is_for()`), so two Macs on one iCloud account share one reminder and no technical key shows in it. When Reminders access is withdrawn, or the Mac's Reminders aren't kept in iCloud, Sidelight says once that it can't reach Reminders and leaves them alone. The app's `Info.plist` carries `NSRemindersFullAccessUsageDescription`, and the signed Mac app carries the Reminders entitlement the hardened runtime requires.
@@ -243,8 +247,8 @@ Reminders are made only while the switch and the tick-box are both on. With the 
 - The helper listens on 127.0.0.1 only. Its proxy and its status need passwords made at each start and handed to Sidelight over a pipe. The peer API is compiled out, so the helper opens no port on any network and nothing on the tailnet can connect to it.
 - Log upload, flow logs and device posture are compiled out; the helper talks only to Tailscale's coordination and relay servers.
 - No passwords pass through Sidelight: Tailscale's sign-in happens on Tailscale's own web page, reached through the QR code, and the Apple ID sign-in is Sidelight's existing one.
-- Pairing files and the helper's state folder (`tailscale/`, 0700, its files 0600) are readable only by their own user on macOS; on Windows both are in the user's own `AppData`.
-- A "Trust This Computer?" box appears only after someone at the computer turned the switch on, installed an app or plugged the phone in. Launch never pairs.
+- Pairing files and the helper's state folder (`tailscale/`, 0700, its files 0600) are readable only by their owner on macOS; on Windows both are in the user's own `AppData`.
+- A "Trust This Computer?" box appears only after someone at the computer turned the switch on, installed an app or plugged the phone in. Sidelight never pairs a phone at launch.
 
 ### Nothing personal in the logs
 
@@ -254,7 +258,7 @@ The Tailscale login link, the helper's two passwords and the Tailscale account's
 - Sidelight's status reader doesn't keep the account's email. `TailnetStatus` and `TailnetHandle` print without the link and the passwords (`debug_print_hides_secrets`), and the log records only the state Settings shows, such as "NeedsLogin, with a sign-in link".
 - A failure to open the browser is logged without its error, which would hold the link.
 
-In testing, 1,100 lines of log held no login link, and a set-up from nothing left neither a link nor an email address in the log.
+In testing, 1,100 lines of log held no login link, and a set-up from scratch left neither a link nor an email address in the log.
 
 ## Limits and known issues
 
@@ -277,7 +281,7 @@ In testing, 1,100 lines of log held no login link, and a set-up from nothing lef
 
 `cargo test -p sidelight -p sidelight_store -p sidelight_utils`, with no device or network:
 
-- The port search (`crates/sidelight_utils/src/remote.rs`): `door_ports_without_a_stored_door`, `door_ports_try_the_stored_door_first`, `find_door_takes_first_open`, `find_door_none` (on paused time, with the 30 s limit), and `knock_answers_only_to_a_real_hello`, which plays back the iPad's recorded answer to the knock (`testdata/rp-hello-reply.bin`).
+- The port search (`crates/sidelight_utils/src/remote.rs`): `door_ports_without_a_stored_door`, `door_ports_try_the_stored_door_first`, `find_door_takes_first_open`, `find_door_none` (on paused time, with the 30 s limit), and `knock_answers_only_to_a_real_hello`, which plays back the iPad's recorded answer to the probe (`testdata/rp-hello-reply.bin`).
 - The status reader (`remote/tailnet.rs`): `parse_status_reads_fixture` (`testdata/status.json`), `parse_status_needs_login`, `parse_status_reads_nulls_before_sign_in`, `status_from_a_second_runtime_while_the_first_is_idle`, `debug_print_hides_secrets`.
 - Finding the phone (`remote/setup.rs`): `tailscale_names`, `candidates_by_model_name`, `candidates_by_typed_address`, `candidates_by_typed_name`, `a_refusal_means_forgotten_only_where_the_phone_must_be`, `pairing_files_are_made_owner_only`, `a_pairing_not_made_stops_asking_for_trust`.
 - The helper and the switch (`remote/mod.rs`): `the_helper_is_started_again_but_never_in_a_loop`, `only_the_switch_asks_phones_to_trust_never_a_launch`, `one_reach_of_a_phone_at_a_time`, `notices_wait_a_day`, `the_bin_never_asks_finder` (the Bin is reached through `NSFileManager`, so macOS never asks to control Finder), `node_names`, `phone_lines`, `last_reached_wording`.
@@ -290,14 +294,14 @@ In testing, 1,100 lines of log held no login link, and a set-up from nothing lef
 
 Two tests use the real thing and are marked `#[ignore]`:
 
-- `helper_process_restarts_and_stops` (`remote/mod.rs`) runs the real helper: started by the switch, killed with `kill -9` and started again once 20 s have passed, gone when the switch is turned off, and started twice in a row over a helper killed a moment before. It needs a test build and a scratch data folder, and takes about 21 s:
+- `helper_process_restarts_and_stops` (`remote/mod.rs`) runs the real helper: it is started by the switch, killed with `kill -9` and started again once 20 s have passed, gone when the switch is turned off, and started twice in a row in place of a helper killed a moment before. It needs a test build and a scratch data folder, and takes about 21 s:
 
   ```
   SIDELIGHT_TEST_SWITCHES=1 SIDELIGHT_TAILNET_HELPER=<built helper> XDG_CONFIG_HOME=<scratch folder> \
     cargo test -p sidelight helper_process -- --ignored --test-threads=1
   ```
 
-- `holds_and_lets_go` (`awake.rs`, Mac) takes the real power assertion, checks that `pmset -g assertions` lists it, and that it is gone once let go: `cargo test -p sidelight awake -- --ignored --nocapture`.
+- `holds_and_lets_go` (`awake.rs`, Mac) takes the real power assertion, checks that `pmset -g assertions` lists it, and that it is gone once released: `cargo test -p sidelight awake -- --ignored --nocapture`.
 
 ### Measured
 
@@ -310,7 +314,7 @@ An iPad Air on iOS 27.2.1, a Mac with Apple silicon, a paid developer team. Time
 | `tailscale-rs` prototype, iPad on another phone's hotspot (relayed) | 4.6 s | 0.1 MB/s |
 | The helper, iPad on the home Wi-Fi (direct) | 0.46 s cold, then 0.21 to 0.24 s | 12.7 MB/s |
 
-Sidelight's own code (`DeviceLink`) through the helper, the iPad on the home Wi-Fi, with a small test app of 9 files (115,018 bytes): the port found in 0.12 to 1.0 s, the tunnel open 0.3 s later, a profile installed 0.48 s from the start. After one file was changed and the app signed again, 5 of the 9 files were sent (115,003 bytes: the executable, `Info.plist`, `CodeResources`, the profile and the changed file), done 2.8 s from the start. With a send limit of 1,000 bytes and no update record, the install stopped with "The whole app (115018 bytes) would have to be sent" before anything was sent; the phone's `PublicStaging` folder was empty before and after.
+Sidelight's own code (`DeviceLink`) through the helper, the iPad on the home Wi-Fi, with a small test app of 9 files (115,018 bytes): the port was found in 0.12 to 1.0 s, the tunnel opened 0.3 s later, and a profile was installed 0.48 s from the start. After one file was changed and the app signed again, 5 of the 9 files were sent (115,003 bytes: the executable, `Info.plist`, `CodeResources`, the profile and the changed file), finishing 2.8 s from the start. With a send limit of 1,000 bytes and no update record, the install stopped with "The whole app (115018 bytes) would have to be sent" before anything was sent; the phone's `PublicStaging` folder was empty before and after.
 
 With the iPad locked, on the home network, the service answered (`allowsIncomingTunnelConnections` true), pair-verify passed, the tunnel came up and misagent accepted a profile in 0.27 s in all; the iPad stayed locked. On the home network the service answers in 0.03 s, and refuses new pairings. Inside the tunnel the iPad lists 84 services and gives all of its 59 profiles in 1.1 s.
 
@@ -318,25 +322,25 @@ With the iPad locked, on the home network, the service answered (`allowsIncoming
 
 A test build on a Mac with Apple silicon, with its own data folder (`XDG_CONFIG_HOME`), the iPad Air on iOS 27.2.1, a small test app and a paid developer team. The switch was driven by `SIDELIGHT_TEST_COMMANDS`; the Tailscale sign-in and the Trust tap were done on the devices. To be "away", the iPad joined another phone's Personal Hotspot, where the Mac's own device list no longer showed it and its home address stopped answering.
 
-- **Set-up from nothing, phone on the cable:** paired 11 s after the switch went on, with one Trust tap; the pairing file 0600; Tailscale signed in by QR code within a minute; the iPad reached through a relay on port 49152; no login link and no email in the log.
-- **Switch on:** the QR code 2 s after the switch ("Not signed in" shows for those 2 s, until the helper's first status has a link). Once signed in, running within 2 s.
-- **Switch off:** the helper gone, the pairing and the saved address kept.
-- **Switch on again:** running in 2 s, with no new QR code and no new Trust.
+- **Set-up from scratch, phone on the cable:** the iPad was paired 11 s after the switch went on, with one Trust tap, and its pairing file was 0600. Tailscale signed in by QR code within a minute, and the iPad was reached through a relay on port 49152. The log held no login link and no email.
+- **Switch on:** the QR code appeared 2 s after the switch ("Not signed in" shows for those 2 s, until the helper's first status has a link). Once signed in, the helper was running within 2 s.
+- **Switch off:** the helper stopped; the pairing and the saved address were kept.
+- **Switch on again:** the helper was running in 2 s, with no new QR code and no new Trust.
 - **Check now:** reached the iPad in 1 s through Tailscale.
-- **A renewal from another network:** the app made due and its profile first taken off the iPad; Sidelight opened, started the helper, reached the iPad 6 s later through a relay, installed the new profile and moved the next renewal a year on: 16 s from opening to renewed.
+- **A renewal from another network:** with the app made due and its profile first removed from the iPad, Sidelight opened, started the helper, reached the iPad 6 s later through a relay, installed the new profile and moved the next renewal a year later: 16 s from opening to renewed.
 - **Same Wi-Fi:** with the Mac and the iPad on one network, the renewal took the local route (8 s) and never asked Tailscale.
-- **Locked, through Tailscale:** the iPad locked on the home Wi-Fi, the Mac on another network: a direct connection (Tailscale's ping 43 ms), renewed in 11 s, the iPad never unlocked.
-- **The app gone from the iPad:** the kept copy signed again and the whole app sent through a relay: 22 s from opening to installed.
+- **Locked, through Tailscale:** with the iPad locked on the home Wi-Fi and the Mac on another network, Sidelight got a direct connection (Tailscale's ping 43 ms) and renewed the app in 11 s without the iPad ever being unlocked.
+- **The app gone from the iPad:** the kept copy was signed again and the whole app sent through a relay: 22 s from opening to installed.
 - **Over 100 MB through a relay:** a 120 MB copy was signed, then refused before sending, with the "needs a full install" notice.
-- **A pairing the phone refuses** (a made-up pairing file): the file moved to the Bin, one notice, Settings "Plug it in once to set it up"; the next pass tried nothing and stayed quiet.
-- **Tailscale off on the iPad:** the pass gave up after 25 s. With 3 days left, no notice; with 36 hours left, "... stops opening in 35 hours. Join any Wi-Fi with Tailscale on, or plug it in."
+- **A pairing the phone refuses** (a fake pairing file): the file was moved to the Bin, one notice was shown, and Settings said "Plug it in once to set it up". The next pass tried nothing and stayed quiet.
+- **Tailscale off on the iPad:** the pass gave up after 25 s. With 3 days left there was no notice; with 36 hours left, the notice said "... stops opening in 35 hours. Join any Wi-Fi with Tailscale on, or plug it in."
 - **Already renewed:** a pass that found a newer profile on the iPad only moved the schedule, through Tailscale.
 - **The iPad restarted:** "Check now" reached it; its service stayed on 49152.
-- **Sign out:** the old state folder in the Bin, a fresh one made (0700), a new QR code 2 s later.
-- **Keeping awake:** with an app due and the iPad out of reach (Aeroplane Mode), `pmset -g assertions` listed "Sidelight is renewing apps" after the first pass; on battery, and once the app was no longer due, it was let go at the next pass. With Wi-Fi back on, the next pass reached the iPad through Tailscale in 3 s.
-- **Reminders:** no question at launch; turning the switch on asked macOS once; the reminder reached an iPhone through iCloud; with the switch off, no reminder was made and nothing was asked.
-- **The helper's life:** started 0.5 to 2.25 s after Sidelight; with Sidelight killed (`kill -9` or `kill -TERM`), gone within 100 ms; in the signed Mac app, gone within 3 s of quitting.
-- **Windows, from nothing** (installed with the installer, a fresh data folder): Tailscale signed in by QR code, running 20 s after the scan; the test app installed by cable with Auto Refresh ticked; Sidelight then asked for Trust and the iPad was paired 20 s later. No Windows Firewall prompt appeared at any point. With the iPad on another network, Sidelight reached it through a relay 5 to 7 s after opening and renewed the app in 15 s. The helper ran from the install folder, kept its state in the user's own data folder, and was gone within 10 s of Sidelight stopping.
+- **Sign out:** the old state folder went to the Bin, a new one was made (0700), and a new QR code appeared 2 s later.
+- **Keeping awake:** with an app due and the iPad out of reach (Aeroplane Mode), `pmset -g assertions` listed "Sidelight is renewing apps" after the first pass. On battery, and once the app was no longer due, the assertion was released at the next pass. With Wi-Fi back on, the next pass reached the iPad through Tailscale in 3 s.
+- **Reminders:** there was no question at launch, and turning the switch on asked macOS once. The reminder reached an iPhone through iCloud. With the switch off, no reminder was made and nothing was asked.
+- **The helper's lifecycle:** it started 0.5 to 2.25 s after Sidelight. With Sidelight killed (`kill -9` or `kill -TERM`), it was gone within 100 ms; in the signed Mac app, it was gone within 3 s of quitting.
+- **Windows, from scratch** (installed with the installer, a fresh data folder): Tailscale signed in by QR code and was running 20 s after the scan. The test app was installed by cable with Auto Refresh ticked; Sidelight then asked for Trust and the iPad was paired 20 s later. No Windows Firewall prompt appeared at any point. With the iPad on another network, Sidelight reached it through a relay 5 to 7 s after opening and renewed the app in 15 s. The helper ran from the install folder, kept its state in the user's own data folder, and was gone within 10 s of Sidelight stopping.
 
 ### Test-only switches
 
@@ -344,7 +348,7 @@ These work only in builds made with `SIDELIGHT_TEST_SWITCHES` set at compile tim
 
 - `SIDELIGHT_TAILNET_HELPER=<path>`: use this helper rather than the one beside Sidelight.
 - `SIDELIGHT_TEST_COMMANDS=<file>`: each new line added to the file does what the matching control in Settings does: `settings` (open Settings), `on`, `off`, `check`, `sign-out`; `end` scrolls Settings to its end.
-- `SIDELIGHT_PREVIEW_REMOTE=<kind>`: opens Settings with made-up Tailscale states and two made-up phones, without starting a helper: `qr`, `signed-in`, `name-box`, `not-signed-in`, `away` or `broken`; `live` shows the real state instead. With `SIDELIGHT_PREVIEW_SHOT=<file>` the window is saved as a PPM picture and Sidelight quits; `SIDELIGHT_PREVIEW_TOP` keeps Settings at its top, and `SIDELIGHT_PREVIEW_WAIT=<ms>` waits longer before the picture.
+- `SIDELIGHT_PREVIEW_REMOTE=<kind>`: opens Settings with fake Tailscale states and two fake phones, without starting a helper: `qr`, `signed-in`, `name-box`, `not-signed-in`, `away` or `broken`; `live` shows the real state instead. With `SIDELIGHT_PREVIEW_SHOT=<file>` the window is saved as a PPM picture and Sidelight quits; `SIDELIGHT_PREVIEW_TOP` keeps Settings at its top, and `SIDELIGHT_PREVIEW_WAIT=<ms>` waits longer before the picture.
 
 In any build, `SIDELIGHT_TAILNET_DEBUG=1` makes the helper write its own redacted log lines, which Sidelight copies into its log when the helper ends.
 
@@ -363,16 +367,16 @@ tools/sidelight-tailnet/build.sh all             # mac and windows
 
 ## Code map
 
-- `apps/sidelight/src/remote/mod.rs`: the switch (`apply_switch()`), the helper's life (`handle()`, `helper_step()`), each phone's state (`PhoneState`, `Hub`), "Check now", sign-out, key notices, the computer's Tailscale name.
+- `apps/sidelight/src/remote/mod.rs`: the switch (`apply_switch()`), the helper's lifecycle (`handle()`, `helper_step()`), each phone's state (`PhoneState`, `Hub`), "Check now", sign-out, key notices, the computer's Tailscale name.
 - `apps/sidelight/src/remote/tailnet.rs`: starting the helper and talking to it (`TailnetProcess`, `TailnetHandle`), reading its status.
-- `apps/sidelight/src/remote/setup.rs`: pairing a phone, its Tailscale name, finding it (`candidates()`, `locate_and_open()`, `forgotten()`), pairing files readable by their own user only.
-- `apps/sidelight/src/remote/reach.rs`: the checker's way in (`reach()`), `send_limit()`, the advice lines, "renewed elsewhere".
+- `apps/sidelight/src/remote/setup.rs`: pairing a phone, its Tailscale name, finding it (`candidates()`, `locate_and_open()`, `forgotten()`), pairing files readable only by their owner.
+- `apps/sidelight/src/remote/reach.rs`: how the checker connects to a phone (`reach()`), `send_limit()`, the advice lines, "renewed elsewhere".
 - `apps/sidelight/src/screen/remote.rs`: the Settings section and the QR code.
 - `apps/sidelight/src/refresh.rs`: where the checker uses all of this (`route()`, time limits, apps waiting for home, keeping awake, moving reminders).
 - `apps/sidelight/src/awake.rs`: keeping the computer awake.
 - `apps/sidelight/src/reminders.rs`: the reminder on the phone.
 - `crates/sidelight_utils/src/remote.rs`: the port search, the tunnel, `TUNNEL_MSS`.
-- `crates/sidelight_utils/src/link.rs`: `DeviceLink`, one way to a phone's services by usbmuxd or the tunnel.
+- `crates/sidelight_utils/src/link.rs`: `DeviceLink`, a single interface to a phone's services over usbmuxd or the tunnel.
 - `crates/sidelight_utils/src/device.rs`: `ensure_remote_pairing()`, `product_type()`, and the services that take the link.
 - `crates/sidelight_store/src/refresh.rs`: `RemoteLink`, what is saved per phone (its address, name, port, when it was last reached, a typed name).
 - `tools/sidelight-tailnet/`: the helper (`main.go`, `lock_unix.go`, `lock_windows.go`, `main_test.go`, `build.sh`).

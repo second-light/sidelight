@@ -2,17 +2,17 @@
 
 Apple changes its sign-in and developer services without notice. None of it is documented, and every sideloader's
 sign-in is worked out from Apple's own programs, so a change at Apple's end breaks sign-in until someone finds what
-changed. Most of 2026's sign-in breaks were fixed by asking a different anisette server or presenting a different
-computer to Apple, which a program can try on its own. So Sidelight carries a short list of anisette servers and Mac identities
-and moves on when Apple turns one away, keeps a local log of what Apple answered, and gives maintainers
-`sidelight-cli check` commands that show a break before users run into it. This page also lists everything Sidelight
-contacts.
+changed. Most of 2026's sign-in breakages were fixed by using a different anisette server or presenting a different
+computer to Apple, which a program can try automatically. So Sidelight carries a short list of anisette servers and
+Mac identities and moves on when Apple turns one away, keeps a local log of what Apple answered, and gives maintainers
+`sidelight-cli check` commands that show a breakage before users run into it. This page also lists everything
+Sidelight contacts.
 
 The sign-in itself, and the current-Mac identity, are described in [sign-in.md](sign-in.md).
 
 ## Why a list of routes
 
-The sign-in breaks of 2026, and what fixed each:
+The sign-in breakages of 2026, and what fixed each:
 
 | When | What changed at Apple's end, or a server's | Fix | Kind |
 |---|---|---|---|
@@ -24,8 +24,8 @@ The sign-in breaks of 2026, and what fixed each:
 | November | Apple refused anisette header values written in lower case (403) | header letters kept as sent | headers |
 | December | 403 on the code endpoints to the server's old Mac; 503 to any system written `macOS` | a current Mac, written `Mac OS X` | identity |
 
-All but one changed only the server asked or the identity presented. A route is that pair, and a sign-in that is refused
-through one route can move on to the next, as long as a working one is already in the list.
+All but one were fixed by changing only the anisette server used or the identity presented. A route is that pair, and
+a sign-in that is refused through one route can move on to the next, as long as a working one is already in the list.
 
 ## Routes
 
@@ -50,8 +50,9 @@ agent that goes with it (`Route` and `Identity` in `crates/sidelight_core/src/ro
 4. When no candidate is left, the user sees: "Apple refused the sign-in at its first step (HTTP 503), through every
    anisette server and Mac identity tried. Try again later, or update Sidelight."
 
-Apart from a failing anisette server, only a refusal of that first request moves the sign-in to the next route. A refusal there means Apple turned the
-computer away before looking at the account, the one clear sign that another route may help. Apple's answers about the
+Apart from a failing anisette server, only a refusal of that first request moves the sign-in to the next route. A
+refusal there means Apple turned the computer away before looking at the account, the one clear sign that another
+route may help. Apple's answers about the
 account (a wrong password, a locked account) are not refusals. The steps after it (codes, the app token, the developer
 service) stay on the route that signed in, because the saved sign-in belongs to the machine identity it was made
 under.
@@ -73,14 +74,14 @@ Each route needs its own anisette state, the machine identity Apple issued to th
 - Every other route keeps its own in `anisette/<server>/<Mac>/state.plist` in the data folder, for example
   `anisette/ani.sidestore.zip/MacBookPro17-1-Mac-OS-X-27-2-1-26B131/`.
 
-So trying a fallback never replaces the identity the saved sign-ins belong to, and a passing outage can't sign the user
-out.
+So trying a fallback never replaces the identity the saved sign-ins belong to, and a temporary outage can't sign the
+user out.
 
 ### `sign-in-routes.json`
 
 The active route and the lists live in `sign-in-routes.json` in the data folder (`~/.config/Sidelight/` on macOS,
-or `$XDG_CONFIG_HOME/Sidelight/`; `%APPDATA%\Sidelight\` on Windows). The file is optional: if it is
-missing, unreadable or has an empty list, the built-in lists are used. Sidelight writes it only when it keeps a new route, and
+or `$XDG_CONFIG_HOME/Sidelight/`; `%APPDATA%\Sidelight\` on Windows). The file is optional: if it is missing,
+unreadable or has an empty list, the built-in lists are used. Sidelight writes it only when it keeps a new route, and
 when Reset Anisette Data runs while it exists, each time through a `.new` file that is then renamed.
 
 ```json
@@ -117,11 +118,12 @@ a good place to find candidates.
 
 The button in Settings resets every route (`routes::reset`):
 
-1. removes `state.plist` and the whole `anisette/` folder from the data folder, so every route's machine identity goes;
+1. removes `state.plist` and the whole `anisette/` folder from the data folder, so every route's machine identity is
+   deleted;
 2. if `sign-in-routes.json` exists, writes the original route (the first built-in server with the built-in Mac) back in
    as the active one, even if the file's own list has moved that server down.
 
-The next sign-in sets the computer up with Apple afresh, so Apple treats it as a new computer and asks for a code, and
+The next sign-in sets the computer up with Apple again, so Apple treats it as a new computer and asks for a code, and
 saved accounts may need to sign in again.
 
 When Apple's answers show a route's identity has gone bad, the sign-in resets that identity automatically
@@ -142,12 +144,11 @@ Every sign-in step and developer-service call adds one JSON line to `results.log
 
 - `t`: the time, in seconds since 1970.
 - `step`: `anisette` (a route's server failing during a sign-in), `anisette reset` (a sign-in giving its route a new
-  identity, its outcome the reason: `apple -22410`, `apple -45061` or `asked again after 2 codes`), `password step`,
-  `sign-in` (the whole sign-in's
-  outcome), or a developer-service endpoint in a few words (`listTeams`, `ios/downloadTeamProvisioningProfile`,
-  `bundleIds`).
-- `server` and `mac`: the route, on `anisette`, `anisette reset` and `password step` lines. `mac` is the identity presented to Apple, not
-  the user's computer.
+  identity, with the reason as its outcome: `apple -22410`, `apple -45061` or `asked again after 2 codes`),
+  `password step`, `sign-in` (the whole sign-in's outcome), or a developer-service endpoint's name (`listTeams`,
+  `ios/downloadTeamProvisioningProfile`, `bundleIds`).
+- `server` and `mac`: the route, on `anisette`, `anisette reset` and `password step` lines. `mac` is the identity
+  presented to Apple, not the user's computer.
 - `outcome`: `ok`, `signed in`, `code needed`, `apple <code>` (Apple's error code), `apple <code> (http <status>)`
   (developer service), `http <status>`, `refused, HTTP 503`, `code refused`, `sign-in expired`, `stopped in Sidelight`
   (cancelled by the user), `anisette server failed`, `no connection`, or `error`.
@@ -155,7 +156,7 @@ Every sign-in step and developer-service call adds one JSON line to `results.log
   checks (for example `SIDELIGHT_RESULTS_BY=check sidelight-cli account devices`) can be told apart from the app's own.
 
 It never holds an email, password, token, team or device ID, device name, or Apple's message text: outcomes are codes,
-and developer-service addresses are cut down to their endpoint's words, without IDs or the query. Past about 400 KB it
+and developer-service addresses are trimmed to the endpoint's name, without IDs or the query. Past about 400 KB it
 keeps the last 2,000 lines. It is written only on the user's computer; Sidelight never reads it back and never sends it
 anywhere. It is there so the user, or anyone the user shows it to, can see exactly what Apple answered and when.
 
@@ -172,7 +173,7 @@ Each check prints one tab-separated line per result, so it can be read by a scri
 
 ### `sidelight-cli check sign-in`
 
-Runs Apple's first password step through each route with a made-up address and a random password: no account is
+Runs Apple's first password step through each route with a fake address and a random password: no account is
 needed, and Apple's answer shows whether it lets the computer in through that route.
 
 ```
@@ -185,7 +186,7 @@ lists when it has none. Each line reads `<server> <Mac> <verdict> <detail>`:
 
 | Verdict | Meaning |
 |---|---|
-| `accepted` | Apple answered about the made-up account (-20970, "Your account information was entered incorrectly", or -20209, locked): this route gets through |
+| `accepted` | Apple answered about the fake account (-20970, "Your account information was entered incorrectly", or -20209, locked): this route gets through |
 | `refused` | Apple turned the route away (an HTTP status or a web page): a sign-in would move on from it |
 | `server failed` | the anisette server didn't give data |
 | `apple <code>` | some other answer from Apple, worth reading |
@@ -200,7 +201,7 @@ sidelight-cli check sign-in --data /tmp/sidelight-check \
   --mac '<MacBookPro17,1> <Mac OS X;27.2.1;26B131> <com.apple.AuthKit/1 (com.apple.akd/1.0)>||akd/1.0 CFNetwork/3896.200.61 Darwin/27.2.0'
 ```
 
-`--email` sets the address. Without it each route gets a new made-up one, because Apple locks an address that has been
+`--email` sets the address. Without it each route gets a new random one, because Apple locks an address that has been
 tried about a dozen times in an hour (-20209), even one that belongs to nobody. An `@example.com` address is no help
 either: Apple answers it with -1 ("Unexpected response from IDMS Server"), which says nothing about the route.
 
@@ -243,8 +244,8 @@ once, and into `routes.rs` for the next version.
 ## What Sidelight contacts
 
 In the code, the only web clients Sidelight uses are the anisette client (`3rdparty/omnisette`), Apple's sign-in and
-developer service (`sidelight_core::client`), the Tailscale helper's local address (`127.0.0.1` only) and Windows' Set up
-(`crates/sidelight_utils/src/device_service_setup.rs`). Devices are reached through `idevice`.
+developer service (`sidelight_core::client`), the Tailscale helper's local address (`127.0.0.1` only) and the Set up
+download on Windows (`crates/sidelight_utils/src/device_service_setup.rs`). Devices are reached through `idevice`.
 
 | Who | When | What it gets |
 |---|---|---|
@@ -262,8 +263,8 @@ Nothing else is contacted: there is no update check, usage counting or crash rep
 
 ## Limits and known issues
 
-- Only the first sign-in request moves on. A change in the code step (such as October 2026's 403 on `/auth*`), the app
-  token or the developer service still needs a new version.
+- Only a refusal of the first sign-in request makes Sidelight try the next route. A change in the code step (such as
+  October 2026's 403 on `/auth*`), the app token or the developer service still needs a new version.
 - The built-in list has one identity. When Apple refuses that identity itself, every route is refused alike, and a new
   identity is needed in `sign-in-routes.json` or a new version. The list mainly covers servers that fail.
 - The active route is shared by every saved Apple ID. After a fallback, another account saved through the old route may
@@ -288,7 +289,7 @@ Nothing else is contacted: there is no update check, usage counting or crash rep
   same way. A second Mac, `<Mac17,5> <Mac OS X;27.2.1;26B131>`, was also accepted through the first server.
 - `sidelight-cli check profile` on an iPad: afterwards the device held exactly one test profile, and every other profile
   on it was still in place.
-- The result log in real installs on macOS: the developer-service calls added only endpoint words, outcomes and times.
+- The result log in real installs on macOS: the developer-service calls added only endpoint names, outcomes and times.
 
 ## Code map
 

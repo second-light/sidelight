@@ -8,9 +8,9 @@ seconds; unpacking and signing on the computer take as long as for a full instal
 
 ## Using it
 
-Nothing to set: every install to an iPhone or iPad goes this way. The first install of an app sends the whole app and
-keeps a record of it. Each later install of the same app to the same device sends only what changed. The progress screen is the same
-("Sending to device...", then "Installing..."); the sending part ends sooner.
+There's nothing to set up: every install to an iPhone or iPad works this way. The first install of an app sends the
+whole app and keeps a record of it. Each later install of the same app to the same device sends only what changed. The
+progress screen is the same ("Sending to device...", then "Installing..."); the sending part ends sooner.
 
 When an update isn't possible, Sidelight installs the whole app instead, without asking. That happens when this
 computer has no record of the app on that device, when the app has been installed again since (by another computer or
@@ -22,8 +22,7 @@ just the same, so the install ends there.
 It has no effect in Export mode or for installs to the Mac.
 
 Sidelight logs only errors unless `RUST_LOG` is set. Started with `RUST_LOG=info`, it logs a line for each install,
-giving how many files and bytes were sent out of the app's total
-(`Sending 6 of 813 files, ...`).
+giving how many files and bytes were sent out of the app's total (`Sending 6 of 813 files, ...`).
 
 ### Command line
 
@@ -31,12 +30,11 @@ giving how many files and bytes were sent out of the app's total
 sidelight-cli sign --package App.ipa --apple-id --register-and-install --update
 ```
 
-`--update` needs `--register-and-install`, and works with `--apple-id`, `--pem` and ad hoc signing alike. sidelight-cli and
-the app keep their records in the same data folder, so either can update an app the other installed. sidelight-cli logs at
-debug level by default, which includes each update's commands file.
+`--update` needs `--register-and-install`, and works with `--apple-id`, `--pem` and ad hoc signing alike. sidelight-cli
+and the app keep their records in the same data folder, so either can update an app the other installed. sidelight-cli
+logs at debug level by default, which includes each update's commands file.
 
-`--udid` takes usbmuxd's number for the device, not its UDID. Leave it out to choose the device
-from a list.
+`--udid` takes usbmuxd's number for the device, not its UDID. Leave it out to choose the device from a list.
 
 ## How it works
 
@@ -50,16 +48,16 @@ After every install through this path, Sidelight writes a record of it:
 - macOS and Linux: `~/.config/Sidelight/updates/<UDID>/<bundle ID>.txt` (under `$XDG_CONFIG_HOME` when set)
 - Windows: `%APPDATA%\Sidelight\updates\<UDID>\<bundle ID>.txt`
 
-The first line holds the device's own marks for that install, read from `installation_proxy`: the app's
+The first line holds the device's own markers for that install, read from `installation_proxy`: the app's
 `SequenceNumber` and `Path`. Both change with every install and stay the same when the app is only opened. Each
 further line describes one file of the signed app: its SHA-256, its size and its path inside the bundle. Symbolic links
 are left out, as in the normal install.
 
 ### Update or full install
 
-On the next install, `install` scans the freshly signed app, hashing every file, and loads the
-record. `send_changes` asks the device for the app's current `SequenceNumber` and `Path`. If they match the record,
-the installed copy is exactly what the record lists, and a delta against it is safe. If they differ, something else
+On the next install, `install` scans the freshly signed app, hashing every file, and loads the record.
+`send_changes` asks the device for the app's current `SequenceNumber` and `Path`. If they match the record, the
+installed copy is exactly what the record lists, and a delta against it is safe. If they differ, something else
 installed the app in between and the record no longer describes it, so Sidelight deletes the record and does a full
 install.
 
@@ -114,7 +112,7 @@ before `x.txt`. installd walks the installed app in that order and reads the lin
 Each of these errors comes from a commands file that broke one of the rules above:
 
 - `Missing bundle ID` (IXErrorDomain 13): the package held no `Info.plist`. installd reads it to know which app it is
-  patching, so it always goes.
+  patching, so it is always sent.
 - `PackagePatchFailed (Could not hardlink copy ...)`, with the device log reporting commands left in the manifest: the
   lines weren't in installd's walk order. The folder-by-folder sort fixes it.
 - The same failure when a removed folder's files were listed one by one. Only the outermost removed folder may be
@@ -133,11 +131,12 @@ Approaches that didn't work:
 
 ### Falling back
 
-If the update fails for any reason (the marks differ, an upload fails, installd refuses the delta), Sidelight logs it
-and does a full install, except when Apple has blocked the Apple ID from signing (above). A sparse package that installd refused is removed from `PublicStaging`, and each update clears
-any old one before it starts. The record is deleted before the full install, so a full install that fails leaves no
-stale record. After a successful install by either route a new record is written. If the device can't be asked for
-its marks at that point, the install still counts as done and the next update sends everything.
+If the update fails for any reason (the markers differ, an upload fails, installd refuses the delta), Sidelight logs
+it and does a full install, except when Apple has blocked the Apple ID from signing (above). A sparse package that
+installd refused is removed from `PublicStaging`, and each update clears any old one before it starts. The record is
+deleted before the full install, so a full install that fails leaves no stale record. After a successful install by
+either route a new record is written. If the device can't be asked for its markers at that point, the install still
+counts as done and the next update sends everything.
 
 ### Full installs
 
@@ -148,8 +147,8 @@ ones included.
 
 ### Auto Refresh and refresh from anywhere
 
-Each refresh that re-signs the app reinstalls it through the same path, so while the record
-still matches it sends only the files the new signature changed.
+Each refresh that re-signs the app reinstalls it through the same path, so while the record still matches it sends
+only the files the new signature changed.
 
 A refresh through Tailscale also passes a size limit (`max_send`, from `send_limit` in
 `apps/sidelight/src/remote/reach.rs`): 100 MB through Tailscale's relays, 1 GB over a direct connection. Only what
@@ -159,10 +158,10 @@ Wi-Fi. See [auto-refresh.md](auto-refresh.md) and [refresh-from-anywhere.md](ref
 
 ## Limits and known issues
 
-- Records belong to one computer. An install from another computer or tool in between changes the device's marks, and
-  the next install is a full one.
-- Unpacking, signing and hashing take as long as for a full install (1 min 37 s for the 7.1 GB game below). The update shortens only
-  the transfer and the install on the device.
+- Records belong to one computer. An install from another computer or tool in between changes the device's markers,
+  and the next install is a full one.
+- Unpacking, signing and hashing take as long as for a full install (1 min 37 s for the 7.1 GB game below). The update
+  shortens only the transfer and the install on the device.
 - In the tests, a full install over an app already on the device needed about twice the app's size free on the
   device.
 - The delta format isn't documented by Apple. It was worked out from what `devicectl` sends.

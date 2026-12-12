@@ -27,7 +27,7 @@ and "Apple has stopped this Apple ID from signing apps" (installing).
   "C:\Program Files\Sidelight\Sidelight.exe" 2> "%USERPROFILE%\Desktop\sidelight.log"
   ```
 
-  `RUST_LOG=sidelight_utils=debug` adds each phone attaching to and leaving Apple's device service.
+  `RUST_LOG=sidelight_utils=debug` also logs each phone connecting to and disconnecting from Apple's device service.
 - Sidelight's data folder is `%APPDATA%\Sidelight` on Windows, and `~/.config/Sidelight` on macOS and Linux
   (`$XDG_CONFIG_HOME/Sidelight` when that is set). A data folder left by Impactor (`PlumeImpactor`, in the same place)
   is moved into Sidelight's on its first launch, unless Sidelight already has one. Quit Impactor first: while it runs,
@@ -66,8 +66,8 @@ The line under it says why:
 
 ### Set up isn't offered on Windows on ARM or 32-bit Windows
 - Cause: Apple's package carries an x64 USB driver only, and Apple's catalogue lists no ARM package.
-- What to do: Sidelight can't set the service up on these PCs; it has to come from Apple's own software. That route
-  hasn't been tried on them.
+- What to do: Sidelight can't set the service up on these PCs; it has to come from Apple's own software. Installing
+  Apple's software on these PCs hasn't been tested.
 
 ### No phone on Linux
 - Cause: Linux has no Apple service; Sidelight talks to the open-source `usbmuxd` daemon instead.
@@ -83,12 +83,12 @@ The line under it says why:
   network as the computer.
 - What to do: plug it in by cable once and let it trust the computer: Sidelight then switches the setting on (Finder's
   "Show this iPhone when on Wi-Fi", iTunes' "Sync with this iPhone over Wi-Fi"), and Settings' This device says
-  "Ready without the cable". The phone keeps the setting. Then check both are on the same Wi-Fi. A phone on Wi-Fi is
-  marked Wi-Fi in the device menu, on the cable USB; a phone that is both is listed twice.
+  "Ready without the cable". The phone keeps the setting. Then check both are on the same Wi-Fi. In the device menu, a
+  phone on Wi-Fi is marked Wi-Fi and a phone on the cable is marked USB; a phone connected both ways is listed twice.
   ([without-the-cable.md](without-the-cable.md))
 
 ### A phone is listed with no name
-- Cause: the phone didn't say its name within 10 seconds of attaching.
+- Cause: the phone didn't report its name within 10 seconds of connecting.
 - What to do: unplug it and plug it in again, unlocked.
 
 ## Trust and pairing
@@ -98,8 +98,8 @@ The line under it says why:
   service (Windows keeps the records in `C:\ProgramData\Apple\Lockdown`, so a reinstalled or replaced device service
   starts with none), or its trust settings were reset (Settings, General, Transfer or Reset iPhone, Reset, Reset
   Location & Privacy). Installs and refresh from anywhere need the pairing.
-- What to do: unlock the phone, tap Trust and enter the passcode; the line goes once the phone trusts the computer. If
-  no box appears, unplug the phone and plug it in again. Over Wi-Fi a phone can't be asked: use the cable.
+- What to do: unlock the phone, tap Trust and enter the passcode; the line disappears once the phone trusts the
+  computer. If no box appears, unplug the phone and plug it in again. Over Wi-Fi a phone can't be asked: use the cable.
 - Sidelight raises the box itself on Windows, and on macOS and Linux shows the line until the system's box is answered
   ([trust.md](trust.md)); there is no Trust Device button.
 
@@ -123,7 +123,7 @@ The line under it says why:
 - If a code still doesn't appear: on an iPhone, iPad or Mac signed in to the same Apple Account, open Settings, your
   name, Sign-In & Security, and choose Get Verification Code, then type that code into Sidelight's code box. "Send via
   SMS" under "Didn't get a code?" asks for a text instead. Stop after two or three failed rounds: Apple then limits the
-  account for some hours.
+  account for a few hours.
 
 ### "Apple accepted the code but keeps asking for a new one, so it isn't recognising this computer, even with new Anisette data."
 - Cause: Apple takes the code but doesn't recognise the computer's identity (its anisette data). After the second
@@ -134,7 +134,7 @@ The line under it says why:
 - Sidelight makes that reset at most once in a sign-in ([sign-in.md](sign-in.md), "Automatic anisette reset").
 
 ### "Authentication SRP error -22410: This action could not be completed. Try again."
-- Cause: Apple refusing the computer's anisette data at the password step. Sidelight resets that route's anisette data
+- Cause: Apple refused the computer's anisette data at the password step. Sidelight resets that route's anisette data
   and signs in again (Apple may ask for a code); the message shows only when Apple refuses after the reset
   too, with "Sidelight has already reset this computer's Anisette data; try again later." The same goes for -45061.
 - What to do: try again later; "Reset Anisette Data" in Settings is the last resort.
@@ -145,8 +145,8 @@ The line under it says why:
 - What to do: start the sign-in again from the email screen; a new code is sent.
 
 ### "Apple refused the sign-in at its first step (...), through every Anisette server and Mac identity tried."
-- Cause: Apple turned the computer away before the password step on every route Sidelight knows. Usually a change on
-  Apple's side, or every anisette server down at once.
+- Cause: Apple turned the computer away before the password step on every route Sidelight knows. This usually means
+  Apple changed something, or every anisette server is down at once.
 - What to do: try again later, and check for a newer Sidelight ([apple-changes.md](apple-changes.md)).
 
 ### "Apple has locked this Apple ID after too many sign-in attempts." (Apple's -20209)
@@ -161,7 +161,7 @@ The line under it says why:
 
 ### "Developer API error 1100 ... Your session has expired. Please log in."
 - Cause: the sign-in Sidelight keeps for the Apple ID has run out at Apple. Sidelight keeps a token, not the password,
-  so it can't sign in again on its own. Auto Refresh uses the same token and fails the same way until it is renewed.
+  so it can't sign in again automatically. Auto Refresh uses the same token and fails the same way until it is renewed.
 - What to do: in Settings, press "Add Account" and sign in with the same Apple ID. The new sign-in replaces the old
   one. If the Apple ID belongs to more than one team, choose the team again. Then install again.
 
@@ -178,14 +178,15 @@ The line under it says why:
 - What iOS says: "The provisioning profile is banned" (`0xe8008024`) or "The identity used to sign the executable is
   no longer valid" (`0xe8008018`), when installing or refreshing. Apps already on the device may also say they are no
   longer available.
-- Cause: Apple has stopped the Apple ID's team from signing apps that devices will accept. It follows the Apple ID, not the app,
-  the certificate, the computer or the sideloading tool: it has hit Xcode too. Apple hasn't said why, and no way to
-  lift it is known. Reports so far are all of free Apple IDs. The Apple ID itself still works for everything else.
-- What Sidelight does: says so in place of the code, and stops Auto Refresh for every app of that Apple ID (Settings
-  shows "Auto Refresh stopped" under it, and the tray menu beside each app), so Apple isn't asked again every few
-  hours for profiles the device will refuse. A successful install from the window with that Apple ID starts
-  Auto Refresh again; an install with a different Apple ID moves that phone's apps to the new one. "Refresh Now" in the tray menu still tries when asked. An install that sends only what changed
-  doesn't fall back to sending the whole app after this refusal.
+- Cause: Apple has stopped the Apple ID's team from signing apps that devices will accept. It follows the Apple ID,
+  not the app, the certificate, the computer or the sideloading tool: it has affected Xcode too. Apple hasn't said
+  why, and no way to lift it is known. Reports so far are all of free Apple IDs. The Apple ID itself still works for everything else.
+- What Sidelight does: shows a plain explanation instead of the error code, and stops Auto Refresh for every app of
+  that Apple ID (Settings shows "Auto Refresh stopped" under it, and the tray menu beside each app), so Apple isn't
+  asked again every few hours for profiles the device will refuse. A successful install from the window with that
+  Apple ID starts Auto Refresh again; an install with a different Apple ID moves that phone's apps to the new one.
+  "Refresh Now" in the tray menu still tries when asked. An install that sends only what changed doesn't fall back to
+  sending the whole app after this refusal.
 - What to do: to keep sideloading, sign in with a different Apple ID and install again. Revoking certificates, making
   a new one or a new App ID doesn't help.
 
@@ -200,13 +201,13 @@ Apple doesn't publish these numbers; they are what sideloading tools consistentl
 
 ### "Installed with another Apple ID"
 - Cause: the copy already on the phone was signed with a different Apple ID (another team). Installing over it keeps
-  its files, but the new copy can't read what the old one kept in the keychain, so some apps start afresh, and a game
-  may save its new start over the old progress.
+  its files, but the new copy can't read what the old one kept in the keychain, so some apps start from scratch, and a
+  game may overwrite the old progress with a new save.
 - What to do: to keep the data, choose Cancel and install with the Apple ID used before.
 - With the same Apple ID, Sidelight signs the new copy with the old copy's keychain groups, so an app first installed
   by another tool keeps its keychain items ([keychain.md](keychain.md)).
 
-### An app appears twice, or starts afresh, after switching sideloading tool or Apple ID
+### An app appears twice, or starts from scratch, after switching sideloading tool or Apple ID
 - Cause: Sidelight gives each app a bundle ID of its own: the app's own plus `.` and the signing team's ID (for example
   `com.example.app.ABCDE12345`). iOS keeps each app's data under its bundle ID, so a different Apple ID, or a tool that
   picks IDs differently, makes a second app with empty data beside the first.
@@ -252,10 +253,11 @@ Apple doesn't publish these numbers; they are what sideloading tools consistentl
   when installing ([auto-refresh.md](auto-refresh.md)).
 
 ## Auto Refresh
-Auto Refresh needs Sidelight running (closing the window leaves it in the menu bar or tray; "Launch on Startup" in
-Settings, switched on by the first app kept for Auto Refresh, starts it with the computer), the computer on and awake, and the phone reachable: plugged in, unlocked on the
-same Wi-Fi, or, with refresh from anywhere, on any Wi-Fi with Tailscale on. An app is due 3 days before its profile
-ends, and Sidelight checks every 3 minutes ([auto-refresh.md](auto-refresh.md)).
+Auto Refresh needs Sidelight running, the computer on and awake, and the phone reachable: plugged in, unlocked on the
+same Wi-Fi, or, with refresh from anywhere, on any Wi-Fi with Tailscale on. Closing the window leaves Sidelight in the
+menu bar or tray, and "Launch on Startup" in Settings, switched on by the first app kept for Auto Refresh, starts it
+with the computer. An app is due 3 days before its profile ends, and Sidelight checks every 3 minutes
+([auto-refresh.md](auto-refresh.md)).
 
 ### "*App* on *device* stops opening in *N* days." or "... has run out and won't open until it's refreshed."
 - Cause: the app is due and its phone hasn't been reachable. The notification comes from 2 days before the app stops
@@ -291,8 +293,9 @@ Wi-Fi, never on mobile data alone. Another phone's Personal Hotspot counts as Wi
 - Cause: Sidelight can't find or start its Tailscale helper, `sidelight-tailnet`, which must sit beside Sidelight's own
   program. Linux builds have none.
 - What to do: on Windows, use the installer, or unpack the whole portable zip and keep `sidelight-tailnet.exe` beside
-  `Sidelight.exe`. A self-built portable copy works with `sidelight-tailnet.exe` in the same folder. A helper that dies or stops answering is restarted automatically, at most every 20 seconds, so a passing
-  "Not working" clears on its own.
+  `Sidelight.exe`. A self-built portable copy works with `sidelight-tailnet.exe` in the same folder. A helper that
+  dies or stops answering is restarted automatically, at most every 20 seconds, so a brief "Not working" soon
+  clears.
 
 ### "Can't reach it right now"
 - Cause: the phone isn't on Wi-Fi (mobile data alone), Tailscale is off on it, it is switched off, or another VPN is
@@ -317,7 +320,7 @@ Wi-Fi, never on mobile data alone. Another phone's Personal Hotspot counts as Wi
 - Cause: Sidelight is pairing the phone for refresh from anywhere and the phone is waiting for Trust. The notification
   says "Unlock *phone* and tap Trust to finish setting up refresh from anywhere."
 - What to do: unlock the phone, tap Trust and enter the passcode. If no box appears, unplug the phone and plug it in
-  again. The line clears once the pairing ends, whether or not it was made.
+  again. The line clears once pairing finishes, whether or not it succeeded.
 
 ### "*App* needs a full install: plug *phone* in or bring it home."
 - Cause: a refresh that has to send more than 100 MB of changed files through a Tailscale relay (1 GB over a direct
@@ -332,7 +335,7 @@ Wi-Fi, never on mobile data alone. Another phone's Personal Hotspot counts as Wi
 ### After "Sign out", the computer is still listed on the Tailscale account
 - Cause: Tailscale gives a program no way to remove its own entry. The old entry shows as offline, and the next
   sign-in adds a new one with "-1" after its name. Nothing uses the old one.
-- What to do: remove old entries on the Machines page of the Tailscale account, if wanted.
+- What to do: remove old entries on the Machines page of the Tailscale account, if you like.
 
 ### Reminders (macOS)
 - "Reminders on this Mac aren't in iCloud, so they won't reach your phone": turn on Reminders in the Mac's iCloud
@@ -356,22 +359,22 @@ Wi-Fi, never on mobile data alone. Another phone's Personal Hotspot counts as Wi
 ### Not fixed yet
 - sidelight-cli's `--udid` takes the device service's number, not a UDID (see above).
 - Old profiles are never removed from the phone: each renewal adds one and removes none. A phone refreshed weekly
-  gathers about 50 a year for each app. No failure from it has been seen.
-- A remote pairing the phone refuses once is moved to the Bin (the Recycle Bin on Windows), so even a passing
+  accumulates about 50 a year for each app. No failure from it has been seen.
+- A remote pairing the phone refuses once is moved to the Bin (the Recycle Bin on Windows), so even a temporary
   refusal costs one plug-in on the cable.
 - Refresh from anywhere isn't packaged for Linux, though Settings shows its switch there.
 - A phone unplugged in the instant Sidelight connects to Apple's device service can stay listed until the service
   restarts.
 - Signing in with the local anisette provider, which runs only when Apple's Android library has been put in the data
-  folder by hand, can still stop Sidelight on an unexpected answer from Apple.
+  folder by hand, can still make Sidelight quit on an unexpected answer from Apple.
 
 ### Not yet proven
 - Auto Refresh and refresh from anywhere have been tested with a paid developer team's profiles only, not with a free
   Apple ID's 7-day profiles.
 - The "install Status is not an unsigned integer" refusal reported on iOS 27.2 hasn't been reproduced, so its
-  handling is tested only with a refusal made up for the test.
+  handling is tested only with a simulated refusal.
 - The "Installed with another Apple ID" question hasn't been tried on a device, which needs a second team; it uses the
-  same lookup as the same-team case, which has been.
+  same lookup as the same-team case, which has been tested.
 - Refresh from anywhere with another VPN on the phone.
 - Set up beside Apple's "Apple Devices" app from the Microsoft Store, and Windows' prompt arriving while Sidelight isn't
-  the window in front. Set up has been tested on Windows 11 (x64) only.
+  the active window. Set up has been tested on Windows 11 (x64) only.

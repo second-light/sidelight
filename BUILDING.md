@@ -59,7 +59,7 @@ make linux PROFILE=release APPIMAGE=1
 ```
 Refresh from anywhere is not packaged for Linux.
 
-## The helper on its own
+## Building the helper separately
 ```sh
 tools/sidelight-tailnet/build.sh mac       # or mac-universal, windows, windows-x86, windows-arm64, all
 ```
@@ -75,11 +75,12 @@ After changing `go.mod`, build the helper once and run `tools/sidelight-tailnet/
 SIDELIGHT_TEST_SWITCHES=1 cargo test -p sidelight -p sidelight_utils -p sidelight_store -p sidelight_core
 (cd tools/sidelight-tailnet && go test -tags "$(sed -n 's/^TAGS=//p' build.sh)" ./...)
 ```
-The Go tests take the same leave-out tags as the build, so they need only the modules the helper is built from.
+The Go tests use the same build tags as the helper (the ones that leave out unused parts of Tailscale), so they need
+only the modules the helper is built from.
 Three tests are marked `#[ignore]`: they need the Mac's power assertion, the real helper, or a download from Apple on
 Windows. Run one with `cargo test -p <package> <test name> -- --ignored` on a machine that has what it needs.
 
 Builds made with the environment variable `SIDELIGHT_TEST_SWITCHES` set at compile time accept extra test switches at
 run time (for example `SIDELIGHT_TEST_COMMANDS`, `SIDELIGHT_TAILNET_HELPER`, `SIDELIGHT_TEST_REFUSE_PROFILE`). Release
 builds ignore them completely. The tests need such a build: `sidelight_core`'s `apple_requests` sends Apple's traffic to
-a local stand-in server (`SIDELIGHT_TEST_APPLE`), and refuses to run in a build without the switches.
+a local mock server (`SIDELIGHT_TEST_APPLE`), and refuses to run in a build without the switches.

@@ -9,7 +9,7 @@ What it does:
 - When the phone won't take a new profile, signs the app again and sends only the files that changed.
 - Never installs the kept copy over a different version of the app installed since.
 - Tries a failed refresh again after 30 minutes, then less often, up to every 6 hours.
-- After a new signing certificate, signs every app of that Apple ID again rather than sending profiles they can't use.
+- After a new signing certificate is made, signs every app of that Apple ID again rather than sending profiles they can't use.
 - Keeps Launch on Startup pointing at the app when it is moved or replaced.
 - With "Refresh from anywhere" on, also reaches the phone when it is away from home ([refresh-from-anywhere.md](refresh-from-anywhere.md)).
 
@@ -36,7 +36,7 @@ The warnings and failure notices are also written to the log as `Notice: ...`.
 
 ### The checker
 
-`Refresher` (`apps/sidelight/src/refresh.rs`) runs on a thread of its own and makes a pass every 3 minutes. Each pass reads `accounts.json` afresh and, for every app whose `scheduled_refresh` has passed:
+`Refresher` (`apps/sidelight/src/refresh.rs`) runs on a thread of its own and makes a pass every 3 minutes. Each pass re-reads `accounts.json` and, for every app whose `scheduled_refresh` has passed:
 
 1. skips it while it waits after a failure (`retry_at`), or while the phone is busy with another refresh (`active_tasks`, one refresh per phone at a time);
 2. picks a route with `route()`: the cable or the same Wi-Fi when the phone is in the connected list, Tailscale when refresh from anywhere is on and the phone is set up for it, otherwise nothing this pass;
@@ -51,7 +51,7 @@ A phone that isn't in reach is not a failed refresh. It is tried again quietly a
 - **New profiles only** (`Renewal::Profiles`): the app is on the phone and was signed with the current certificate. Sidelight asks Apple for new profiles (`register_bundle`) and hands each one to the phone's profile service, misagent (`Device::install_profile`). Nothing is reinstalled and the app's data is untouched. This is the usual case, and it takes a few seconds.
 - **Sign again** (`Renewal::Resign`): the app is gone from the phone, a new certificate was made since it was installed, or the target is a Mac (iOS apps installed on an Apple silicon Mac are always installed again). The kept copy is signed again and, on a phone, installed with `install_app_update()` (`crates/sidelight_utils/src/update.rs`), which sends only the files the new signature changed when this computer made the last install, and the whole app otherwise. Before signing, `Signer::keep_installed_keychain()` reads the keychain groups of the copy on the phone and signs with the same ones, so the app still finds what it kept in the keychain.
 
-Before either, `qh_ensure_device()` makes sure the phone is on the developer team, since a new profile only lists the team's devices.
+Before either, `qh_ensure_device()` makes sure the phone is registered with the developer team, since a new profile only lists the team's devices.
 
 ### When the phone refuses a new profile
 
@@ -76,17 +76,17 @@ Before signing an app again over a copy on the phone, `refresh_app()` compares t
 
 ### A new certificate
 
-When a refresh has to make a new signing certificate (the old one was revoked or reset), every app of that Apple ID, on every phone, is still signed with the old one. New profiles alone would not make them open, though the refresh would still report success. So the pass that makes the certificate calls `AccountStore::mark_resign_owed_sync()`, which sets `resign_owed` on each of those apps in `accounts.json`. `renewal()` takes the profiles-only route only when nothing is owed, and the mark is cleared only after a real re-sign. The mark is saved before the renewal goes on, so it survives a refresh that stops part way.
+When a refresh has to make a new signing certificate (the old one was revoked or reset), every app of that Apple ID, on every phone, is still signed with the old one. New profiles alone would not make them open, though the refresh would still report success. So the pass that makes the certificate calls `AccountStore::mark_resign_owed_sync()`, which sets `resign_owed` on each of those apps in `accounts.json`. `renewal()` takes the profiles-only route only when nothing is owed, and the mark is cleared only after a real re-sign. The mark is saved before the renewal continues, so it survives a refresh that stops part way.
 
 A certificate reset still asks first: the question opens Sidelight's window, and the checker waits for the answer.
 
 ### Renewed by another computer
 
-Before a profiles-only renewal, `remote::reach::profile_end_on_phone()` reads the phone's own profiles for the app's App ID. If one already runs later than this computer's record (another computer renewed it), only the schedule moves ("was renewed on the device already ... schedule only").
+Before a profiles-only renewal, `remote::reach::profile_end_on_phone()` reads the phone's own profiles for the app's App ID. If one already expires later than this computer's record shows (another computer renewed it), only the schedule moves ("was renewed on the device already ... schedule only").
 
 ### Retries and notices
 
-A failed refresh is tried again after 30 minutes (`RETRY_AFTER`); each failure in a row doubles the wait, up to 6 hours (`RETRY_MAX`). A retry starts without the "Started refreshing" notification. Notices about one app (a failure, or the app running out) are shown at most once every 12 hours (`NOTICE_GAP`). Once an app is no longer due, both the wait and the notice timer are cleared, so a later failure starts afresh.
+A failed refresh is tried again after 30 minutes (`RETRY_AFTER`); each failure in a row doubles the wait, up to 6 hours (`RETRY_MAX`). A retry starts without the "Started refreshing" notification. Notices about one app (a failure, or the app running out) are shown at most once every 12 hours (`NOTICE_GAP`). Once an app is no longer due, both the wait and the notice timer are cleared, so a later failure is treated as the first.
 
 `warn_if_running_out()` notifies only when the app is due, its phone hasn't been reached and 2 days or less are left. The time is given by `time_left()`: "3 days" (to the nearest day), "20 hours", "an hour" or "less than an hour". The menu's lines use the same words (`tray.rs`, `app_line`), with `runs_out()` taken as 3 days after the app was due.
 
@@ -105,7 +105,7 @@ An entry names one copy of the app. If that copy is moved or replaced by a copy 
 - At every launch, `keep_auto_start_current()` reads the program the entry names and points it at the running copy when that program is gone, or, on a Mac, when the running copy is in an Applications folder. Any other copy, such as a development build run from elsewhere, leaves the entry alone.
 - The first app kept for Auto Refresh switches it on (`switch_on_for_auto_refresh()`, called where the app is saved for
   refreshing), once: a mark file in the data folder, `startup-switched-on-for-auto-refresh`, stops it happening again,
-  so switched off by hand it stays off. If switching on fails (a translocated copy), no mark is left and the next app
+  so if it is switched off by hand it stays off. If switching on fails (a translocated copy), no mark is left and the next app
   tries again.
 - Ticking the box in a translocated copy is refused with "Move Sidelight into the Applications folder first, then tick Launch on Startup again."
 - On Windows and Linux the path is written in quotes (`quoted()`). `auto-launcher` writes `<path> --tray` as it is, and a space in the path then makes Windows try each part in turn (`C:\Program.exe` first, for a path under `C:\Program Files`) and splits a Linux desktop entry. An unquoted entry, such as one Impactor wrote, is still read (`unquoted()`).
@@ -125,7 +125,7 @@ A finished refresh reads `accounts.json` again and changes only its own app's sc
 
 - The computer must be on with Sidelight running, and the phone must be reachable before the app runs out: plugged in, on the same Wi-Fi, or, with [refresh from anywhere](refresh-from-anywhere.md), on any Wi-Fi with Tailscale on.
 - Refresh Now in the menu uses only the cable or the same Wi-Fi.
-- Old profiles are never removed from the phone. Each renewal adds one, so a phone renewed weekly gathers about 50 a year for each app; an iPad used for testing held 64. No failure from it has been seen.
+- Old profiles are never removed from the phone. Each renewal adds one, so a phone renewed weekly accumulates about 50 a year for each app; an iPad used for testing held 64. No failure from it has been seen.
 - Each app keeps a full signed copy in `refresh_store`.
 - The renewal tests used a paid developer team. A free Apple ID's profile has not been tested on the profiles-only route; if a phone refuses it, the fallback signs the app again with only the changed files.
 
@@ -145,13 +145,13 @@ A finished refresh reads `accounts.json` again and changes only its own app's sc
 
 An iPad Air on iOS 27.2.1, on Wi-Fi only, a small test app and a paid developer team, with a test build on a Mac. An app is made due by setting its `scheduled_refresh` in `accounts.json` to a time in the past; the next pass, within 3 minutes, renews it.
 
-- **Install with Auto Refresh over Wi-Fi:** the entry saved (due a year less 3 days), the copy kept in `refresh_store`, the update record written.
-- **Profiles only:** the new profile taken over Wi-Fi in 6 s; the next renewal moved a year on.
-- **A refused profile** (the test switch below): "New profile not taken (refused for a test); signing ... again instead", the installed copy's keychain groups kept, only the changed files sent, done in 8 s. The app then opened and still found its keychain item.
+- **Install with Auto Refresh over Wi-Fi:** the entry was saved (due in a year minus 3 days), the copy was kept in `refresh_store`, and the update record was written.
+- **Profiles only:** the iPad accepted the new profile over Wi-Fi in 6 s, and the next renewal moved a year later.
+- **A refused profile** (the test switch below): the log said "New profile not taken (refused for a test); signing ... again instead", the installed copy's keychain groups were kept, only the changed files were sent, and the refresh finished in 8 s. The app then opened and still found its keychain item.
 - **The version check:** with the kept copy's `CFBundleShortVersionString` changed to 0.9, the refresh stopped with "the device has 1.0 (build 1), but the copy kept for refreshing is 0.9 (build 1) ...", nothing was installed, and the notice said "Trying again in 30 minutes".
-- **Running out:** a made-up phone that never connects, its app due 2 days ago: the notice "... stops opening in 23 hours. Unlock ...".
-- **The cable in and out:** the locked iPad attached over USB twice, for under 3 s each time, while its Wi-Fi entry stayed (the case described under "The cable and Wi-Fi"). The app, made due, was renewed at the next pass over Wi-Fi in 7 s. Attaches this short show only in usbmuxd's own log, `/usr/bin/log show --predicate 'process == "usbmuxd"'` (the full path, as zsh has a `log` builtin); polling usbmuxd's device list every 10 s missed both.
-- **Launch on Startup, Mac** (a throwaway home folder): an entry naming a copy that is gone moves to the running one; an entry naming a copy that exists is left alone by a copy elsewhere; a copy in an Applications folder takes it over; a copy in an `AppTranslocation` folder leaves it; with Launch on Startup off no entry is made.
+- **Running out:** a fake phone that never connects, with its app due 2 days ago, got the notice "... stops opening in 23 hours. Unlock ...".
+- **The cable in and out:** the locked iPad was attached over USB twice, for under 3 s each time, while its Wi-Fi entry stayed listed (the case described under "The cable and Wi-Fi"). The app, made due, was renewed at the next pass over Wi-Fi in 7 s. Connections this brief show up only in usbmuxd's own log, `/usr/bin/log show --predicate 'process == "usbmuxd"'` (the full path, as zsh has a `log` builtin); polling usbmuxd's device list every 10 s missed both.
+- **Launch on Startup, Mac** (a temporary home folder): an entry naming a copy that is gone was moved to the running one; an entry naming a copy that exists was left alone by a copy elsewhere; a copy in an Applications folder took it over; a copy in an `AppTranslocation` folder left it unchanged; with Launch on Startup off, no entry was made.
 - **Launch on Startup, Windows** (release builds): an entry naming a copy that is gone, quoted or unquoted, became `"<this program>" --tray`; an entry naming another program that exists was left alone; the written value, run as a command line, started Sidelight in the tray in 4 s.
 
 ### Test switch

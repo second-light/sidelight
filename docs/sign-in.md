@@ -5,7 +5,7 @@ machine data Apple expects from a real Apple computer. Since October 2026 Apple'
 old Mac that the default anisette server describes, so the code never arrives or the code box keeps coming back, and
 accounts that only get codes by text message can't sign in at all. Sidelight presents a current Mac instead. Its code
 step asks again with Apple's reason when a code is wrong, mistyped or late, reads text-message requests the way Apple
-actually answers them, and never quits the app without a word or sits on "Logging in..." for ever.
+actually answers them, and never quits the app silently or gets stuck on "Logging in...".
 
 ## Using it
 
@@ -18,7 +18,7 @@ actually answers them, and never quits the app without a word or sits on "Loggin
    last two digits). After one is pressed the screen reads "Enter the verification code sent to your phone:".
 5. If Apple refuses a code or a text, its reason appears in red under the code box. Type the code again, or ask for a
    text to another number. The sign-in carries on; there is no need to start again.
-6. If the sign-in cannot go on (see "The code step" below), the window goes back to the first screen with the
+6. If the sign-in cannot continue (see "The code step" below), the window goes back to the first screen with the
    reason in red. Type the password again and press Next to start a new one.
 
 If Apple accepts a second code and still asks for a new one, it is not recognising this computer. Sidelight then gives
@@ -64,7 +64,7 @@ that signs in. The address lookup before that set-up (`GsService2/lookup`) keeps
 `LOOKUP_CLIENT_INFO` in `adi_proxy.rs` (`macOS;13.1`), which Apple still accepted in December 2026.
 
 The system has to be written `Mac OS X`. Apple's first password step (SRP init at `gsa.apple.com/grandslam/GsService2`)
-answers every `macOS` line tried with a 503 web page, whatever the version. Measured in December 2026 with a made-up
+answers every `macOS` line tried with a 503 web page, whatever the version. Measured in December 2026 with a fake
 account, the `mac-ani.jkcoxson.com` server and the user agent above:
 
 | `X-MMe-Client-Info` | SRP init |
@@ -76,14 +76,14 @@ account, the `mac-ani.jkcoxson.com` server and the user agent above:
 | `<MacBookPro17,1> <Mac OS X;27.2.1;26B131>` | 200, -20970 |
 | `<MacBookPro13,3> <Mac OS X;10.12.6;16G29>` | 200, -20970 |
 
--20970 is "Your account information was entered incorrectly": Apple accepted the request and judged the made-up
-account. The old Mac gets through this step too and only fails later, at the code endpoints.
+-20970 is "Your account information was entered incorrectly": Apple accepted the request and rejected the fake
+account's details. The old Mac gets through this step too and only fails later, at the code endpoints.
 
 The user agent travels with the anisette data. `AnisetteData::with_route`
 (`crates/sidelight_core/src/auth/anisette_data.rs`) takes it out of the provider's headers into
-`AnisetteData::user_agent`, and it goes on the password step (`login.rs`), the app token (`token.rs`) and every code
-request (`code_headers` in `two_factor_auth.rs`). A fixed string, `akd/1.0 CFNetwork/978.0.7 Darwin/18.7.0`, is used
-only for a provider that gives no user agent.
+`AnisetteData::user_agent`, and it is sent with the password step (`login.rs`), the app token (`token.rs`) and every
+code request (`code_headers` in `two_factor_auth.rs`). A fixed string, `akd/1.0 CFNetwork/978.0.7 Darwin/18.7.0`, is
+used only for a provider that gives no user agent.
 
 Sidelight's own sign-in always passes an identity from its list of routes (`crates/sidelight_core/src/routes.rs`, see
 [apple-changes.md](apple-changes.md)), and the built-in identity there is this same Mac. So whatever Mac a server
@@ -109,15 +109,16 @@ phone numbers, and `error`, the reason the code is asked for again. The app show
 | The user presses Cancel | ends |
 
 `LoginFailed` always returns the window to the first screen, where Next starts a new sign-in, so an error never leaves
-the code screen up with nothing listening behind it.
+the code screen open with nothing waiting for its input.
 
 ### Automatic anisette reset
+
 Some of Apple's answers mean the computer's anisette data (the machine identity a sign-in presents, one per route:
 [apple-changes.md](apple-changes.md)) has gone bad, and only a new identity fixes them. Sidelight makes one automatically, at
 most once in a sign-in, when:
 
 - Apple answers the password step with -22410, "This action could not be completed. Try again." (other sideloading
-  tools report that resetting anisette data fixes it), or -45061, the identity not set up with Apple;
+  tools report that resetting anisette data fixes it), or -45061 (the identity hasn't been set up with Apple);
 - Apple accepts a second code and still asks for a new one.
 
 Only the route in use loses its identity (`routes::forget`): its `state.plist`, in the data folder for the original
@@ -157,8 +158,8 @@ Accounts that only receive codes by text get Apple's `secondaryAuth` answer. Sid
 once; if Apple doesn't send, the SMS code box opens with the reason and the number buttons.
 
 Smaller points on the same path:
-- `TrustedPhoneNumber` fields may be missing, so each is optional: read all or nothing, one odd entry would hide every
-  Send via SMS button.
+- Any `TrustedPhoneNumber` field may be missing, so each one is optional. If they were read all or nothing, one
+  malformed entry would hide every Send via SMS button.
 - `GET /auth` normally answers 201, which doesn't mean a text has been sent, and its list of phone numbers may be
   empty.
 - `digits` sends only the code's digits, full-width ones converted, so "123 456", "123-456" and "１２３ ４５６" all
@@ -176,15 +177,16 @@ One case is easy to hit: anisette data is fetched again when it is over a minute
 than a minute on the code screen fetches it again, and a panic there would quit the app whenever the anisette server
 failed at that moment. `AnisetteData::current` refreshes the data for both the account and the developer
 service, and a failure is an ordinary error. A `state.plist` whose identifier is damaged reads as no state, so the
-computer is set up afresh. A clock that has gone backwards counts as data that needs refreshing.
+computer is set up again from scratch. If the system clock has gone backwards, the data is treated as needing a
+refresh.
 
 ### No endless "Logging in..."
 
-An anisette set-up loop that skips empty reads with `continue` spins for ever once the server closes the connection,
-and a request with no time limit can wait for ever. So a closed connection is an error ("The anisette server hung up
-during setup"), and every request has limits:
+An anisette set-up loop that skips empty reads with `continue` spins indefinitely once the server closes the
+connection, and a request with no time limit can wait indefinitely. So a closed connection is an error ("The anisette
+server hung up during setup"), and every request has limits:
 
-| Requests | Connect | In all |
+| Requests | Connect | Total |
 |---|---|---|
 | Apple's sign-in, codes and developer service (`sidelight_core::client`) | 30 s | 120 s each |
 | The anisette server, and Apple's provisioning addresses during set-up (`make_reqwest`) | 20 s | 60 s each |
@@ -203,7 +205,7 @@ Apple's round count only between 1 and 1,000,000.
 - The current-Mac identity is fixed in the code. When Apple refuses it, a new identity is needed, either added to
   `sign-in-routes.json` or in a new version ([apple-changes.md](apple-changes.md)).
 - Accounts protected by security keys can't sign in.
-- Apple's `hsc 434` (a request to resync the anisette data) is not handled; Reset Anisette Data is the way out.
+- Apple's `hsc 434` (a request to resync the anisette data) is not handled; Reset Anisette Data is the workaround.
 - If Apple refuses the push to the account's devices and lists no phone numbers, the sign-in ends.
 - The `s2k_fo` handling matches other clients (pyicloud, isideload) but has not been confirmed with an account Apple
   puts on that scheme.
@@ -215,7 +217,7 @@ Apple's round count only between 1 and 1,000,000.
 - Unit tests, `cargo test -p sidelight_core`: `sms_answers` (a 412 with an open challenge for the listed number and for
   another of the account's numbers, a number Apple doesn't list, a locked code, -22979, -28248, a 503 web page) and
   `codes` (spaces, dashes, full-width digits, an empty code, 401 as an expired sign-in), both in `two_factor_auth.rs`.
-- Apple's first password step with a made-up account, for each identity line in the table above (December 2026).
+- Apple's first password step with a fake account, for each identity line in the table above (December 2026).
 - Real sign-ins with only the identity fix: on macOS (Apple silicon) the trusted-device code arrived within
   seconds and the teams loaded; on macOS again after Reset Anisette Data, so that Apple asked for a code, Send via SMS
   brought the text almost at once and the code was accepted; on Windows 11 the teams loaded without a code, through a
@@ -236,7 +238,8 @@ Apple's round count only between 1 and 1,000,000.
   `verify_2fa`, `verify_sms_2fa`, `code_headers`, tests.
 - `crates/sidelight_core/src/auth/account/token.rs`: the app token, with the identity's user agent.
 - `crates/sidelight_core/src/auth/mod.rs`: `TwoFactorRequest`, `TrustedPhoneNumber`.
-- `crates/sidelight_core/src/auth/said.rs`: `Said`, every sentence the code step shows, in English for sidelight-cli and the log.
+- `crates/sidelight_core/src/auth/said.rs`: `Said`, every message the code step shows, in English for sidelight-cli
+  and the log.
 - `crates/sidelight_core/src/lib.rs`: `Error::TwoFactor`, `Error::SignInExpired`, `Error::SignInRefused`,
   `Error::StillRefused`, `client()`.
 - `apps/sidelight/src/screen/plain_error.rs`: `said` and `sign_in_error`, the same sentences in the app's language
