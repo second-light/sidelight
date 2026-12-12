@@ -164,6 +164,10 @@ jobs:
           codesign --verify --deep --strict dist/dmg/Sidelight.app
           codesign --force --options runtime --timestamp --sign "$IDENTITY" dist/sidelight-cli-macos-universal
           codesign --verify --strict dist/sidelight-cli-macos-universal
+          # macOS won't open an app whose program lacks the mark that lets it run (1.0.0's download).
+          for program in dist/dmg/Sidelight.app/Contents/MacOS/* dist/sidelight-cli-macos-universal; do
+            test -x "$program" || { echo "$program can't be run"; exit 1; }
+          done
       - name: Disk image, notarized
         env:
           APPLE_ID: ${{ secrets.APPLE_ID_EMAIL }}

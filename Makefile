@@ -46,7 +46,9 @@ clean:
 macos:
 	mkdir -p dist
 ifneq ($(and $(BIN1),$(BIN2)),)
+# Programs passed between GitHub's machines arrive without the mark that lets them run: given back here.
 	lipo -create -output "dist/$$(basename "$(BIN1)" | sed 's/-macos-.*//')-$(SUFFIX)" "$(BIN1)" "$(BIN2)"
+	chmod 755 "dist/$$(basename "$(BIN1)" | sed 's/-macos-.*//')-$(SUFFIX)"
 else
 	$(CARGO_BUILD) -p sidelight
 	$(CARGO_BUILD) -p sidelight-cli
