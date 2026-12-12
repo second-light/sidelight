@@ -1,12 +1,14 @@
-//! What the window listens to besides itself: devices coming and going, the tray, questions from the background
-//! work, later starts of Sidelight, files dragged over the window, and an install's progress.
+//! What the window listens to besides itself: devices coming and going (Apple TVs on the network too), the tray,
+//! questions from the background work, later starts of Sidelight, files dragged over the window, and an install's
+//! progress.
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use iced::{Subscription, window};
 use idevice::usbmuxd::UsbmuxdAddr;
-use sidelight_utils::{Device, DeviceEvent};
+use sidelight_utils::{Device, DeviceEvent, apple_tv};
 use tray_icon::menu::MenuEvent;
 use tray_icon::{MouseButton, TrayIconEvent};
 
@@ -59,6 +61,65 @@ pub(crate) fn devices() -> Subscription<Message> {
                 },
             )
             .await;
+        });
+        received
+    })
+}
+
+/// How often the paired Apple TVs are looked for on the network.
+const TV_LOOK: Duration = Duration::from_secs(15);
+/// Looks in a row a listed Apple TV may miss (an answer can come late) before it leaves the list.
+const TV_MISSES: u32 = 2;
+
+/// Paired Apple TVs, listed while they answer on this network (asleep too), each without its tunnel.
+pub(crate) fn apple_tvs() -> Subscription<Message> {
+    Subscription::run(|| {
+        let (send, received) = unbounded();
+        let _ = background::run(Threads::One, move || async move {
+            let dir = crate::defaults::get_data_path();
+            // UDID to its number in the list and the looks missed in a row.
+            let mut listed: HashMap<String, (u32, u32)> = HashMap::new();
+            while !send.is_closed() {
+                let here = match apple_tv::present(&dir, apple_tv::SEARCH).await {
+                    Ok(here) => here,
+                    Err(e) => {
+                        log::warn!("Apple TVs not looked for: {e}");
+                        tokio::time::sleep(TV_LOOK).await;
+                        continue;
+                    }
+                };
+                let paired = apple_tv::paired(&dir);
+                let mut messages = Vec::new();
+                for tv in &paired {
+                    let device = tv.device();
+                    let number = device.device_id;
+                    match (here.contains(&tv.udid), listed.get_mut(&tv.udid)) {
+                        (true, Some(entry)) => entry.1 = 0,
+                        (true, None) => {
+                            log::info!("Apple TV {} is on this network", tv.udid);
+                            listed.insert(tv.udid.clone(), (number, 0));
+                            messages.push(Message::DeviceConnected(device));
+                        }
+                        (false, Some(entry)) => entry.1 += 1,
+                        (false, None) => {}
+                    }
+                }
+                listed.retain(|udid, (number, misses)| {
+                    let kept = *misses < TV_MISSES && paired.iter().any(|tv| &tv.udid == udid);
+                    if !kept {
+                        log::info!("Apple TV {udid} has left this network, or was forgotten");
+                        messages.push(Message::DeviceDisconnected(*number));
+                    }
+                    kept
+                });
+                if messages
+                    .into_iter()
+                    .any(|m| send.unbounded_send(m).is_err())
+                {
+                    return;
+                }
+                tokio::time::sleep(TV_LOOK).await;
+            }
         });
         received
     })

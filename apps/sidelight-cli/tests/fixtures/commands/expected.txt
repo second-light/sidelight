@@ -6,11 +6,12 @@ err|
 err| Usage: sidelight-cli <COMMAND>
 err| 
 err| Commands:
-err|   sign     Sign an iOS app bundle with certificate and provisioning profile
-err|   mach-o   Inspect Mach-O binaries
-err|   account  Manage Apple Developer account authentication
-err|   device   Device management commands
-err|   check    Health checks of Apple's sign-in and developer services (docs/apple-changes.md)
+err|   sign      Sign an iOS app bundle with certificate and provisioning profile
+err|   mach-o    Inspect Mach-O binaries
+err|   account   Manage Apple Developer account authentication
+err|   device    Device management commands
+err|   apple-tv  Pair with an Apple TV over the network, list and forget paired ones
+err|   check     Health checks of Apple's sign-in and developer services (docs/apple-changes.md)
 err| 
 err| Options:
 err|   -h, --help     Print help
@@ -22,11 +23,12 @@ out|
 out| Usage: sidelight-cli <COMMAND>
 out| 
 out| Commands:
-out|   sign     Sign an iOS app bundle with certificate and provisioning profile
-out|   mach-o   Inspect Mach-O binaries
-out|   account  Manage Apple Developer account authentication
-out|   device   Device management commands
-out|   check    Health checks of Apple's sign-in and developer services (docs/apple-changes.md)
+out|   sign      Sign an iOS app bundle with certificate and provisioning profile
+out|   mach-o    Inspect Mach-O binaries
+out|   account   Manage Apple Developer account authentication
+out|   device    Device management commands
+out|   apple-tv  Pair with an Apple TV over the network, list and forget paired ones
+out|   check     Health checks of Apple's sign-in and developer services (docs/apple-changes.md)
 out| 
 out| Options:
 out|   -h, --help     Print help
@@ -286,6 +288,7 @@ out| Options:
 out|   -t, --team <TEAM_ID>  Team ID to list devices for
 out|   -u, --udid <UDID>     Device UDID
 out|   -n, --name <NAME>     Device name
+out|       --apple-tv        Register it as an Apple TV
 out|   -h, --help            Print help
 $ sidelight-cli account app-ids --help
 exit 0

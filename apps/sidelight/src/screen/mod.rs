@@ -21,6 +21,7 @@ use crate::tray::{Tray, TrayAction};
 use crate::{appearance, defaults, subscriptions};
 use windows::login_window;
 
+mod code_entry;
 mod device_service;
 pub(crate) mod general;
 mod install_flow;
@@ -35,6 +36,7 @@ pub(crate) mod settings;
 mod settings_actions;
 mod top_bar;
 mod trust;
+mod tv_pairing;
 mod utilities;
 mod wifi;
 mod windows;
@@ -89,7 +91,9 @@ fn poll_ticks(secs: &u64) -> futures::channel::mpsc::UnboundedReceiver<Message> 
 
 /// A test build's remote control (`SIDELIGHT_TEST_COMMANDS=<file>`): each new line of the file,
 /// `settings`, `on`, `off`, `check` or `sign-out`, does what that button does in Settings; `end`
-/// scrolls Settings to its end.
+/// scrolls Settings to its end. `add-tv`, `code <digits>` and `pair` do the Apple TV box's steps,
+/// `open <app file>` drops a file on the window, `auto-refresh` ticks Auto Refresh, `install` presses
+/// Install, `refresh <udid> <kept app>` is the tray's Refresh Now and `choose-tv <udid>` chooses a TV.
 fn test_commands(path: &String) -> futures::channel::mpsc::UnboundedReceiver<Message> {
     let (tx, rx) = futures::channel::mpsc::unbounded();
     let path = path.clone();
@@ -103,7 +107,26 @@ fn test_commands(path: &String) -> futures::channel::mpsc::UnboundedReceiver<Mes
             let text = std::fs::read_to_string(&path).unwrap_or_default();
             for line in text.lines().skip(done) {
                 done += 1;
-                let message = match line.trim() {
+                let (word, rest) = line.trim().split_once(' ').unwrap_or((line.trim(), ""));
+                let message = match word {
+                    "add-tv" => Message::PairTv,
+                    "choose-tv" => Message::DeviceChosen(
+                        Device::apple_tv(<_>::default(), rest.into(), None).device_id,
+                    ),
+                    "code" => Message::TvPairing(tv_pairing::Message::Code(rest.into())),
+                    "pair" => Message::TvPairing(tv_pairing::Message::Pair),
+                    "open" => Message::Main(general::Message::Dropped(vec![rest.into()])),
+                    "auto-refresh" => {
+                        Message::Install(package::Message::Set(package::Flag::AutoRefresh, true))
+                    }
+                    "install" => Message::Install(package::Message::RequestInstallation),
+                    "refresh" => match rest.split_once(' ') {
+                        Some((udid, app)) => Message::RefreshNow {
+                            udid: udid.into(),
+                            app: app.into(),
+                        },
+                        None => continue,
+                    },
                     "settings" => Message::OpenSettings,
                     "on" => Message::Settings(settings::Message::ToggleRemote(true)),
                     "off" => Message::Settings(settings::Message::ToggleRemote(false)),
@@ -167,6 +190,9 @@ pub enum Message {
     DeviceChosen(u32),
     DeviceConnected(Device),
     DeviceDisconnected(u32),
+    /// "Pair an Apple TV…" chosen in the device menu, and its box's own messages.
+    PairTv,
+    TvPairing(tv_pairing::Message),
 
     // The tray, and the apps kept for Auto Refresh (each by its device's UDID and its folder)
     TrayIcon,
@@ -236,6 +262,8 @@ pub struct Sidelight {
     install_after_sign_in: bool,
     /// Questions waiting for an answer, the first shown over the window.
     questions: VecDeque<ConfirmationRequest>,
+    /// The box pairing an Apple TV, while it shows.
+    tv_pairing: Option<tv_pairing::Pairing>,
     /// The language chosen in Settings; None follows the computer's.
     locale: Option<String>,
     /// The computer's light or dark setting, which picks the look.
@@ -293,6 +321,7 @@ impl Sidelight {
             login_windows: HashMap::new(),
             install_after_sign_in: false,
             questions: VecDeque::new(),
+            tv_pairing: None,
             locale,
             mode: preview::mode().unwrap_or(iced::theme::Mode::None),
         };
@@ -395,10 +424,36 @@ impl Sidelight {
                 }
                 Task::none()
             }
+            // Always opens: it ends with "Pair an Apple TV…".
             Message::DeviceMenu(open) => {
-                self.device_menu = open && !self.devices.is_empty();
+                self.device_menu = open;
                 Task::none()
             }
+            Message::PairTv => {
+                self.device_menu = false;
+                let (pairing, look) = tv_pairing::Pairing::open();
+                self.tv_pairing = Some(pairing);
+                look.map(Message::TvPairing)
+            }
+            Message::TvPairing(tv_pairing::Message::Close) => {
+                self.tv_pairing = None;
+                Task::none()
+            }
+            Message::TvPairing(tv_pairing::Message::Paired(attempt, Ok(tv))) => {
+                if !self.tv_pairing.as_ref().is_some_and(|p| p.latest(attempt)) {
+                    return Task::none();
+                }
+                // Paired: listed (it's on this Wi-Fi) and chosen.
+                self.tv_pairing = None;
+                self.chosen = Some(tv.udid.clone());
+                let listed = self.connected(tv.clone());
+                self.selected_device = self.devices.iter().find(|d| d.udid == tv.udid).cloned();
+                Task::batch([listed, self.settings_device_changed()])
+            }
+            Message::TvPairing(message) => match &mut self.tv_pairing {
+                Some(pairing) => pairing.update(message).map(Message::TvPairing),
+                None => Task::none(),
+            },
             Message::DeviceChosen(id) => {
                 self.device_menu = false;
                 let Some(device) = self.devices.iter().find(|d| d.device_id == id) else {
@@ -489,7 +544,7 @@ impl Sidelight {
                 let phone = self
                     .devices
                     .iter()
-                    .any(|device| device.device_id != u32::MAX);
+                    .any(|device| device.device_id != u32::MAX && !device.apple_tv);
                 let answering = self.service_silent_since.is_none();
                 self.device_service = device_service::after_setup(result, answering, phone);
                 match self.device_service {
@@ -621,7 +676,8 @@ impl Sidelight {
     fn connected(&mut self, device: Device) -> Task<Message> {
         // u32::MAX is this Mac's own number.
         let phone = device.device_id != u32::MAX;
-        if phone {
+        // An Apple TV is found on the network, so it says nothing about the device service.
+        if phone && !device.apple_tv {
             self.device_service = device_service::after_phone(self.device_service.take());
         }
         let mut watch = Task::none();
@@ -663,7 +719,6 @@ impl Sidelight {
         self.untrusted.remove(&id);
         self.wifi
             .retain(|udid, _| self.devices.iter().any(|d| &d.udid == udid));
-        self.device_menu &= !self.devices.is_empty();
         if self.selected_device.as_ref().map(|d| d.device_id) == Some(id) {
             self.selected_device =
                 sidelight_utils::choice_after_leaving(&self.devices, udid.as_deref()).cloned();
@@ -758,7 +813,7 @@ impl Sidelight {
         // A preview shows only its fake devices.
         let devices = match preview::board() {
             Some(_) => Subscription::none(),
-            None => subscriptions::devices(),
+            None => Subscription::batch([subscriptions::devices(), subscriptions::apple_tvs()]),
         };
         let dropped_files = match self.screen {
             Screen::Main(_) => subscriptions::dropped_files(),
@@ -858,9 +913,12 @@ impl Sidelight {
         let base: Element<'_, Message> = container(column(page).spacing(appearance::GAP))
             .padding(margins)
             .into();
-        match self.questions.front() {
-            Some(question) => stack![base, self.view_question(question)].into(),
-            None => base,
+        match (self.questions.front(), &self.tv_pairing) {
+            (Some(question), _) => stack![base, self.view_question(question)].into(),
+            (None, Some(pairing)) => {
+                stack![base, pairing.view(self.look()).map(Message::TvPairing)].into()
+            }
+            (None, None) => base,
         }
     }
 

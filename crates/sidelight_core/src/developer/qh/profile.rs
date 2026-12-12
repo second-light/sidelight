@@ -3,7 +3,7 @@
 use plist::{Data, Date};
 use serde::Deserialize;
 
-use super::QHResponseMeta;
+use super::{Platform, QHResponseMeta};
 use crate::Error;
 use crate::developer::DeveloperSession;
 
@@ -12,8 +12,10 @@ impl DeveloperSession {
         &self,
         team_id: &str,
         app_id_id: &str,
+        platform: Platform,
     ) -> Result<ProfilesResponse, Error> {
-        let fields = [("teamId", team_id.into()), ("appIdId", app_id_id.into())];
+        let mut fields = vec![("teamId", team_id.into()), ("appIdId", app_id_id.into())];
+        fields.extend(platform.fields());
         self.qh("ios/downloadTeamProvisioningProfile", &fields)
             .await
     }

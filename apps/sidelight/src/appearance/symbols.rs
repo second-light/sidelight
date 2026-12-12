@@ -28,12 +28,13 @@ pub(crate) enum Symbol {
     Share,
     Star,
     Tablet,
+    Tv,
     X,
 }
 
 impl Symbol {
     #[cfg(test)]
-    pub const ALL: [Symbol; 22] = [
+    pub const ALL: [Symbol; 23] = [
         Symbol::Alert,
         Symbol::Back,
         Symbol::Check,
@@ -55,6 +56,7 @@ impl Symbol {
         Symbol::Share,
         Symbol::Star,
         Symbol::Tablet,
+        Symbol::Tv,
         Symbol::X,
     ];
 
@@ -81,6 +83,7 @@ impl Symbol {
             Symbol::Share => include_bytes!("symbols/share.svg"),
             Symbol::Star => include_bytes!("symbols/star.svg"),
             Symbol::Tablet => include_bytes!("symbols/tablet.svg"),
+            Symbol::Tv => include_bytes!("symbols/tv.svg"),
             Symbol::X => include_bytes!("symbols/x.svg"),
         }
     }

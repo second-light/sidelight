@@ -33,6 +33,26 @@ impl DeveloperSession {
     }
 }
 
+/// The kind of device a registration or profile is for: Apple TVs must say so, as Xcode does.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Platform {
+    #[default]
+    Ios,
+    Tvos,
+}
+
+impl Platform {
+    fn fields(self) -> Vec<(&'static str, Value)> {
+        match self {
+            Platform::Ios => Vec::new(),
+            Platform::Tvos => vec![
+                ("DTDK_Platform", "tvos".into()),
+                ("subPlatform", "tvOS".into()),
+            ],
+        }
+    }
+}
+
 /// The fields every reply has.
 #[derive(Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]

@@ -21,14 +21,16 @@ pub fn already_renewed(on_device: Option<DateTime<Utc>>, ours: DateTime<Utc>) ->
     on_device.is_some_and(|theirs| theirs > ours)
 }
 
-/// The end of the "running out" notice: how the phone can be reached (no space before it in Chinese and Japanese).
-pub fn reach_advice(is_mac: bool, remote_on: bool, device: &str) -> String {
+/// The end of the "running out" notice: how the phone, or the Apple TV (`tv`), can be reached (no space before it in
+/// Chinese and Japanese).
+pub fn reach_advice(is_mac: bool, tv: bool, remote_on: bool, device: &str) -> String {
     if is_mac {
         return String::new();
     }
-    let advice = match remote_on {
-        true => rust_i18n::t!("notice_reach_tailscale"),
-        false => rust_i18n::t!("notice_reach_same_wifi", phone = device),
+    let advice = match (tv, remote_on) {
+        (true, _) => rust_i18n::t!("notice_reach_apple_tv", phone = device),
+        (false, true) => rust_i18n::t!("notice_reach_tailscale"),
+        (false, false) => rust_i18n::t!("notice_reach_same_wifi", phone = device),
     };
     let gap = match rust_i18n::locale().get(..2) {
         Some("zh" | "ja") => "",
@@ -107,6 +109,7 @@ async fn reach_inner(device: &RefreshDevice) -> Result<(Device, RemoteLink, bool
                 tunnel: Some(tunnel),
                 is_mac: false,
                 tablet: false,
+                apple_tv: false,
             };
             Ok((phone, link, direct))
         }
@@ -199,13 +202,20 @@ mod tests {
     #[test]
     fn advice_lines() {
         assert_eq!(
-            reach_advice(false, true, "My iPad"),
+            reach_advice(false, false, true, "My iPad"),
             " Join any Wi-Fi with Tailscale on, or plug it in."
         );
         assert_eq!(
-            reach_advice(false, false, "My iPad"),
+            reach_advice(false, false, false, "My iPad"),
             " Unlock My iPad on the same Wi-Fi as this computer, or plug it in, so Sidelight can refresh it."
         );
-        assert_eq!(reach_advice(true, true, "My Mac"), "");
+        // An Apple TV is reached on the same Wi-Fi only, with refresh from anywhere on or off.
+        for remote_on in [true, false] {
+            assert_eq!(
+                reach_advice(false, true, remote_on, "Living Room"),
+                " Keep Living Room plugged in and on the same Wi-Fi as this computer (asleep is fine), so Sidelight can refresh it."
+            );
+        }
+        assert_eq!(reach_advice(true, false, true, "My Mac"), "");
     }
 }

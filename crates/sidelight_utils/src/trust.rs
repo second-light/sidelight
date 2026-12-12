@@ -176,6 +176,7 @@ mod tests {
             tunnel: None,
             is_mac: false,
             tablet: false,
+            apple_tv: false,
         }
     }
 

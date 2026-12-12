@@ -8,7 +8,7 @@ use idevice::usbmuxd::Connection;
 use rust_i18n::t;
 use sidelight_utils::Device;
 
-use super::parts::{menu, menu_item};
+use super::parts::{line, menu, menu_item};
 use super::{Message, Screen, Sidelight};
 use crate::appearance::{self, Align, INTER_SEMIBOLD, Look, MENU_GAP, Symbol, style, symbol};
 
@@ -18,21 +18,28 @@ const NAME_W: f32 = 200.0;
 const MENU_W: f32 = 250.0;
 const TAG_SIZE: f32 = 10.5;
 
-/// The name shown for `device`: "This Mac" in the reader's language, and a bare iPhone or iPad when the device didn't
-/// say its name.
+/// The name shown for `device`: "This Mac" in the reader's language, or its kind when it didn't say its name.
 pub(super) fn name(device: &Device) -> String {
     let name = if device.is_mac {
         t!("this_mac").to_string()
     } else if device.name.trim().is_empty() {
-        if device.tablet { "iPad" } else { "iPhone" }.to_string()
+        match (device.apple_tv, device.tablet) {
+            (true, _) => "Apple TV",
+            (false, true) => "iPad",
+            (false, false) => "iPhone",
+        }
+        .to_string()
     } else {
         device.name.clone()
     };
     appearance::fit(&name, NAME_W, appearance::TEXT, INTER_SEMIBOLD)
 }
 
-/// How `device` is connected: USB or Wi-Fi; none for this Mac or a device reached from anywhere.
+/// How `device` is connected: USB or Wi-Fi (an Apple TV's); none for this Mac or a device reached from anywhere.
 fn tag(device: &Device) -> Option<String> {
+    if device.apple_tv {
+        return Some(t!("wifi").to_string());
+    }
     match device.usbmuxd_device.as_ref()?.connection_type {
         Connection::Usb => Some("USB".into()),
         Connection::Network(_) => Some(t!("wifi").to_string()),
@@ -44,6 +51,8 @@ fn tag(device: &Device) -> Option<String> {
 fn label<'a>(look: Look, device: &Device) -> Row<'a, Message> {
     let kind = if device.is_mac {
         Symbol::Laptop
+    } else if device.apple_tv {
+        Symbol::Tv
     } else if device.tablet {
         Symbol::Tablet
     } else {
@@ -68,8 +77,9 @@ fn label<'a>(look: Look, device: &Device) -> Row<'a, Message> {
     parts.spacing(8).align_y(Center)
 }
 
-/// The menu's width: the design's 250, or enough for the longest name and its tag.
+/// The menu's width: the design's 250, or enough for its longest line.
 fn menu_width(devices: &[Device]) -> f32 {
+    let pair = appearance::text_width(&t!("tv_pair_menu"), appearance::TEXT, INTER_SEMIBOLD);
     let widest = devices
         .iter()
         .map(|d| {
@@ -78,7 +88,7 @@ fn menu_width(devices: &[Device]) -> f32 {
             });
             appearance::text_width(&name(d), appearance::TEXT, INTER_SEMIBOLD) + tag
         })
-        .fold(0.0, f32::max);
+        .fold(pair, f32::max);
     // Around the name and tag: the menu's padding and border 12, a row's padding 18, symbol 16, tick 14, gaps 32.
     MENU_W.max((92.0 + widest).ceil())
 }
@@ -144,7 +154,7 @@ impl Sidelight {
             .height(appearance::SQUARE)
             .padding(padding::left(12).right(11))
             .style(move |_, status| style::chip(look, open, status))
-            .on_press_maybe((!self.devices.is_empty()).then_some(Message::DeviceMenu(true)));
+            .on_press(Message::DeviceMenu(true));
         appearance::popover(
             appearance::ringed(open, look, appearance::RADIUS, chip),
             open.then(|| self.device_menu(look)),
@@ -163,6 +173,17 @@ impl Sidelight {
                 .push(on.then(|| symbol(Symbol::Check, 14.0, look.accent)));
             menu_item(look, on, row, Message::DeviceChosen(device.device_id))
         });
+        let pair = row![
+            symbol(Symbol::Plus, 16.0, look.dim),
+            text(t!("tv_pair_menu")).font(INTER_SEMIBOLD),
+        ]
+        .spacing(8)
+        .align_y(Center);
+        let pair = menu_item(look, false, pair, Message::PairTv);
+        let rows: Vec<_> = match self.devices.is_empty() {
+            true => vec![pair],
+            false => rows.chain([line(look), pair]).collect(),
+        };
         menu(look, menu_width(&self.devices), rows)
     }
 }

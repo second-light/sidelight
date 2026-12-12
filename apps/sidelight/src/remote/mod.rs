@@ -371,7 +371,7 @@ pub async fn check_now() -> Vec<(String, PhoneState)> {
         Ok(store) => store
             .refreshes()
             .values()
-            .filter(|d| !d.is_mac)
+            .filter(|d| d.through_tailscale())
             .cloned()
             .collect(),
         Err(e) => {

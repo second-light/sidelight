@@ -63,6 +63,7 @@ fn build_one(path: &Path) -> AccountStore {
             apps: vec![app("Game", 15, false), app("Reader", 16, true)],
             is_mac: false,
             remote: RemoteLink::default(),
+            apple_tv: false,
         })
         .unwrap();
     store
@@ -214,6 +215,7 @@ fn reads_and_writes_back_several() {
                     account: account.into(),
                     apps: vec![app("Tool", 20, false)],
                     is_mac,
+                    apple_tv: false,
                     remote: RemoteLink::default(),
                 })
                 .unwrap();

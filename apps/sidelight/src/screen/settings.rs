@@ -61,6 +61,8 @@ pub enum Message {
     // This device, Pairing files, Troubleshooting
     Device(utilities::Message),
     CopyUdid,
+    /// Forget This Apple TV.
+    ForgetTv,
     ResetAnisetteData,
     // Refresh from anywhere (screen/remote.rs)
     ToggleRemote(bool),
@@ -117,7 +119,7 @@ impl SettingsScreen {
         match &self.device.device {
             // A preview's device is made up: its apps come from preview.rs.
             _ if super::preview::board().is_some() => Task::none(),
-            Some(device) if !device.is_mac => {
+            Some(device) if !device.is_mac && !device.apple_tv => {
                 Task::done(Message::Device(utilities::Message::RefreshApps))
             }
             _ => Task::none(),
@@ -255,7 +257,12 @@ impl SettingsScreen {
             self.this_device(look, wifi),
         ]
         .spacing(14);
-        if self.device.device.as_ref().is_some_and(|d| !d.is_mac) {
+        if self
+            .device
+            .device
+            .as_ref()
+            .is_some_and(|d| !d.is_mac && !d.apple_tv)
+        {
             page = page.push(self.pairing_files(look, store));
         }
         let reset = small(
@@ -448,7 +455,7 @@ impl SettingsScreen {
         container(field).width(LANGUAGE_W).into()
     }
 
-    /// The chosen device's name, UDID (pressed, it is copied) and, for a phone, its Wi-Fi.
+    /// The chosen device's name, UDID (pressed, it is copied) and, for a phone, its Wi-Fi; for an Apple TV, Forget.
     fn this_device(&self, look: Look, wifi: &BTreeMap<String, Wifi>) -> Element<'_, Message> {
         let utilities = &self.device;
         let Some(device) = &utilities.device else {
@@ -470,7 +477,18 @@ impl SettingsScreen {
             line(look),
             setting(look, t!("settings_udid"), None, udid),
         ];
-        if !device.is_mac {
+        if device.apple_tv {
+            let forget = small(
+                look,
+                t!("settings_forget").into(),
+                Some(Symbol::Minus),
+                Some(Message::ForgetTv),
+            );
+            let help = Some(t!("settings_forget_tv_help").into());
+            body =
+                body.push(line(look))
+                    .push(setting(look, t!("settings_forget_tv"), help, forget));
+        } else if !device.is_mac {
             let state = wifi.get(&device.udid);
             body = body
                 .push(line(look))

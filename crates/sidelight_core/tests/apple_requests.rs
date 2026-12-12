@@ -23,7 +23,7 @@ use plist::{Dictionary, Value};
 use sha2::{Digest, Sha256};
 use sidelight_core::auth::anisette_data::AnisetteData;
 use sidelight_core::auth::{Account, TwoFactorAction};
-use sidelight_core::developer::DeveloperSession;
+use sidelight_core::developer::{DeveloperSession, Platform};
 use sidelight_core::routes::{Identity, Route, Routes};
 use sidelight_core::{AnisetteConfiguration, Error};
 use srp::groups::G2048;
@@ -1318,12 +1318,15 @@ fn developer_services() {
             format!("= revoked: {}", r.protocol_version)
         }));
         note(ok(
-            s.qh_ensure_device(team, "Test iPhone", &iphone).await,
+            s.qh_ensure_device(team, "Test iPhone", &iphone, Platform::Ios)
+                .await,
             |d| format!("= device {}", d.name),
         ));
-        note(ok(s.qh_ensure_device(team, "New iPad", &ipad).await, |d| {
-            format!("= device {}", d.name)
-        }));
+        note(ok(
+            s.qh_ensure_device(team, "New iPad", &ipad, Platform::Ios)
+                .await,
+            |d| format!("= device {}", d.name),
+        ));
         note(ok(
             s.qh_ensure_app_id(team, "Update Test 2!", &found).await,
             |a| format!("= app ID {}", a.app_id_id),
@@ -1348,9 +1351,10 @@ fn developer_services() {
             s.qh_assign_app_group(team, "APPID00001", &groups).await,
             |r| format!("= assigned: {}", r.protocol_version),
         ));
-        note(ok(s.qh_get_profile(team, "APPID00001").await, |p| {
-            format!("= profile {}", p.provisioning_profile.filename)
-        }));
+        note(ok(
+            s.qh_get_profile(team, "APPID00001", Platform::Ios).await,
+            |p| format!("= profile {}", p.provisioning_profile.filename),
+        ));
         note(ok(s.qh_get_account_info(team).await, |r| {
             format!("= developer {}", r.developer.developer_status)
         }));
@@ -1382,6 +1386,42 @@ fn developer_services() {
             s.v1_update_app_id(team, "com.example.missing", vec!["APP_GROUPS".into()])
                 .await,
             |_| "= updated".into(),
+        ));
+    });
+}
+
+/// An Apple TV is registered and given its profile as one, as Xcode asks: `DTDK_Platform` and `subPlatform`.
+#[test]
+fn developer_services_for_an_apple_tv() {
+    let team = &TEAM.to_string();
+    let list = vec![
+        Step::Token,
+        qh(
+            "POST /services/QH65B2/ios/listDevices.action",
+            "qh-listDevices.plist",
+        ),
+        qh(
+            "POST /services/QH65B2/ios/addDevice.action",
+            "qh-addDevice.plist",
+        ),
+        qh(
+            "POST /services/QH65B2/ios/downloadTeamProvisioningProfile.action",
+            "qh-downloadTeamProvisioningProfile.plist",
+        ),
+    ];
+    scenario("developer-apple-tv", HELD, list, |dir| async move {
+        let Some(s) = developer(&dir).await else {
+            return;
+        };
+        let tv = "00008110-0000000000000042".to_string();
+        note(ok(
+            s.qh_ensure_device(team, "Living Room", &tv, Platform::Tvos)
+                .await,
+            |d| format!("= device {}", d.name),
+        ));
+        note(ok(
+            s.qh_get_profile(team, "APPID00001", Platform::Tvos).await,
+            |p| format!("= profile {}", p.provisioning_profile.filename),
         ));
     });
 }

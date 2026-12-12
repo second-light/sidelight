@@ -6,8 +6,8 @@ use anyhow::{Result, anyhow};
 use clap::{Args, Subcommand};
 use dialoguer::Select;
 use sidelight_core::auth::{Account, TwoFactorAction, TwoFactorMethod, TwoFactorRequest};
-use sidelight_core::developer::DeveloperSession;
 use sidelight_core::developer::qh::{certs::Cert, devices::Device};
+use sidelight_core::developer::{DeveloperSession, Platform};
 
 use super::{anisette, pick_team, saved_accounts, signed_in};
 
@@ -87,6 +87,9 @@ struct RegisterDeviceArgs {
     /// Device name
     #[arg(short = 'n', long = "name", value_name = "NAME", required = true)]
     name: String,
+    /// Register it as an Apple TV
+    #[arg(long = "apple-tv")]
+    apple_tv: bool,
 }
 
 #[derive(Args)]
@@ -126,7 +129,7 @@ pub async fn execute(args: AccountArgs) -> Result<()> {
         AccountCommand::RegisterDevice(args) => {
             let (session, team) = with_team(args.team_id).await?;
             let device = session
-                .qh_add_device(&team, &args.name, &args.udid)
+                .qh_add_device(&team, &args.name, &args.udid, platform_of(args.apple_tv))
                 .await?
                 .device;
             log::info!("{device:#?}");
@@ -171,6 +174,13 @@ fn platform(device: &Device) -> &str {
         "tvos" => "tvos",
         "watch" => "watchos",
         _ => &device.device_platform,
+    }
+}
+
+fn platform_of(apple_tv: bool) -> Platform {
+    match apple_tv {
+        true => Platform::Tvos,
+        false => Platform::Ios,
     }
 }
 

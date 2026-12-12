@@ -1,5 +1,6 @@
 //! The signing tools: reading an app, changing and signing it, and putting it on a phone, an iPad or this Mac.
 
+pub mod apple_tv;
 mod blocked;
 mod bundle;
 mod cgbi;
@@ -21,7 +22,9 @@ mod wifi;
 pub use blocked::signing_blocked;
 pub use bundle::{Bundle, BundleType};
 pub use device::{Device, get_device_for_id, install_app_mac};
-pub use device_watch::{DeviceEvent, choice_after_leaving, choose_again, follow_devices, on_cable};
+pub use device_watch::{
+    DeviceEvent, choice_after_leaving, choose_again, follow_devices, on_cable, waiting_to_pair,
+};
 pub use options::{
     SignerApp, SignerAppReal, SignerEmbedding, SignerFeatures, SignerInstallMode, SignerMode,
     SignerOptions,
@@ -98,6 +101,15 @@ pub trait PlistInfoTrait {
 
     fn get_bundle_name(&self) -> Option<String> {
         self.info_string("CFBundleName")
+    }
+
+    /// What Apple signs it for: Apple TV apps say so in their Info.plist (`DTPlatformName`, written by Xcode).
+    fn platform(&self) -> sidelight_core::developer::Platform {
+        use sidelight_core::developer::Platform;
+        match self.info_string("DTPlatformName").as_deref() {
+            Some("appletvos") => Platform::Tvos,
+            _ => Platform::Ios,
+        }
     }
 
     fn get_version(&self) -> Option<String> {

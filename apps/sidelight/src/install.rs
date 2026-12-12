@@ -52,6 +52,15 @@ pub(crate) async fn run_installation(
     };
     step("progress_preparing", 10);
 
+    // An Apple TV is reached now, so its tunnel is opened in this install's own runtime, where it lasts.
+    let reached = match device {
+        Some(device) if options.install_mode == SignerInstallMode::Install => {
+            Some(reach_apple_tv(device).await?)
+        }
+        _ => device.cloned(),
+    };
+    let device = reached.as_ref();
+
     let (app, options) = match options.mode {
         SignerMode::Pem => {
             let account = account.ok_or_else(|| t!("error_sign_in_first").to_string())?;
@@ -99,6 +108,16 @@ pub(crate) async fn run_installation(
     Ok(())
 }
 
+/// `device` ready to install to: an Apple TV is reached over the network first (`apple_tv.rs`).
+pub(crate) async fn reach_apple_tv(device: &Device) -> Result<Device, String> {
+    sidelight_utils::apple_tv::ready(&get_data_path(), device)
+        .await
+        .map_err(|e| {
+            log::warn!("{} not reached: {e}", device.name);
+            t!("error_apple_tv_away", tv = device.name).to_string()
+        })
+}
+
 /// Signs with the Apple ID's certificate: the device registered with the team, the app's IDs and profiles made.
 async fn sign_with_apple_id(
     package: &Package,
@@ -132,7 +151,7 @@ async fn sign_with_apple_id(
     step(t!("progress_device").to_string(), 30);
     if let Some(device) = device {
         session
-            .qh_ensure_device(team, &device.name, &device.udid)
+            .qh_ensure_device(team, &device.name, &device.udid, device.platform())
             .await
             .map_err(|e| e.to_string())?;
     }
@@ -245,6 +264,7 @@ async fn keep_for_auto_refresh(
             apps: Vec::new(),
             is_mac: device.is_mac,
             remote: Default::default(),
+            apple_tv: device.apple_tv,
         });
     // Apple's block on the phone's Apple ID: its apps can only be renewed with the one that just installed here.
     if phone.account != *account.email() && store.signing_blocked(&phone.account) {

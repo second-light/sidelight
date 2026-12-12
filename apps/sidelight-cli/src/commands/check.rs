@@ -11,6 +11,7 @@ use idevice::IdeviceService;
 use idevice::misagent::MisagentClient;
 use idevice::usbmuxd::UsbmuxdAddr;
 use sidelight_core::auth::{Account, anisette_data::AnisetteData};
+use sidelight_core::developer::Platform;
 use sidelight_core::routes::{Identity, Route, Routes};
 use sidelight_core::{AnisetteConfiguration, Error, MobileProvision, results};
 use sidelight_utils::Device;
@@ -182,7 +183,9 @@ async fn profile(args: &ProfileArgs) -> Result<(String, usize), (&'static str, S
         .qh_ensure_app_id(&args.team, CHECK_APP, &identifier)
         .await;
     let app_id = app_id.map_err(|e| ("app id", apple(e)))?;
-    let profile = session.qh_get_profile(&args.team, &app_id.app_id_id).await;
+    let profile = session
+        .qh_get_profile(&args.team, &app_id.app_id_id, Platform::Ios)
+        .await;
     let profile = profile
         .map_err(|e| ("profile", apple(e)))?
         .provisioning_profile;

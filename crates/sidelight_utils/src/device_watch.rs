@@ -98,7 +98,7 @@ where
             return End::Stop;
         }
     }
-    for dev in devices {
+    for dev in devices.into_iter().filter(|dev| !waiting_to_pair(dev)) {
         if listed.insert(dev.device_id) && !report(attached(dev)).await {
             return End::Stop;
         }
@@ -106,7 +106,11 @@ where
     while let Some(event) = events.next().await {
         let event = match event {
             // The service also announces, to a new listener, the phones it just listed.
-            Ok(UsbmuxdListenEvent::Connected(dev)) if listed.insert(dev.device_id) => attached(dev),
+            Ok(UsbmuxdListenEvent::Connected(dev))
+                if !waiting_to_pair(&dev) && listed.insert(dev.device_id) =>
+            {
+                attached(dev)
+            }
             Ok(UsbmuxdListenEvent::Disconnected(id)) if listed.remove(&id) => {
                 log::debug!("Device service: phone {id} detached");
                 DeviceEvent::Detached(id)
@@ -147,6 +151,12 @@ pub fn on_cable(device: &Device) -> bool {
         device.usbmuxd_device.as_ref().map(|d| &d.connection_type),
         Some(Connection::Usb)
     )
+}
+
+/// A device on its pairing page (an Apple TV's Remote App and Devices): Apple's service lists it under a number made
+/// from its network address, not a UDID, and nothing installs through it.
+pub fn waiting_to_pair(dev: &UsbmuxdDevice) -> bool {
+    dev.udid.contains(':')
 }
 
 fn attached(dev: UsbmuxdDevice) -> DeviceEvent {
@@ -386,6 +396,18 @@ mod tests {
     }
 
     #[test]
+    fn a_tv_on_its_pairing_page_is_not_listed() {
+        run(async {
+            let at = free_address().await;
+            // As Apple's service lists an Apple TV on its pairing page.
+            let phones = [(659, "fff48:e1:5c:80:18:cffff"), (1, "PHONE-A")];
+            let _service = start_service(at, &phones, How::Answering).await;
+            let (mut events, _task) = follow(at);
+            wait_for(&mut events, &mut BTreeMap::new(), &[(1, "PHONE-A")]).await;
+        });
+    }
+
+    #[test]
     fn a_service_started_later_is_found() {
         run(async {
             let at = free_address().await;
@@ -495,6 +517,7 @@ mod tests {
             tunnel: None,
             is_mac: false,
             tablet: false,
+            apple_tv: false,
         }
     }
 
@@ -507,6 +530,7 @@ mod tests {
             tunnel: None,
             is_mac: true,
             tablet: false,
+            apple_tv: false,
         }
     }
 

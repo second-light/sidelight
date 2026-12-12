@@ -81,8 +81,8 @@ impl UtilitiesScreen {
                 self.status_message = None;
                 self.sent.clear();
                 match self.device.clone() {
-                    // The Mac's own apps aren't listed.
-                    Some(device) if device.is_mac => Task::none(),
+                    // The Mac's own apps aren't listed, nor an Apple TV's (none takes a pairing file).
+                    Some(device) if device.is_mac || device.apple_tv => Task::none(),
                     Some(device) => {
                         self.loading = true;
                         let udid = device.udid.clone();
@@ -179,6 +179,7 @@ mod tests {
             tunnel: None,
             is_mac,
             tablet: false,
+            apple_tv: false,
         }
     }
 

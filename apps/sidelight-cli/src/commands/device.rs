@@ -6,7 +6,7 @@ use anyhow::{Result, anyhow};
 use clap::Args;
 use dialoguer::Select;
 use idevice::{IdeviceService, installation_proxy::InstallationProxyClient, usbmuxd::UsbmuxdAddr};
-use sidelight_utils::{Device, Package, get_device_for_id};
+use sidelight_utils::{Device, Package, apple_tv, get_device_for_id};
 
 #[derive(Args)]
 #[command(arg_required_else_help = true)]
@@ -98,26 +98,46 @@ fn unpacked(path: PathBuf) -> Result<(Option<Package>, PathBuf)> {
     Ok((Some(package), app))
 }
 
-/// The device Apple's device service knows by `number`, or else one picked from those connected.
+/// The device Apple's device service knows by `number` (or the paired Apple TV with that UDID), or else one picked
+/// from those connected and the paired Apple TVs on this network.
 pub async fn pick_device(number: Option<String>) -> Result<Device> {
+    let dir = super::data_folder();
+    let tvs = apple_tv::paired(&dir);
     if let Some(number) = number {
+        if let Some(tv) = tvs.iter().find(|tv| tv.udid == number) {
+            log::info!("Reaching {} over the network...", tv.name);
+            return Ok(apple_tv::reach(&dir, tv).await?);
+        }
         return Ok(get_device_for_id(&number).await?);
     }
+    let here = match tvs.is_empty() {
+        true => Vec::new(),
+        false => apple_tv::present(&dir, apple_tv::SEARCH).await?,
+    };
+    let tvs: Vec<_> = tvs
+        .into_iter()
+        .filter(|tv| here.contains(&tv.udid))
+        .collect();
     let mut usbmuxd = UsbmuxdAddr::from_env_var()
         .unwrap_or_default()
         .connect(0)
         .await?;
-    let connected = usbmuxd.get_devices().await?;
-    if connected.is_empty() {
+    let mut connected = usbmuxd.get_devices().await?;
+    connected.retain(|dev| !sidelight_utils::waiting_to_pair(dev));
+    if connected.is_empty() && tvs.is_empty() {
         return Err(anyhow!(
             "No devices connected. Please connect a device or give its number with --udid"
         ));
     }
-    let devices = futures::future::join_all(connected.into_iter().map(Device::new)).await;
+    let mut devices = futures::future::join_all(connected.into_iter().map(Device::new)).await;
+    devices.extend(tvs.iter().map(apple_tv::PairedTv::device));
     let names: Vec<_> = devices.iter().map(Device::to_string).collect();
     let select = Select::new().with_prompt("Select a device to register and install to");
     let picked = select.items(&names).default(0).interact()?;
-    Ok(devices[picked].clone())
+    match tvs.iter().find(|tv| tv.udid == devices[picked].udid) {
+        Some(tv) => Ok(apple_tv::reach(&dir, tv).await?),
+        None => Ok(devices[picked].clone()),
+    }
 }
 
 /// An app the user installed on `device`, picked by its bundle ID.
