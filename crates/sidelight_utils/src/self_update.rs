@@ -487,24 +487,27 @@ fn put_portable_in_place(new: &Path, place: &Path) -> Result<(), UpdateError> {
     result.map_err(replacing)
 }
 
-/// Removes what an update left beside this copy: on Windows the old files (`*.old`, once the old copy has gone), on
-/// the Mac a new or old app from a swap that was cut short.
+/// Removes what an update left: on Windows `<file>.old` beside `<file>` (never someone's own files), on the Mac an
+/// app from a swap cut short.
 pub fn tidy(copy: &ThisCopy) {
-    let (folder, left): (&Path, fn(&str) -> bool) = match copy.kind {
-        Kind::Mac => (
-            match copy.place.parent() {
-                Some(folder) => folder,
-                None => return,
-            },
-            |name| name.starts_with(".Sidelight-") && name.ends_with(".app"),
-        ),
-        _ => (&copy.place, |name| {
-            name.ends_with(".old") || name.ends_with(".new")
-        }),
+    let folder = match copy.kind {
+        Kind::Mac => match copy.place.parent() {
+            Some(folder) => folder,
+            None => return,
+        },
+        _ => &copy.place,
+    };
+    let left = |name: &str, is_file: bool| match copy.kind {
+        Kind::Mac => name.starts_with(".Sidelight-") && name.ends_with(".app"),
+        _ => {
+            let stem = name.strip_suffix(".old").or(name.strip_suffix(".new"));
+            is_file && stem.is_some_and(|stem| folder.join(stem).is_file())
+        }
     };
     for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
         let name = entry.file_name();
-        if !name.to_str().is_some_and(left) {
+        let is_file = entry.file_type().is_ok_and(|t| t.is_file());
+        if !name.to_str().is_some_and(|name| left(name, is_file)) {
             continue;
         }
         let path = entry.path();

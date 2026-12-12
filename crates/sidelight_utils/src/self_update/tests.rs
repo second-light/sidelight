@@ -413,6 +413,9 @@ fn the_portable_copy_is_swapped_and_its_old_files_removed_later() {
     let scratch = Scratch::new();
     let (place, new) = portable(&scratch);
     fs::write(place.join("accounts kept here.txt"), "untouched").unwrap();
+    // Someone's own files with the same endings, in a folder such as Downloads.
+    fs::write(place.join("notes.old"), "theirs").unwrap();
+    fs::create_dir_all(place.join("photos.new")).unwrap();
     put_portable_in_place(&new, &place).unwrap();
     assert_eq!(read(place.join("Sidelight.exe")), "new program");
     assert_eq!(read(place.join("sidelight-tailnet.exe")), "new helper");
@@ -434,6 +437,8 @@ fn the_portable_copy_is_swapped_and_its_old_files_removed_later() {
             "Sidelight.exe",
             "THIRD_PARTY_LICENSES.txt",
             "accounts kept here.txt",
+            "notes.old",
+            "photos.new",
             "sidelight-tailnet.exe"
         ]
     );
