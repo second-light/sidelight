@@ -618,7 +618,7 @@ pub struct PhoneRow {
     pub tone: Tone,
 }
 
-/// Every iPhone and iPad in the Auto Refresh list, by name: the state the last check left, else
+/// Every iPhone and iPad in the Auto Refresh list (not a Mac or an Apple TV), by name: the state the last check left, else
 /// what's known without one (no pairing yet → plug it in once; reached before → when).
 pub fn phone_rows(
     devices: &HashMap<String, RefreshDevice>,
@@ -627,7 +627,8 @@ pub fn phone_rows(
     status: Option<&TailnetStatus>,
     now: DateTime<Utc>,
 ) -> Vec<PhoneRow> {
-    let mut phones: Vec<&RefreshDevice> = devices.values().filter(|d| !d.is_mac).collect();
+    let mut phones: Vec<&RefreshDevice> =
+        devices.values().filter(|d| d.through_tailscale()).collect();
     phones.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.udid.cmp(&b.udid)));
     phones
         .into_iter()
@@ -672,7 +673,8 @@ pub fn key_warnings(
             t!("remote_key_computer", day = day(at)).to_string(),
         ));
     }
-    let mut phones: Vec<&RefreshDevice> = devices.values().filter(|d| !d.is_mac).collect();
+    let mut phones: Vec<&RefreshDevice> =
+        devices.values().filter(|d| d.through_tailscale()).collect();
     phones.sort_by(|a, b| a.name.cmp(&b.name));
     for d in phones {
         if let Some(at) = peer_for(d, status).and_then(|p| expiring(p.key_expiry, now)) {
@@ -780,6 +782,7 @@ mod tests {
             apps: vec![],
             is_mac,
             remote,
+            apple_tv: false,
         }
     }
 
@@ -1042,6 +1045,22 @@ mod tests {
         assert_eq!(rows[0].line, "Not reached yet");
         assert_eq!(rows[0].tone, Tone::Quiet);
         assert_eq!(rows[0].key_line, None);
+    }
+
+    #[test]
+    fn an_apple_tv_is_not_reached_through_tailscale() {
+        let mut tv = device("tv", "Living Room", false, RemoteLink::default());
+        tv.apple_tv = true;
+        let devices = HashMap::from([
+            ("tv".to_string(), tv),
+            (
+                "ipad".to_string(),
+                device("ipad", "My iPad Air", false, RemoteLink::default()),
+            ),
+        ]);
+        let rows = phone_rows(&devices, &HashMap::new(), |_| true, None, now());
+        let names: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
+        assert_eq!(names, ["My iPad Air"]);
     }
 
     #[test]

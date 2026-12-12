@@ -8,7 +8,7 @@ use futures::future::try_join_all;
 use plist::{Dictionary, Value};
 use sidelight_core::{
     CertificateIdentity, MachO, MobileProvision, SettingsScope, SigningSettings, UnifiedSigner,
-    developer::DeveloperSession,
+    developer::{DeveloperSession, Platform},
 };
 
 /// Entitlements for a part with no profile of its own: none at all.
@@ -359,7 +359,8 @@ async fn register_part<S: DeveloperServices>(
             .await?;
     }
 
-    let profile = apple.profile(team, &app_id_id).await?;
+    // An Apple TV app's extensions are Apple TV parts too: the app says which.
+    let profile = apple.profile(team, &app_id_id, app.platform()).await?;
     tokio::fs::write(part.bundle_dir().join("embedded.mobileprovision"), &profile).await?;
     Ok(MobileProvision::load_with_bytes(profile)?)
 }
@@ -418,7 +419,12 @@ trait DeveloperServices {
         groups: &Vec<String>,
     ) -> Result<(), Error>;
     /// The profile file as Apple sends it.
-    async fn profile(&self, team: &String, app_id_id: &String) -> Result<Vec<u8>, Error>;
+    async fn profile(
+        &self,
+        team: &String,
+        app_id_id: &String,
+        platform: Platform,
+    ) -> Result<Vec<u8>, Error>;
 }
 
 impl DeveloperServices for DeveloperSession {
@@ -467,9 +473,14 @@ impl DeveloperServices for DeveloperSession {
         Ok(())
     }
 
-    async fn profile(&self, team: &String, app_id_id: &String) -> Result<Vec<u8>, Error> {
+    async fn profile(
+        &self,
+        team: &String,
+        app_id_id: &String,
+        platform: Platform,
+    ) -> Result<Vec<u8>, Error> {
         Ok(self
-            .qh_get_profile(team, app_id_id)
+            .qh_get_profile(team, app_id_id, platform)
             .await?
             .provisioning_profile
             .encoded_profile
@@ -569,8 +580,18 @@ mod tests {
             self.call(format!("assign {team} {app_id_id} {groups:?}"))
         }
 
-        async fn profile(&self, team: &String, app_id_id: &String) -> Result<Vec<u8>, Error> {
-            self.call(format!("profile {team} {app_id_id}"))?;
+        async fn profile(
+            &self,
+            team: &String,
+            app_id_id: &String,
+            platform: Platform,
+        ) -> Result<Vec<u8>, Error> {
+            let tv = if platform == Platform::Tvos {
+                " (Apple TV)"
+            } else {
+                ""
+            };
+            self.call(format!("profile {team} {app_id_id}{tv}"))?;
             Ok(self.profile.clone())
         }
     }
@@ -693,6 +714,53 @@ mod tests {
         .unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         out
+    }
+
+    /// An Apple TV app's profiles are asked for as Apple TV ones, its extension's too; an iPhone app's aren't.
+    #[test]
+    fn apple_tv_apps_get_apple_tv_profiles() {
+        let profiles = |tv: bool| {
+            let dir = std::env::temp_dir()
+                .join(format!("sidelight-tv-profile-{}-{tv}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            let bundle = app(&dir, &[], true);
+            if tv {
+                bundle
+                    .set_info_plist_key("DTPlatformName", "appletvos")
+                    .unwrap();
+            }
+            let apple = Apple::new();
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            let options = SignerOptions::default();
+            rt.block_on(Signer::new(None, options).register_with(
+                &bundle,
+                &apple,
+                &"TEAM123456".into(),
+                false,
+            ))
+            .unwrap();
+            let _ = std::fs::remove_dir_all(&dir);
+            let log = apple.log.borrow();
+            log.iter()
+                .filter(|line| line.starts_with("profile"))
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        let tv = profiles(true);
+        assert_eq!(tv.len(), 2);
+        assert!(
+            tv.iter().all(|line| line.ends_with(" (Apple TV)")),
+            "{tv:?}"
+        );
+        let phone = profiles(false);
+        assert_eq!(phone.len(), 2);
+        assert!(
+            phone.iter().all(|line| !line.contains("Apple TV")),
+            "{phone:?}"
+        );
     }
 
     #[test]

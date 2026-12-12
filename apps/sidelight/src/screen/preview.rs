@@ -3,7 +3,7 @@
 //! `SIDELIGHT_PREVIEW_MODE` = `dark` or `light`, `SIDELIGHT_PREVIEW_LONG` = 1 for 40-character names,
 //! `_THREE` = 1 for screen 13's 3-app limit, `_PHONES` = how many trusted phones screen 19 has, `_TRUST` the Trust
 //! line. Also `_WIFI` (Settings' Wi-Fi row), `_MENU` (screen 14's open menu), `_SAID` (18 and 19's longest messages, or
-//! `locked`), `_BLOCKED` (13 failed by Apple's block).
+//! `locked`), `_BLOCKED` (13 failed by Apple's block), `_TV` (an Apple TV listed) and `_PAIRING` (its pairing box).
 use iced::Task;
 use iced::theme::Mode;
 use idevice::usbmuxd::{Connection, UsbmuxdDevice};
@@ -98,6 +98,7 @@ fn device(name: &str, udid: &str, id: u32, connection: Connection, tablet: bool)
         tunnel: None,
         is_mac: false,
         tablet,
+        apple_tv: false,
     }
 }
 
@@ -132,6 +133,18 @@ impl Sidelight {
     pub(super) fn preview_board(&mut self, board: u8) -> Task<Message> {
         self.devices = if board == 5 { Vec::new() } else { devices() };
         self.selected_device = self.devices.first().cloned();
+        if let Ok(tv) = std::env::var("SIDELIGHT_PREVIEW_TV") {
+            let living = Device::apple_tv(
+                "Living Room".into(),
+                "00008110-000A1B2C3D4E5F60".into(),
+                None,
+            );
+            self.devices.push(living.clone());
+            if tv == "chosen" {
+                self.selected_device = Some(living);
+            }
+        }
+        self.tv_pairing = super::tv_pairing::preview();
         if let (Some(seen), Some(phone)) = (super::trust::preview(), self.devices.first()) {
             self.untrusted.insert(phone.device_id, seen);
         }

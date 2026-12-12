@@ -3,7 +3,7 @@
 use plist::Date;
 use serde::Deserialize;
 
-use super::QHResponseMeta;
+use super::{Platform, QHResponseMeta};
 use crate::Error;
 use crate::developer::DeveloperSession;
 
@@ -18,12 +18,14 @@ impl DeveloperSession {
         team_id: &str,
         name: &str,
         udid: &str,
+        platform: Platform,
     ) -> Result<DeviceResponse, Error> {
-        let fields = [
+        let mut fields = vec![
             ("teamId", team_id.into()),
             ("name", name.into()),
             ("deviceNumber", udid.into()),
         ];
+        fields.extend(platform.fields());
         self.qh("ios/addDevice", &fields).await
     }
 
@@ -42,10 +44,14 @@ impl DeveloperSession {
         team_id: &str,
         name: &str,
         udid: &str,
+        platform: Platform,
     ) -> Result<Device, Error> {
         match self.qh_get_device(team_id, udid).await? {
             Some(device) => Ok(device),
-            None => Ok(self.qh_add_device(team_id, name, udid).await?.device),
+            None => Ok(self
+                .qh_add_device(team_id, name, udid, platform)
+                .await?
+                .device),
         }
     }
 }

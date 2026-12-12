@@ -165,6 +165,16 @@ async fn upload(afc: &mut AfcClient, local: &Path, remote: &str) -> Result<(), E
     Ok(fd.close().await?)
 }
 
+/// Sends the whole of `app` and installs it, keeping no record (an install that isn't an update).
+pub(crate) async fn install_whole<F: Progress<S>, S: Future<Output = ()> + Send>(
+    link: &DeviceLink,
+    app: &PathBuf,
+    progress: F,
+) -> Result<(), Error> {
+    let (files, folders) = scan(app)?;
+    send_all(link, app, &files, &folders, progress).await
+}
+
 /// Installs `app`, sending only what changed (if `try_changes`) when the device still has the
 /// install its record (`updates/<udid>/<bundle id>.txt`) describes; otherwise sends it all. Either
 /// way the record is written, so the next update can send only what changed. Nothing is sent when

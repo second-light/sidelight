@@ -17,6 +17,16 @@ pub struct RefreshDevice {
     /// How refresh from anywhere last reached it.
     #[serde(default)]
     pub remote: RemoteLink,
+    /// An Apple TV, reached on this computer's network only (`sidelight_utils::apple_tv`); left out when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub apple_tv: bool,
+}
+
+impl RefreshDevice {
+    /// Whether refresh from anywhere reaches it through Tailscale: an iPhone or iPad, not a Mac or an Apple TV.
+    pub fn through_tailscale(&self) -> bool {
+        !self.is_mac && !self.apple_tv
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

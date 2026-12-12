@@ -1,8 +1,6 @@
 use iced::Alignment::Center;
-use iced::widget::{
-    Space, button, column, container, image, operation, row, sensor, stack, text, text_input,
-};
-use iced::{Color, Element, Fill, Padding, Task, padding, window};
+use iced::widget::{Space, button, column, container, image, operation, row, sensor, text};
+use iced::{Element, Fill, Padding, Task, padding, window};
 use rust_i18n::t;
 use sidelight_core::AnisetteConfiguration;
 use sidelight_core::auth::{Account, TwoFactorAction, TwoFactorMethod, TwoFactorRequest};
@@ -11,6 +9,7 @@ use std::sync::mpsc;
 
 use crate::appearance::{self, INTER_SEMIBOLD, LINE, Look, balance, style};
 use crate::background::{Threads, run};
+use crate::screen::code_entry::{self, DIGITS};
 use crate::screen::parts::{help, labelled, text_field};
 use crate::screen::plain_error::{said, sign_in_error};
 
@@ -18,7 +17,6 @@ use crate::screen::plain_error::{said, sign_in_error};
 pub const EMAIL: &str = "login-email";
 pub const PASSWORD: &str = "login-password";
 const CODE: &str = "login-code";
-const DIGITS: usize = 6;
 /// The heading's words fit this width: the window less its sides and the heading's own.
 const HEAD_W: f32 = 400.0 - 2.0 * 24.0 - 2.0 * 12.0;
 /// The window's height; it grows past this only to fit a long message.
@@ -115,7 +113,7 @@ impl LoginWindow {
                 return operation::focus(CODE);
             }
             Message::Code(typed) => {
-                self.code = otp_digits(&typed);
+                self.code = code_entry::digits(&typed);
                 self.error = None;
             }
             Message::Verify => {
@@ -324,7 +322,14 @@ impl LoginWindow {
         };
         let mut body = column![
             Self::head(look, t!("login_two_fa").into(), description.into()),
-            container(self.code(look)).padding(padding::top(14).bottom(6)),
+            container(code_entry::view(
+                look,
+                &self.code,
+                CODE,
+                Message::Code,
+                (!self.waiting).then_some(Message::Verify),
+            ))
+            .padding(padding::top(14).bottom(6)),
         ]
         .spacing(12);
         if let Some(error) = Self::error(look, &self.error) {
@@ -369,61 +374,6 @@ impl LoginWindow {
             ),
         )
     }
-
-    /// The code: six digits, each over its own short line, a dash after the third, no box. The line under the next
-    /// one to fill in is the accent, with the caret over it. A field with every colour see-through lies over them,
-    /// so typing, pasting and deleting work as in any field.
-    fn code(&self, look: Look) -> Element<'_, Message> {
-        const SLOT: f32 = 30.0;
-        const HIGH: f32 = 38.0;
-        let digits: Vec<char> = self.code.chars().collect();
-        let next = digits.len();
-        let bar = |w: f32, h: f32, color: Color| {
-            container(Space::new().width(w).height(h)).style(move |_| container::Style {
-                background: Some(color.into()),
-                border: iced::border::rounded(1.0),
-                ..container::Style::default()
-            })
-        };
-        let mut slots = row![]
-            .spacing(10)
-            .align_y(iced::alignment::Vertical::Bottom);
-        for i in 0..DIGITS {
-            if i == 3 {
-                slots = slots.push(
-                    container(bar(12.0, 2.0, look.dim)).padding(Padding::from([0, 2]).bottom(20)),
-                );
-            }
-            let on = i == next;
-            let mark: Element<'_, Message> = match digits.get(i) {
-                Some(d) => text(d.to_string())
-                    .size(SLOT)
-                    .font(INTER_SEMIBOLD)
-                    .line_height(1.0)
-                    .into(),
-                None if on => bar(2.0, 28.0, look.accent).into(),
-                None => Space::new().into(),
-            };
-            slots = slots.push(column![
-                container(mark)
-                    .width(SLOT)
-                    .height(HIGH)
-                    .padding(padding::bottom(7))
-                    .align_x(Center)
-                    .align_bottom(HIGH),
-                bar(SLOT, 2.0, if on { look.accent } else { look.dash }),
-            ]);
-        }
-        let input = code_field(&self.code, !self.waiting);
-        // Six slots and the dash, with the gaps between them.
-        let wide = DIGITS as f32 * SLOT + 16.0 + DIGITS as f32 * 10.0;
-        container(stack![
-            slots,
-            container(input).width(wide).center_y(HIGH + 2.0)
-        ])
-        .center_x(Fill)
-        .into()
-    }
 }
 
 /// Signs in on a thread of its own. Apple's request for a code comes back as AskCode, and the code step's answers
@@ -466,43 +416,12 @@ fn sign_in(
     told
 }
 
-/// The see-through field over the code's slots; Return verifies once six digits are in, while `ready`.
-fn code_field<'a, R: iced::advanced::text::Renderer>(
-    code: &str,
-    ready: bool,
-) -> text_input::TextInput<'a, Message, iced::Theme, R> {
-    text_input("", code)
-        .id(CODE)
-        .on_input(Message::Code)
-        .size(30)
-        .padding(0)
-        .style(|_, _| text_input::Style {
-            background: Color::TRANSPARENT.into(),
-            border: iced::Border::default(),
-            icon: Color::TRANSPARENT,
-            placeholder: Color::TRANSPARENT,
-            value: Color::TRANSPARENT,
-            selection: Color::TRANSPARENT,
-        })
-        .on_submit_maybe((ready && code.len() == DIGITS).then_some(Message::Verify))
-}
-
-/// What the code step keeps of what is typed or pasted: digits only, at most six.
-pub fn otp_digits(input: &str) -> String {
-    input
-        .chars()
-        .filter(char::is_ascii_digit)
-        .take(DIGITS)
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
-    use super::otp_digits;
     /// iced's headless renderer `()` exists only in debug builds, so release test runs leave this out.
     #[cfg(debug_assertions)]
     mod typing {
-        use super::super::{LoginWindow, Message, code_field};
+        use super::super::{CODE, LoginWindow, Message};
         use iced::advanced::widget::Tree;
         use iced::advanced::{Clipboard, Layout, Shell, clipboard, layout, mouse};
         use iced::keyboard::{self, Key, Location, Modifiers, key};
@@ -535,7 +454,13 @@ mod tests {
             let bounds = Size::new(256.0, 40.0);
             for event in events {
                 let mut field: iced::Element<'_, Message, iced::Theme, ()> =
-                    code_field(&window.code, true).into();
+                    crate::screen::code_entry::field(
+                        &window.code,
+                        CODE,
+                        Message::Code,
+                        Some(Message::Verify),
+                    )
+                    .into();
                 let tree = tree.get_or_insert_with(|| Tree::new(&field));
                 tree.diff(&field);
                 let node = field.as_widget_mut().layout(
@@ -589,26 +514,5 @@ mod tests {
                 "123456"
             );
         }
-    }
-
-    #[test]
-    fn otp_digits_keeps_six_digits() {
-        assert_eq!(otp_digits("123456"), "123456");
-    }
-
-    #[test]
-    fn otp_digits_drops_spaces_and_dashes() {
-        assert_eq!(otp_digits("123 456"), "123456");
-        assert_eq!(otp_digits("123-456"), "123456");
-    }
-
-    #[test]
-    fn otp_digits_caps_at_six() {
-        assert_eq!(otp_digits("1234567"), "123456");
-    }
-
-    #[test]
-    fn otp_digits_drops_letters() {
-        assert_eq!(otp_digits("12a3"), "123");
     }
 }

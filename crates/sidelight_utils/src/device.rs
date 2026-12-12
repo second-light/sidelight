@@ -16,7 +16,7 @@ use idevice::{
     utils::installation,
 };
 use plist::{Dictionary, Value};
-use sidelight_core::MobileProvision;
+use sidelight_core::{MobileProvision, developer::Platform};
 use std::{
     collections::HashMap,
     fmt,
@@ -46,6 +46,8 @@ pub struct Device {
     pub is_mac: bool,
     /// An iPad, by its `DeviceClass`.
     pub tablet: bool,
+    /// An Apple TV, reached only through its RemotePairing tunnel (`apple_tv.rs`).
+    pub apple_tv: bool,
 }
 
 fn usbmuxd() -> UsbmuxdAddr {
@@ -63,6 +65,7 @@ impl Device {
             tunnel: None,
             is_mac: false,
             tablet,
+            apple_tv: false,
         }
     }
 
@@ -76,6 +79,33 @@ impl Device {
             tunnel: None,
             is_mac: true,
             tablet: false,
+            apple_tv: false,
+        }
+    }
+
+    /// An Apple TV, with its tunnel once reached. Its number in lists comes from its UDID, above any the device
+    /// service gives.
+    pub fn apple_tv(name: String, udid: String, tunnel: Option<TunnelLink>) -> Self {
+        let hash = udid.bytes().fold(2_166_136_261u32, |h, b| {
+            (h ^ b as u32).wrapping_mul(16_777_619)
+        });
+        Self {
+            name,
+            udid,
+            device_id: 0xF000_0000 | (hash % 0x0FFF_FFF0),
+            usbmuxd_device: None,
+            tunnel,
+            is_mac: false,
+            tablet: false,
+            apple_tv: true,
+        }
+    }
+
+    /// What Apple registers it as.
+    pub fn platform(&self) -> Platform {
+        match self.apple_tv {
+            true => Platform::Tvos,
+            false => Platform::Ios,
         }
     }
 
@@ -338,6 +368,10 @@ impl Device {
         F: FnMut(i32) -> Fut + Send + Clone + 'static,
         Fut: Future<Output = ()> + Send,
     {
+        if let Some(tunnel) = &self.tunnel {
+            let link = DeviceLink::Tunnel(tunnel.clone());
+            return crate::update::install_whole(&link, app_path, progress_callback).await;
+        }
         let provider = self.usbmuxd_provider(INSTALLATION_LABEL, NOT_ON_USB)?;
         let report = move |(percent, ()): (u64, ())| {
             let mut report = progress_callback.clone();
@@ -382,6 +416,7 @@ impl fmt::Display for Device {
             Some(Connection::Usb) => "USB",
             Some(Connection::Network(_)) => "WiFi",
             Some(Connection::Unknown(_)) => "Unknown",
+            None if self.apple_tv => "Apple TV",
             None => "LOCAL",
         };
         write!(f, "[{how}] {}", self.name)

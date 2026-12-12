@@ -51,6 +51,20 @@ impl Sidelight {
                 screen.auto_start = crate::startup::auto_start_enabled();
                 Task::none()
             }
+            Asked::ForgetTv => {
+                let Some(tv) = screen.device.device.clone().filter(|d| d.apple_tv) else {
+                    return Task::none();
+                };
+                let bin = |path: &std::path::Path| {
+                    crate::remote::to_bin(path).map_err(sidelight_utils::Error::Other)
+                };
+                let dir = crate::defaults::get_data_path();
+                if let Err(e) = sidelight_utils::apple_tv::forget(&dir, &tv.udid, bin) {
+                    log::error!("{} not forgotten: {e}", tv.name);
+                    return Task::none();
+                }
+                Task::done(Message::DeviceDisconnected(tv.device_id))
+            }
             // A preview's teams are made up (preview.rs), never asked of Apple.
             Asked::FetchTeams(_) if preview::board().is_some() => Task::none(),
             Asked::FetchTeams(email) => {
@@ -131,7 +145,7 @@ impl Sidelight {
                 let udids: Vec<String> = store
                     .refreshes()
                     .values()
-                    .filter(|d| !d.is_mac)
+                    .filter(|d| d.through_tailscale())
                     .map(|d| d.udid.clone())
                     .collect();
                 remote::on_thread(

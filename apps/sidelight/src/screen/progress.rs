@@ -275,6 +275,7 @@ mod tests {
             tunnel: None,
             is_mac,
             tablet: true,
+            apple_tv: false,
         };
         screen.device = Some(device("", false));
         assert_eq!(screen.device_name(), "iPad");

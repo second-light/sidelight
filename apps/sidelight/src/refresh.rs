@@ -147,6 +147,7 @@ impl Refresher {
 
         // Apple IDs Apple stopped signing apps in this pass, so their other apps aren't tried.
         let mut stopped = HashSet::new();
+
         for (udid, phone) in store.refreshes() {
             if store.signing_blocked(&phone.account) || stopped.contains(&phone.account) {
                 log::debug!(
@@ -181,7 +182,9 @@ impl Refresher {
                     .ok()
                     .and_then(|devices| devices.get(udid).cloned());
                 // A phone that can't be reached counts as not connected.
-                let paired = crate::remote::setup::pairing_path(udid).exists();
+                // An Apple TV's pairing is for this network only, not for Tailscale.
+                let paired =
+                    phone.through_tailscale() && crate::remote::setup::pairing_path(udid).exists();
                 let waits = self.local_only.lock().unwrap().contains(&app.path);
                 let way = route(connected.is_some(), remote_on, phone.is_mac, paired, waits);
                 let found = match (way, connected) {
@@ -304,7 +307,8 @@ impl Refresher {
                 time = time
             )
         };
-        let reach = crate::remote::reach::reach_advice(phone.is_mac, remote_on, name);
+        let reach =
+            crate::remote::reach::reach_advice(phone.is_mac, phone.apple_tv, remote_on, name);
         self.notice(&app.path, &format!("{state}{reach}"));
     }
 
@@ -404,6 +408,7 @@ impl Refresher {
             log::warn!("{} is being refreshed already", device.udid);
             return Ok(());
         };
+        let device = &crate::install::reach_apple_tv(device).await?;
         log::info!("Refreshing {:?}", app.path);
         // A retry after a failure starts quietly; its outcome still shows.
         if !self.retry_at.lock().unwrap().contains_key(&app.path) {
@@ -678,7 +683,7 @@ async fn on_team(
 ) -> Result<(Signer, Bundle), String> {
     // A new profile only lists the devices on the team.
     session
-        .qh_ensure_device(team, &device.name, &device.udid)
+        .qh_ensure_device(team, &device.name, &device.udid, device.platform())
         .await
         .map_err(|e| format!("Failed to ensure device: {}", e))?;
     let bundle =

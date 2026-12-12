@@ -125,7 +125,7 @@ pub async fn execute(args: SignArgs) -> Result<()> {
             if let Some(device) = &device {
                 log::info!("Registering device: {} ({})", device.name, device.udid);
                 session
-                    .qh_ensure_device(team, &device.name, &device.udid)
+                    .qh_ensure_device(team, &device.name, &device.udid, device.platform())
                     .await?;
                 if let Some(other) = signer.keep_installed_keychain(&bundle, device, team).await {
                     log::warn!(

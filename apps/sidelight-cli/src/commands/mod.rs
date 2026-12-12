@@ -9,6 +9,7 @@ use sidelight_core::{AnisetteConfiguration, developer::DeveloperSession};
 use sidelight_store::AccountStore;
 
 pub mod account;
+pub mod apple_tv;
 pub mod check;
 pub mod device;
 pub mod macho;
@@ -36,6 +37,8 @@ enum Command {
     Account(account::AccountArgs),
     /// Device management commands
     Device(device::DeviceArgs),
+    /// Pair with an Apple TV over the network, list and forget paired ones
+    AppleTv(apple_tv::AppleTvArgs),
     /// Health checks of Apple's sign-in and developer services (docs/apple-changes.md)
     Check(check::CheckArgs),
 }
@@ -48,6 +51,7 @@ pub async fn run(cli: Cli) -> Result<()> {
         Command::MachO(args) => macho::execute(args).await,
         Command::Account(args) => account::execute(args).await,
         Command::Device(args) => device::execute(args).await,
+        Command::AppleTv(args) => apple_tv::execute(args).await,
         Command::Check(args) => check::execute(args).await,
     };
     ran.map_err(|e| plain(e, apple_id_signed))
