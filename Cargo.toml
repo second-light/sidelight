@@ -26,8 +26,6 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 panic = "abort"
-debug = "full"
-split-debuginfo = "packed"
 strip = "symbols"
 incremental = true
 

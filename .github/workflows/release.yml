@@ -7,6 +7,10 @@ on:
   push:
     tags: [v*]
   workflow_dispatch:
+  # Weekly, so the ready-built parts don't expire (GitHub drops a cache after 7 days unused) and a broken build shows
+  # up before a release needs it.
+  schedule:
+    - cron: "0 4 * * 1"
 
 jobs:
   windows:
@@ -23,12 +27,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+      # Keeps the ready-built parts between runs. Only main saves them, so a version tag's run can use them too.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.target }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: tools/sidelight-tailnet/go.mod
           cache-dependency-path: tools/sidelight-tailnet/go.sum
-      # The machine starts with about 10 GB of disk free and 8 GB of memory: the build needs more of both, so
-      # room is made, a swap file added, and the two programs' final links run one at a time.
+      # The machine starts with about 10 GB of disk free: room is made, and a swap file added for the final link.
       - name: MinGW, to build for Windows from Linux, and room for the build
         if: runner.os == 'Linux'
         run: |
@@ -37,10 +45,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y mingw-w64 nasm
       - name: Sidelight and sidelight-cli
-        env:
-          CARGO_INCREMENTAL: "0"
         run: |
-          cargo build --release --target ${{ matrix.target }} -p sidelight-cli
           cargo build --bins --workspace --release --target ${{ matrix.target }}
           mkdir -p dist
           cp target/${{ matrix.target }}/release/sidelight.exe dist/Sidelight-windows-${{ matrix.arch }}-portable.exe
@@ -61,6 +66,7 @@ jobs:
           path: dist/*.exe
 
   windows-installer:
+    if: github.event_name != 'schedule'
     needs: windows
     strategy:
       matrix:
@@ -98,13 +104,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      # The Apple-silicon machine has 7 GB of memory, public repository or not: the two programs' final links run
-      # one at a time, as on Linux (both at once took 43 minutes instead of 8).
+      # Keeps the ready-built parts between runs. Only main saves them, so a version tag's run can use them too.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.target }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Sidelight and sidelight-cli
-        env:
-          CARGO_INCREMENTAL: "0"
         run: |
-          cargo build --release --target ${{ matrix.target }} -p sidelight-cli
           cargo build --bins --workspace --release --target ${{ matrix.target }}
           mkdir -p dist
           for program in sidelight sidelight-cli; do
@@ -116,6 +122,7 @@ jobs:
           path: dist/*
 
   macos:
+    if: github.event_name != 'schedule'
     needs: macos-slice
     runs-on: macos-latest
     steps:
