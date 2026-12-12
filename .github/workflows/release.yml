@@ -98,7 +98,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      - run: |
+      # The Apple-silicon machine has 7 GB of memory, public repository or not: the two programs' final links run
+      # one at a time, as on Linux (both at once took 43 minutes instead of 8).
+      - name: Sidelight and sidelight-cli
+        env:
+          CARGO_INCREMENTAL: "0"
+        run: |
+          cargo build --release --target ${{ matrix.target }} -p sidelight-cli
           cargo build --bins --workspace --release --target ${{ matrix.target }}
           mkdir -p dist
           for program in sidelight sidelight-cli; do
