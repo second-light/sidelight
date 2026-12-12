@@ -86,6 +86,8 @@ pub struct Refresher {
     awake: Mutex<Option<crate::awake::KeepAwake>>,
     /// Apps too big to send through Tailscale: tried again only on the cable or the same Wi-Fi.
     local_only: Mutex<HashSet<PathBuf>>,
+    /// Apple IDs whose question about revoking a certificate got a no: not asked again until then.
+    declined: Mutex<HashMap<String, Instant>>,
 }
 
 /// Starts the passes on a thread of their own; the window keeps the connected devices up to date.
@@ -105,6 +107,21 @@ impl Refresher {
             noticed_at: Mutex::new(HashMap::new()),
             awake: Mutex::new(None),
             local_only: Mutex::new(HashSet::new()),
+            declined: Mutex::new(HashMap::new()),
+        }
+    }
+
+    fn declined(&self, account: &str) -> bool {
+        let until = self.declined.lock().unwrap().get(account).copied();
+        until.is_some_and(|until| until > Instant::now())
+    }
+
+    /// The wait before an app's next try: twice the last, up to the longest; the longest straight after a no.
+    fn next_wait(&self, account: &str, app: &std::path::Path) -> Duration {
+        let last = self.retry_at.lock().unwrap().get(app).map(|r| r.1);
+        match self.declined(account) {
+            true => RETRY_MAX,
+            false => last.map_or(RETRY_AFTER, |last| (last * 2).min(RETRY_MAX)),
         }
     }
 
@@ -155,7 +172,7 @@ impl Refresher {
                 continue;
             }
             for app in &phone.apps {
-                if stopped.contains(&phone.account) {
+                if stopped.contains(&phone.account) || self.declined(&phone.account) {
                     break;
                 }
                 if app.scheduled_refresh > now {
@@ -256,8 +273,7 @@ impl Refresher {
     /// A failed refresh: tried again after a wait twice the last one, and a notice saying when.
     fn failed(&self, phone: &RefreshDevice, app: &RefreshApp, error: &str) {
         log::error!("Error refreshing app: {error}");
-        let last = self.retry_at.lock().unwrap().get(&app.path).map(|r| r.1);
-        let wait = last.map_or(RETRY_AFTER, |last| (last * 2).min(RETRY_MAX));
+        let wait = self.next_wait(&phone.account, &app.path);
         let again = Instant::now() + wait;
         self.retry_at
             .lock()
@@ -431,17 +447,27 @@ impl Refresher {
             chosen if chosen.is_empty() => &first.team_id,
             chosen => chosen,
         };
-        let mut asked = crate::certificate_reset::confirm;
+        let mut asked = crate::certificate_reset::Asked::default();
         let identity = CertificateIdentity::new_with_session(
             &session,
             get_data_path(),
             None,
             team,
             false,
-            Some(&mut asked),
+            &mut asked,
         )
-        .await
-        .map_err(|e| format!("Failed to create identity: {}", e))?;
+        .await;
+        let identity = identity.map_err(|e| match asked.cancelled {
+            true => {
+                let until = Instant::now() + RETRY_MAX;
+                self.declined
+                    .lock()
+                    .unwrap()
+                    .insert(phone.account.clone(), until);
+                t!("reason_cert_not_chosen").to_string()
+            }
+            false => format!("Failed to create identity: {}", e),
+        })?;
 
         // A new certificate: every app of the account on every device is still signed with the
         // old one, so each must be signed again, even if this renewal stops part way.
@@ -859,6 +885,35 @@ pub(crate) fn time_left(left: chrono::Duration) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// A no to revoking a certificate holds every app of that Apple ID back for the longest wait, and only that one.
+    #[test]
+    fn a_no_waits_the_longest_for_that_apple_id_only() {
+        let refresher = super::Refresher::new();
+        let app = std::path::Path::new("kept/App.ipa");
+        assert_eq!(
+            refresher.next_wait("a@example.com", app),
+            super::RETRY_AFTER
+        );
+        let now = std::time::Instant::now();
+        let retry = (now, super::RETRY_AFTER * 2);
+        refresher.retry_at.lock().unwrap().insert(app.into(), retry);
+        assert_eq!(
+            refresher.next_wait("a@example.com", app),
+            super::RETRY_AFTER * 4
+        );
+        let declined = [
+            ("a@example.com".into(), now + super::RETRY_MAX),
+            ("b@example.com".into(), now),
+        ];
+        *refresher.declined.lock().unwrap() = declined.into();
+        assert!(refresher.declined("a@example.com") && !refresher.declined("b@example.com"));
+        assert_eq!(refresher.next_wait("a@example.com", app), super::RETRY_MAX);
+        assert_eq!(
+            refresher.next_wait("b@example.com", app),
+            super::RETRY_AFTER * 4
+        );
+    }
+
     use super::*;
     use chrono::TimeZone;
 

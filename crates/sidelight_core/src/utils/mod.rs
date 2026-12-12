@@ -4,6 +4,6 @@ mod certificate;
 mod macho;
 mod provision;
 
-pub use certificate::CertificateIdentity;
+pub use certificate::{AtTheLimit, CertificateIdentity};
 pub use macho::{MachO, MachOExt};
 pub use provision::MobileProvision;

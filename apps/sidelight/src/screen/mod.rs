@@ -5,11 +5,11 @@
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::OnceLock;
 
-use iced::Length::Fill;
+use iced::Length::{Fill, Shrink};
 use iced::event::{self, Event, Status};
 use iced::keyboard::{self, Key, key};
 use iced::widget::operation::{focus_next, focus_previous};
-use iced::widget::{column, container, row, stack, text};
+use iced::widget::{Space, button, column, container, row, scrollable, stack, text};
 use iced::{Element, Subscription, Task, window};
 use rust_i18n::t;
 use sidelight_store::AccountStore;
@@ -197,6 +197,8 @@ pub enum Message {
     SignIn(window::Id, login_window::Message),
     /// A question from the work going on (certificate_reset.rs), and the answer to the first waiting.
     Asked(ConfirmationRequest),
+    /// A row picked in the question shown.
+    Chose(usize),
     Answered(bool),
 
     // A test build's preview of Settings (remote::preview)
@@ -593,6 +595,12 @@ impl Sidelight {
                 self.questions.push_back(question);
                 self.show_if_hidden()
             }
+            Message::Chose(row) => {
+                if let Some(question) = self.questions.front_mut() {
+                    question.chosen = Some(row);
+                }
+                Task::none()
+            }
             Message::Answered(yes) => {
                 if let Some(question) = self.questions.pop_front() {
                     question.respond(yes);
@@ -899,28 +907,86 @@ impl Sidelight {
             .size(appearance::TEXT)
             .line_height(1.45)
             .color(look.dim);
-        let answers = parts::choices(
-            look,
-            (t!("cancel").into(), Message::Answered(false)),
-            (t!("continue").into(), Some(Message::Answered(true))),
-        );
-        let dialog = container(
-            column![
-                title,
-                container(words).padding(iced::padding::top(8).bottom(16).left(25)),
-                answers,
-            ]
-            .width(Fill),
-        )
-        .width(400)
-        .padding(iced::Padding::new(18.0).bottom(16.0))
-        .style(move |_| style::menu_box(look, 14.0));
+        // A question with rows: Revoke once one is picked.
+        let go = match question.choices.is_empty() {
+            true => (t!("continue").into(), Some(Message::Answered(true))),
+            false => (
+                t!("cert_choose_revoke").into(),
+                question.chosen.map(|_| Message::Answered(true)),
+            ),
+        };
+        let answers = parts::choices(look, (t!("cancel").into(), Message::Answered(false)), go);
+        let mut body = column![
+            title,
+            container(words).padding(iced::padding::top(8).bottom(16).left(25)),
+        ];
+        if !question.choices.is_empty() {
+            body = body.push(
+                container(Self::view_choices(look, question)).padding(iced::padding::bottom(16)),
+            );
+        }
+        let dialog = container(body.push(answers).width(Fill))
+            .width(400)
+            .padding(iced::Padding::new(18.0).bottom(16.0))
+            .style(move |_| style::menu_box(look, 14.0));
         // Over the whole window, title bar too; opaque, so nothing behind it can be pressed meanwhile.
         iced::widget::opaque(
             container(dialog)
                 .center(Fill)
                 .style(move |_| style::scrim(look)),
         )
+    }
+
+    /// A question's rows, each with a ring that fills in when it's picked, its name and the line below.
+    fn view_choices<'a>(
+        look: appearance::Look,
+        question: &'a ConfirmationRequest,
+    ) -> Element<'a, Message> {
+        use appearance::{INTER_MEDIUM, style};
+        let rows = question
+            .choices
+            .iter()
+            .enumerate()
+            .map(|(i, (name, below))| {
+                let picked = question.chosen == Some(i);
+                let ring = container(container(Space::new()).width(8).height(8).style(move |_| {
+                    container::Style {
+                        background: picked.then(|| look.on_accent.into()),
+                        border: iced::border::rounded(4),
+                        ..Default::default()
+                    }
+                }))
+                .center(18)
+                .style(move |_| container::Style {
+                    background: picked.then(|| look.accent.into()),
+                    border: iced::Border {
+                        color: if picked { look.accent } else { look.dash },
+                        width: 1.5,
+                        radius: 9.0.into(),
+                    },
+                    ..Default::default()
+                });
+                let words = column![
+                    text(name.as_str())
+                        .size(appearance::TEXT)
+                        .font(INTER_MEDIUM),
+                    text(below.as_str())
+                        .size(appearance::TEXT_HELP)
+                        .color(look.dim),
+                ]
+                .spacing(2);
+                button(row![ring, words].spacing(12).align_y(iced::Center))
+                    .width(Fill)
+                    .padding([9, 12])
+                    .style(move |_, status| style::menu_row(look, picked, status))
+                    .on_press(Message::Chose(i))
+                    .into()
+            });
+        let list = column(rows).spacing(2).padding(4);
+        container(scrollable(list).height(Shrink))
+            .max_height(220)
+            .style(move |_| style::group(look))
+            .into()
     }
 
     /// Back to the start unless an install is running or waiting for a sign-in, so the chosen

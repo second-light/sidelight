@@ -6,7 +6,6 @@ use std::sync::mpsc::Sender;
 
 use rust_i18n::t;
 use sidelight_core::developer::DeveloperSession;
-use sidelight_core::developer::qh::certs::Cert;
 use sidelight_core::developer::qh::teams::Team;
 use sidelight_core::{AnisetteConfiguration, CertificateIdentity};
 use sidelight_store::{AccountStore, GsaAccount, RefreshApp, RefreshDevice};
@@ -115,19 +114,16 @@ async fn sign_with_apple_id(
     let teams = session.qh_list_teams().await.map_err(|e| e.to_string())?;
     let team = team_to_use(&teams.teams, account.team_id())?;
 
-    // The question shows over the window, and its words on the progress page meanwhile.
-    let mut asked = |cert: &Cert| {
-        step(
-            crate::certificate_reset::message(cert.expiration_date.into()),
-            20,
-        );
-        crate::certificate_reset::confirm(cert)
-    };
+    // A question shows over the window, and its words on the progress page meanwhile.
+    let show = |words: String| step(words, 20);
+    let mut asked = crate::certificate_reset::Asked::showing(&show);
     let data = get_data_path();
     let identity =
-        CertificateIdentity::new_with_session(&session, data, None, team, false, Some(&mut asked))
-            .await
-            .map_err(|e| e.to_string())?;
+        CertificateIdentity::new_with_session(&session, data, None, team, false, &mut asked).await;
+    let identity = identity.map_err(|e| match asked.cancelled {
+        true => t!("error_install_cancelled").to_string(),
+        false => e.to_string(),
+    })?;
 
     step(t!("progress_device").to_string(), 30);
     if let Some(device) = device {
@@ -308,14 +304,14 @@ pub(crate) async fn export_certificate(account: GsaAccount) -> Result<(), String
     let session = signed_in(&account).await?;
     let teams = session.qh_list_teams().await.map_err(|e| e.to_string())?;
     let team = team_to_use(&teams.teams, account.team_id())?;
-    let mut asked = crate::certificate_reset::confirm;
+    let mut asked = crate::certificate_reset::Asked::default();
     let identity = CertificateIdentity::new_with_session(
         &session,
         get_data_path(),
         None,
         team,
         true,
-        Some(&mut asked),
+        &mut asked,
     )
     .await
     .map_err(|e| e.to_string())?;

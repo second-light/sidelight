@@ -32,6 +32,32 @@ pub struct CertificateIdentity {
     pub new: bool,
 }
 
+/// What is asked before a certificate is revoked at Apple's limit (error 7460).
+pub trait AtTheLimit {
+    /// Before one of Sidelight's own (the oldest first) goes: yes, unless asked otherwise.
+    fn revoke_own(&mut self, _cert: &Cert) -> bool {
+        true
+    }
+
+    /// Only other tools' certificates left (the oldest made first): the one to revoke, or none, which stops there.
+    /// None unless asked otherwise: another tool's is never revoked without someone choosing it.
+    fn revoke_other(&mut self, _certs: &[Cert]) -> Option<usize> {
+        None
+    }
+}
+
+/// Nobody to ask: Sidelight's own are revoked, other tools' left.
+impl AtTheLimit for () {}
+
+impl Cert {
+    /// When the certificate was made (the start of its validity), if Apple sent its content.
+    pub fn made_on(&self) -> Option<std::time::SystemTime> {
+        let content = self.cert_content.as_ref()?;
+        let cert = X509Certificate::from_der(content).ok()?;
+        Some(cert.validity_not_before().into())
+    }
+}
+
 /// The developer services the identity uses, so tests can use a mock in Apple's place.
 trait CertificateService {
     async fn list(&self, team_id: &String) -> Result<Vec<Cert>, Error>;
@@ -96,15 +122,15 @@ impl CertificateIdentity {
 
     /// This computer's development certificate for `team_id`. Only its key is kept, in
     /// `<config_path>/keys/<team_id>/key.pem`; the certificate is found again among the team's by that key. Without
-    /// one, Apple makes a new certificate, first revoking an old one of Sidelight's when the team has too many and
-    /// `on_certificate_reset` (if given) agrees to that one. `is_export` leaves the PKCS#12 file without a password.
+    /// one, Apple makes a new certificate, first revoking an old one when the team has too many and `at_limit` agrees
+    /// (`request_certificate`). `is_export` leaves the PKCS#12 file without a password.
     pub async fn new_with_session(
         session: &DeveloperSession,
         config_path: PathBuf,
         machine_name: Option<String>,
         team_id: &String,
         is_export: bool,
-        on_certificate_reset: Option<&mut dyn FnMut(&Cert) -> bool>,
+        at_limit: &mut dyn AtTheLimit,
     ) -> Result<Self, Error> {
         let machine_name = machine_name.unwrap_or_else(|| MACHINE_NAME.to_string());
         Self::from_service(
@@ -113,7 +139,7 @@ impl CertificateIdentity {
             &machine_name,
             team_id,
             is_export,
-            on_certificate_reset,
+            at_limit,
             || Ok(RsaPrivateKey::new(&mut OsRng, 2048)?),
         )
         .await
@@ -125,7 +151,7 @@ impl CertificateIdentity {
         machine_name: &String,
         team_id: &String,
         is_export: bool,
-        on_certificate_reset: Option<&mut dyn FnMut(&Cert) -> bool>,
+        at_limit: &mut dyn AtTheLimit,
         new_key: impl FnOnce() -> Result<RsaPrivateKey, Error>,
     ) -> Result<Self, Error> {
         let keys = config_path.join("keys").join(team_id);
@@ -149,14 +175,7 @@ impl CertificateIdentity {
             _ => {
                 let key = new_key()?;
                 let cert = identity
-                    .request_certificate(
-                        service,
-                        team_id,
-                        machine_name,
-                        &certs,
-                        &key,
-                        on_certificate_reset,
-                    )
+                    .request_certificate(service, team_id, machine_name, &certs, &key, at_limit)
                     .await?;
                 (cert, key)
             }
@@ -211,8 +230,8 @@ impl CertificateIdentity {
     }
 
     /// Asks Apple for a certificate for `key`. Error 7460 means the team has as many as it may: one of Sidelight's own
-    /// (under `machine_name`), the oldest first, is revoked to make room once `on_certificate_reset` agrees, and the
-    /// request made again. Each is tried once; another tool's certificate (Xcode's, say) is never revoked.
+    /// (under `machine_name`), the oldest first, is revoked to make room once `at_limit` agrees, and the request made
+    /// again; with none of those left, the one of other tools' `at_limit` picks (none stops there). Each is tried once.
     async fn request_certificate(
         &mut self,
         service: &impl CertificateService,
@@ -220,13 +239,14 @@ impl CertificateIdentity {
         machine_name: &String,
         certs: &[Cert],
         key: &RsaPrivateKey,
-        mut on_certificate_reset: Option<&mut dyn FnMut(&Cert) -> bool>,
+        at_limit: &mut dyn AtTheLimit,
     ) -> Result<Cert, Error> {
         let csr = signing_request(key)?;
-        let (mut own, others): (Vec<&Cert>, Vec<&Cert>) = certs
+        let (mut own, mut others): (Vec<&Cert>, Vec<&Cert>) = certs
             .iter()
             .partition(|c| c.machine_name.as_deref() == Some(machine_name.as_str()));
         own.sort_by_key(|c| std::time::SystemTime::from(c.expiration_date));
+        others.sort_by_key(|c| c.made_on().unwrap_or(c.expiration_date.into()));
         let has_own = !own.is_empty();
         let mut own = own.into_iter();
         let mut revoked = 0;
@@ -246,9 +266,7 @@ impl CertificateIdentity {
             }
             let mut room = false;
             for cert in own.by_ref() {
-                if let Some(agree) = on_certificate_reset.as_deref_mut()
-                    && !agree(cert)
-                {
+                if !at_limit.revoke_own(cert) {
                     return Err(Error::Certificate("Certificate reset cancelled".into()));
                 }
                 if service.revoke(team_id, &cert.serial_number).await.is_ok() {
@@ -260,25 +278,37 @@ impl CertificateIdentity {
                     break;
                 }
             }
+            if !room && !others.is_empty() {
+                let offered: Vec<Cert> = others.iter().map(|&c| c.clone()).collect();
+                let Some(chosen) = at_limit
+                    .revoke_other(&offered)
+                    .filter(|&i| i < others.len())
+                else {
+                    return Err(Error::Certificate(format!(
+                        "Too many certificates, and the rest were made by other tools ({}), none of them chosen to \
+                         revoke",
+                        names(&others)
+                    )));
+                };
+                let cert = others.remove(chosen);
+                if let Err(error) = service.revoke(team_id, &cert.serial_number).await {
+                    return Err(Error::Certificate(format!(
+                        "Apple didn't revoke the certificate made by {}: {error}",
+                        names(&[cert])
+                    )));
+                }
+                log::warn!(
+                    "Revoked another tool's certificate, serial number {}, as chosen",
+                    cert.serial_number
+                );
+                (room, revoked) = (true, revoked + 1);
+            }
             if !room {
-                return Err(Error::Certificate(
-                    match (revoked, has_own, others.is_empty()) {
-                        (0, true, _) => "Too many certificates and failed to revoke any".into(),
-                        (0, false, true) => "Too many certificates, yet Apple listed none".into(),
-                        (0, false, false) => format!(
-                            "Too many certificates, and the rest were made by other tools ({}), so Sidelight leaves \
-                         them: revoke one there or at developer.apple.com, then try again",
-                            others
-                                .iter()
-                                .map(|c| c.machine_name.as_deref().unwrap_or("no name"))
-                                .collect::<std::collections::BTreeSet<_>>()
-                                .into_iter()
-                                .collect::<Vec<_>>()
-                                .join(", ")
-                        ),
-                        _ => "Too many certificates, even after revoking Sidelight's own".into(),
-                    },
-                ));
+                return Err(Error::Certificate(match (revoked, has_own) {
+                    (0, true) => "Too many certificates and failed to revoke any".into(),
+                    (0, false) => "Too many certificates, yet Apple listed none".into(),
+                    _ => format!("Too many certificates, even after revoking {revoked}"),
+                }));
             }
         };
 
@@ -320,6 +350,15 @@ impl CertificateIdentity {
         };
         pkcs12(cert.contents(), key.contents(), password)
     }
+}
+
+/// Who made each certificate, each name once ("no name" for one Apple keeps none for).
+fn names(certs: &[&Cert]) -> String {
+    let names: std::collections::BTreeSet<_> = certs
+        .iter()
+        .map(|c| c.machine_name.as_deref().unwrap_or("no name"))
+        .collect();
+    names.into_iter().collect::<Vec<_>>().join(", ")
 }
 
 /// A certificate signing request for `key`. Apple sets the certificate's own names, so these are placeholders.
@@ -436,12 +475,51 @@ mod tests {
     struct Run {
         identity: Result<CertificateIdentity, Error>,
         key_file: Option<String>,
+        /// Sidelight's own, by serial number, as each was asked about.
         asked: Vec<String>,
+        /// Other tools', by serial number, as each list was offered.
+        offered: Vec<Vec<String>>,
         new_keys: usize,
+    }
+
+    /// Answers as scripted: `own` for each of Sidelight's own (none: not asked, as with `()`), `picks` in turn for
+    /// other tools'.
+    struct Answers {
+        own: Option<bool>,
+        picks: VecDeque<Option<usize>>,
+        asked: Vec<String>,
+        offered: Vec<Vec<String>>,
+    }
+
+    impl AtTheLimit for Answers {
+        fn revoke_own(&mut self, cert: &Cert) -> bool {
+            let Some(answer) = self.own else {
+                return true;
+            };
+            self.asked.push(cert.serial_number.clone());
+            answer
+        }
+
+        fn revoke_other(&mut self, certs: &[Cert]) -> Option<usize> {
+            let serials = certs.iter().map(|c| c.serial_number.clone()).collect();
+            self.offered.push(serials);
+            self.picks.pop_front().flatten()
+        }
     }
 
     /// Runs the identity against `apple`, with a key file holding `saved` and a reset question answered `answer`.
     fn run(apple: &Apple, saved: Option<&str>, answer: Option<bool>, export: bool) -> Run {
+        run_picking(apple, saved, answer, &[], export)
+    }
+
+    /// As `run`, other tools' certificates picked as `picks` says, in turn.
+    fn run_picking(
+        apple: &Apple,
+        saved: Option<&str>,
+        answer: Option<bool>,
+        picks: &[Option<usize>],
+        export: bool,
+    ) -> Run {
         static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let dir = std::env::temp_dir().join(format!(
             "sidelight-certificate-test-{}-{}",
@@ -453,12 +531,13 @@ mod tests {
             fs::create_dir_all(key_path.parent().unwrap()).unwrap();
             fs::write(&key_path, text).unwrap();
         }
-        let (mut asked, mut new_keys) = (Vec::new(), 0);
-        let mut agree = |cert: &Cert| {
-            asked.push(cert.serial_number.clone());
-            answer.unwrap()
+        let mut new_keys = 0;
+        let mut answers = Answers {
+            own: answer,
+            picks: picks.iter().copied().collect(),
+            asked: Vec::new(),
+            offered: Vec::new(),
         };
-        let reset: Option<&mut dyn FnMut(&Cert) -> bool> = answer.map(|_| &mut agree as _);
         let identity =
             tokio::runtime::Runtime::new()
                 .unwrap()
@@ -468,7 +547,7 @@ mod tests {
                     &"AltStore".to_string(),
                     &"TEAM".to_string(),
                     export,
-                    reset,
+                    &mut answers,
                     || {
                         new_keys += 1;
                         Ok(key())
@@ -479,7 +558,8 @@ mod tests {
         Run {
             identity,
             key_file,
-            asked,
+            asked: answers.asked,
+            offered: answers.offered,
             new_keys,
         }
     }
@@ -631,6 +711,156 @@ mod tests {
         assert_eq!(calls(&apple), want);
     }
 
+    /// Another tool's certificate (`machine`), made on `day` of `month` in 2026, its content a real certificate
+    /// starting then.
+    fn made(serial: &str, machine: Option<&str>, month: u8, day: u8) -> Cert {
+        let mut params = CertificateParams::new(Vec::new());
+        params.not_before = rcgen::date_time_ymd(2026, month, day);
+        let der = rcgen::Certificate::from_params(params)
+            .unwrap()
+            .serialize_der()
+            .unwrap();
+        let mut cert = cert(serial, &format!("C-{serial}"), machine, true);
+        cert.cert_content = Some(der.into());
+        cert
+    }
+
+    /// Only other tools' certificates (AltStore's phone app names its own "AltStore - <phone>"), placed so that list
+    /// order, its reverse and name order each differ from the order they were made in: N, P, X, X2.
+    fn others_only(submits: Vec<Result<Csr, Error>>, revokable: Vec<&'static str>) -> Apple {
+        Apple {
+            lists: RefCell::new(
+                [
+                    vec![
+                        made("X", Some("A Mac"), 3, 1),
+                        made("N", None, 1, 1),
+                        made("P", Some("AltStore - Phone"), 2, 1),
+                        made("X2", Some("A Mac"), 4, 1),
+                    ],
+                    vec![cert("S3", "C3", None, true)],
+                ]
+                .into(),
+            ),
+            submits: RefCell::new(submits.into()),
+            revokable,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn other_tools_certificates_go_only_when_chosen() {
+        let made_in_order = ["N", "P", "X", "X2"];
+
+        // The one picked goes, and the install carries on.
+        let apple = others_only(vec![too_many(), csr("C3", "S3")], vec!["X", "N", "P", "X2"]);
+        let ran = run_picking(&apple, None, Some(true), &[Some(1)], false);
+        assert!(ran.identity.unwrap().new);
+        assert_eq!(ran.offered, [made_in_order]);
+        assert!(ran.asked.is_empty());
+        let want = [
+            "list",
+            "submit AltStore",
+            "revoke P true",
+            "submit AltStore",
+            "list",
+        ];
+        assert_eq!(calls(&apple), want);
+
+        // Still too many: asked again, without the one revoked.
+        let apple = others_only(
+            vec![too_many(), too_many(), csr("C3", "S3")],
+            vec!["X", "N", "P", "X2"],
+        );
+        let ran = run_picking(&apple, None, None, &[Some(0), Some(0)], false);
+        assert!(ran.identity.is_ok());
+        assert_eq!(ran.offered, [&made_in_order[..], &["P", "X", "X2"]]);
+        let want = [
+            "list",
+            "submit AltStore",
+            "revoke N true",
+            "submit AltStore",
+            "revoke P true",
+            "submit AltStore",
+            "list",
+        ];
+        assert_eq!(calls(&apple), want);
+
+        // Cancelled, or a row that isn't there: nothing revoked, and the message names each tool once.
+        for pick in [None, Some(4)] {
+            let apple = others_only(vec![too_many()], vec!["X", "N", "P", "X2"]);
+            let ran = run_picking(&apple, None, Some(true), &[pick], false);
+            assert_eq!(
+                ran.identity.err().map(|e| e.to_string()).as_deref(),
+                Some(
+                    "Certificate error: Too many certificates, and the rest were made by other tools (A Mac, \
+                     AltStore - Phone, no name), none of them chosen to revoke"
+                )
+            );
+            assert_eq!(calls(&apple), ["list", "submit AltStore"]);
+            assert_eq!(ran.key_file, None);
+        }
+
+        // Apple refusing the one picked stops there, saying which.
+        let apple = others_only(vec![too_many()], vec![]);
+        let ran = run_picking(&apple, None, None, &[Some(2)], false);
+        assert_eq!(
+            ran.identity.err().map(|e| e.to_string()).as_deref(),
+            Some(
+                "Certificate error: Apple didn't revoke the certificate made by A Mac: Failed to parse"
+            )
+        );
+        assert_eq!(calls(&apple), ["list", "submit AltStore", "revoke X false"]);
+
+        // Nobody to ask: Sidelight's own would go, other tools' never.
+        assert!(().revoke_own(&made("X", Some("A Mac"), 3, 1)));
+        assert_eq!(().revoke_other(&[made("X", Some("A Mac"), 3, 1)]), None);
+    }
+
+    #[test]
+    fn sidelights_own_go_before_another_tool_is_asked_about() {
+        let apple = Apple {
+            lists: RefCell::new(
+                [
+                    vec![
+                        made("X", Some("A Mac"), 3, 1),
+                        ending("S1", Some("AltStore"), 30),
+                    ],
+                    vec![cert("S3", "C3", None, true)],
+                ]
+                .into(),
+            ),
+            submits: RefCell::new([too_many(), too_many(), csr("C3", "S3")].into()),
+            revokable: vec!["S1", "X"],
+            ..Default::default()
+        };
+        let ran = run_picking(&apple, None, Some(true), &[Some(0)], false);
+        assert!(ran.identity.is_ok());
+        assert_eq!(ran.asked, ["S1"]);
+        assert_eq!(ran.offered, [["X"]]);
+        let want = [
+            "list",
+            "submit AltStore",
+            "revoke S1 true",
+            "submit AltStore",
+            "revoke X true",
+            "submit AltStore",
+            "list",
+        ];
+        assert_eq!(calls(&apple), want);
+    }
+
+    #[test]
+    fn made_on_reads_the_certificates_own_start() {
+        let when = made("X", None, 10, 14).made_on().unwrap();
+        let days = when
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            / 86_400;
+        assert_eq!(days, 20_740); // the day it was made with, counted in days from 1970
+        assert_eq!(cert("X", "C", None, false).made_on(), None);
+    }
+
     #[test]
     fn refusals() {
         let cases: [(
@@ -648,10 +878,12 @@ mod tests {
                 &["list", "submit AltStore"],
             ),
             (
+                // None of Sidelight's would go, so other tools' are offered (none picked here)
                 vec![too_many()],
                 None,
                 vec![],
-                "Certificate error: Too many certificates and failed to revoke any",
+                "Certificate error: Too many certificates, and the rest were made by other tools (A Mac, no name), \
+                 none of them chosen to revoke",
                 &[
                     "list",
                     "submit AltStore",
@@ -665,7 +897,8 @@ mod tests {
                 vec![too_many(), too_many(), too_many(), too_many()],
                 None,
                 vec!["S1", "S2", "S4"],
-                "Certificate error: Too many certificates, even after revoking Sidelight's own",
+                "Certificate error: Too many certificates, and the rest were made by other tools (A Mac, no name), \
+                 none of them chosen to revoke",
                 &[
                     "list",
                     "submit AltStore",
@@ -708,28 +941,43 @@ mod tests {
             assert_eq!(ran.key_file, None, "{error}");
         }
 
-        // Only other tools' certificates (AltStore's phone app names its own "AltStore - <phone>"): none is revoked
-        // or asked about, and the message names each tool once
-        let others = vec![
-            ending("X", Some("A Mac"), 10),
-            ending("N", None, 5),
-            ending("P", Some("AltStore - Phone"), 7),
-            ending("X2", Some("A Mac"), 12),
-        ];
+        // Only Sidelight's own, none of which Apple will revoke; and every certificate revoked, still too many
+        let own_only = || {
+            vec![
+                ending("S1", Some("AltStore"), 30),
+                ending("S2", Some("AltStore"), 20),
+            ]
+        };
         let apple = Apple {
-            lists: RefCell::new([others].into()),
+            lists: RefCell::new([own_only()].into()),
             submits: RefCell::new([too_many()].into()),
-            revokable: vec!["X", "N", "P", "X2"],
             ..Default::default()
         };
-        let ran = run(&apple, None, Some(true), false);
-        let error = ran.identity.err().map(|e| e.to_string()).unwrap();
-        assert!(
-            error.contains("made by other tools (A Mac, AltStore - Phone, no name)"),
-            "{error}"
+        let ran = run(&apple, None, None, false);
+        assert_eq!(
+            ran.identity.err().map(|e| e.to_string()).as_deref(),
+            Some("Certificate error: Too many certificates and failed to revoke any")
         );
-        assert!(ran.asked.is_empty());
-        assert_eq!(calls(&apple), ["list", "submit AltStore"]);
+        assert_eq!(
+            calls(&apple),
+            [
+                "list",
+                "submit AltStore",
+                "revoke S2 false",
+                "revoke S1 false"
+            ]
+        );
+        let apple = Apple {
+            lists: RefCell::new([own_only()].into()),
+            submits: RefCell::new([too_many(), too_many(), too_many()].into()),
+            revokable: vec!["S1", "S2"],
+            ..Default::default()
+        };
+        let ran = run(&apple, None, None, false);
+        assert_eq!(
+            ran.identity.err().map(|e| e.to_string()).as_deref(),
+            Some("Certificate error: Too many certificates, even after revoking 2")
+        );
 
         // No certificates at all, yet Apple says there are too many
         let apple = Apple {

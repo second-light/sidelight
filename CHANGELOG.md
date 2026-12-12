@@ -4,6 +4,16 @@ Newest first. Most entries link to the document that explains how the change wor
 
 ## [Unreleased]
 
+### Changed
+- **At Apple's certificate limit, Sidelight asks which of other tools' certificates to revoke.** When none of
+  Sidelight's own certificates can be revoked and the rest were made by other tools or computers, the install pauses
+  and lists them, each with the name of what made it and the day it was made. The one picked is revoked and the
+  install carries on; Cancel revokes nothing. Before, the install stopped with an error. Auto Refresh and Export P12
+  open the window with the same list; after Cancel, Auto Refresh waits 6 hours before asking again for that Apple ID.
+  In sidelight-cli `sign`: the same list in a terminal, or `--revoke-certificate <serial number>`. Sidelight's own
+  certificates are handled as before.
+  ([troubleshooting.md](docs/troubleshooting.md#too-many-certificates-a-list-of-certificates-to-choose-from))
+
 ## [1.0.0]
 
 The first release of Sidelight. The lists below describe changes since Impactor 2.7.3, the version Sidelight was forked

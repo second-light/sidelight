@@ -59,6 +59,7 @@ err|   -t, --tweaks <TWEAKS>...             Perform ad-hoc signing (no certifica
 err|       --register-and-install           Register device and install after signing
 err|       --update                         Send only what changed since the last install to this device
 err|       --udid <UDID>                    Device UDID to register and install to (will prompt if not provided)
+err|       --revoke-certificate <SERIAL>    At Apple's limit on certificates, with every one made by another tool, revoke this one (its serial number)
 err|   -o, --output <OUTPUT>                Output path for signed .ipa (only for .ipa input)
 err|   -m, --mac                            Install to connected Mac (arm64 only)
 err|   -h, --help                           Print help
@@ -80,6 +81,7 @@ out|   -t, --tweaks <TWEAKS>...             Perform ad-hoc signing (no certifica
 out|       --register-and-install           Register device and install after signing
 out|       --update                         Send only what changed since the last install to this device
 out|       --udid <UDID>                    Device UDID to register and install to (will prompt if not provided)
+out|       --revoke-certificate <SERIAL>    At Apple's limit on certificates, with every one made by another tool, revoke this one (its serial number)
 out|   -o, --output <OUTPUT>                Output path for signed .ipa (only for .ipa input)
 out|   -m, --mac                            Install to connected Mac (arm64 only)
 out|   -h, --help                           Print help

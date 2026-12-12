@@ -1,11 +1,15 @@
 //! `sidelight-cli sign`: signs an app (a .app folder in place, or an .ipa) ad hoc, with PEM files or through the saved
 //! Apple ID, and can install it on a device or this Mac.
 
+use std::io::IsTerminal;
 use std::path::PathBuf;
+use std::time::SystemTime;
 
 use anyhow::{Result, anyhow};
 use clap::Args;
-use sidelight_core::{CertificateIdentity, MobileProvision};
+use dialoguer::Select;
+use sidelight_core::developer::qh::certs::Cert;
+use sidelight_core::{AtTheLimit, CertificateIdentity, MobileProvision};
 use sidelight_utils::{Bundle, Device, Package, Signer, SignerMode, SignerOptions};
 
 use super::device::{ThisMac, pick_device};
@@ -47,6 +51,9 @@ pub struct SignArgs {
     /// Device UDID to register and install to (will prompt if not provided)
     #[arg(long, value_name = "UDID")]
     udid: Option<String>,
+    /// At Apple's limit on certificates, with every one made by another tool, revoke this one (its serial number)
+    #[arg(long, value_name = "SERIAL", requires = "apple_id")]
+    revoke_certificate: Option<String>,
     /// Output path for signed .ipa (only for .ipa input)
     #[arg(long, short, value_name = "OUTPUT")]
     output: Option<PathBuf>,
@@ -87,10 +94,23 @@ pub async fn execute(args: SignArgs) -> Result<()> {
     };
     let identity = match (&args.pem_files, &apple) {
         (Some(files), _) => Some(CertificateIdentity::new_with_paths(Some(files.clone())).await?),
-        (None, Some((session, team))) => Some(
-            CertificateIdentity::new_with_session(session, data_folder(), None, team, false, None)
-                .await?,
-        ),
+        (None, Some((session, team))) => {
+            let mut at_limit = AtLimit {
+                named: args.revoke_certificate.clone(),
+                terminal: std::io::stdin().is_terminal() && std::io::stderr().is_terminal(),
+                revoked_named: false,
+            };
+            let data = data_folder();
+            let identity = CertificateIdentity::new_with_session(
+                session,
+                data,
+                None,
+                team,
+                false,
+                &mut at_limit,
+            );
+            Some(identity.await?)
+        }
         (None, None) => None,
     };
     let options = SignerOptions {
@@ -160,6 +180,70 @@ pub async fn execute(args: SignArgs) -> Result<()> {
     Ok(())
 }
 
+/// At Apple's limit on certificates, Sidelight's own go as ever; of other tools', the one `--revoke-certificate` names,
+/// else one picked from a list in a terminal. With neither, none goes, and the log says how to choose one.
+struct AtLimit {
+    named: Option<String>,
+    terminal: bool,
+    /// The named one went already, and Apple is still at its limit.
+    revoked_named: bool,
+}
+
+impl AtTheLimit for AtLimit {
+    fn revoke_other(&mut self, certs: &[Cert]) -> Option<usize> {
+        let rows: Vec<String> = certs.iter().map(row).collect();
+        if let Some(serial) = &self.named {
+            if self.revoked_named {
+                log::error!("Revoked {serial}, and Apple's limit on certificates is still reached");
+                return None;
+            }
+            let found = certs
+                .iter()
+                .position(|c| c.serial_number.eq_ignore_ascii_case(serial));
+            self.revoked_named = found.is_some();
+            if found.is_none() {
+                log::error!(
+                    "No certificate has serial number {serial}. They are:\n  {}",
+                    rows.join("\n  ")
+                );
+            }
+            return found;
+        }
+        if !self.terminal {
+            log::error!(
+                "Apple's limit on certificates is reached, and every one was made by another tool. To revoke one, run \
+                 again with --revoke-certificate <serial number>; apps installed with it stop opening until they're \
+                 installed again:\n  {}",
+                rows.join("\n  ")
+            );
+            return None;
+        }
+        let cancel = certs.len();
+        Select::new()
+            .with_prompt(
+                "Too many certificates. Choose one to revoke (apps installed with it stop opening until they're \
+                 installed again)",
+            )
+            .items(rows.iter().map(String::as_str).chain(["Cancel"]))
+            .default(cancel)
+            .interact_opt()
+            .ok()
+            .flatten()
+            .filter(|&i| i < cancel)
+    }
+}
+
+/// A certificate as one line: who made it, when, and its serial number.
+fn row(cert: &Cert) -> String {
+    let day = |at: SystemTime| plist::Date::from(at).to_xml_format()[..10].to_string();
+    let name = cert.machine_name.as_deref().unwrap_or("no name");
+    let when = match cert.made_on() {
+        Some(made) => format!("made {}", day(made)),
+        None => format!("runs out {}", day(cert.expiration_date.into())),
+    };
+    format!("{name}, {when}, serial number {}", cert.serial_number)
+}
+
 /// This Mac, as Apple's device list knows it (by its UDID).
 fn this_mac() -> Result<Device> {
     #[cfg(target_os = "macos")]
@@ -184,4 +268,67 @@ async fn install(device: &Device, app: &PathBuf, on_mac: bool, update: bool) -> 
         device.install_app(app, progress).await?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use sidelight_core::developer::qh::certs::CertsResponse;
+
+    use super::*;
+
+    /// The recorded list's two certificates, made by "iloader" and by a tool Apple keeps no name for.
+    fn certificates() -> Vec<Cert> {
+        let file = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../crates/sidelight_core/tests/fixtures/apple/qh-listAllDevelopmentCerts.plist"
+        );
+        let mut certs = plist::from_file::<_, CertsResponse>(file)
+            .unwrap()
+            .certificates;
+        certs[0].machine_name = Some("iloader".into());
+        certs[1].machine_name = None;
+        certs[1].cert_content = None;
+        certs[0].serial_number = "AB12".into();
+        certs[1].serial_number = "CD34".into();
+        certs
+    }
+
+    #[test]
+    fn another_tools_certificate_goes_only_when_named_or_picked() {
+        let certs = certificates();
+        let named = |serial: &str, terminal| AtLimit {
+            named: Some(serial.into()),
+            terminal,
+            revoked_named: false,
+        };
+        // Found ignoring case, and offered only once: still at the limit after it, none more goes
+        let mut cd34 = named("cd34", false);
+        assert_eq!(cd34.revoke_other(&certs), Some(1));
+        assert_eq!(cd34.revoke_other(&certs[..1]), None);
+        assert_eq!(named("EF56", true).revoke_other(&certs), None);
+        // No option and no terminal to ask in: none, and no prompt waiting for ever
+        let mut unasked = AtLimit {
+            named: None,
+            terminal: false,
+            revoked_named: false,
+        };
+        assert_eq!(unasked.revoke_other(&certs), None);
+        assert!(unasked.revoke_own(&certs[0]));
+    }
+
+    #[test]
+    fn each_line_says_who_made_it_when_and_its_serial_number() {
+        let certs = certificates();
+        let made = certs[0].made_on().unwrap();
+        let day = plist::Date::from(made).to_xml_format()[..10].to_string();
+        assert_eq!(
+            row(&certs[0]),
+            format!("iloader, made {day}, serial number AB12")
+        );
+        let ends = plist::Date::from(SystemTime::from(certs[1].expiration_date)).to_xml_format();
+        assert_eq!(
+            row(&certs[1]),
+            format!("no name, runs out {}, serial number CD34", &ends[..10])
+        );
+    }
 }
